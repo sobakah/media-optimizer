@@ -1143,7 +1143,7 @@ def serve_network(session: Session, mode: servermode.ServerMode) -> int:
     server = _Server(session, "", mode=mode)
     thread = threading.Thread(target=server.serve_forever, name="media-optimizer-web", daemon=True)
     thread.start()
-    names = sorted(mode.allowed_hosts, key=lambda h: (h.startswith(("localhost:", "127.0.0.1:")), h))
+    names = mode.addresses()
     _say(ADDRESS_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
     login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
              else "media-optimizer's own password")

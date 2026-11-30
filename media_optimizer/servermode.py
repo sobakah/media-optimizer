@@ -111,6 +111,15 @@ class ServerMode:
     behind_https: bool = False
     allowed_returns: tuple[str, ...] = ()
     api_keys: "ProgramKeys | None" = None
+    named: tuple[str, ...] = ()   # the --allow-host names, in their order
+
+    def addresses(self) -> list[str]:
+        """The names to print, the --allow-host ones first (the proxy's: the
+        address another program reads from the first line), then the rest,
+        localhost and 127.0.0.1 last."""
+        rest = sorted((h for h in self.allowed_hosts if h not in self.named),
+                      key=lambda h: (h.startswith(("localhost:", "127.0.0.1:")), h))
+        return [*self.named, *rest]
 
     @property
     def https(self) -> bool:
@@ -190,8 +199,8 @@ def from_options(program: str, listen: str, root: str | None, allow_hosts: list[
     password = read_secret(password_file, "password") if password_file else ""
     if behind_https and proxy_key:
         raise SetupError("--behind-https goes with the password: behind the proxy's login HTTPS is a given.")
-    hosts = {_host_name(entry, port) for entry in (allow_hosts or []) if entry.strip()}
-    hosts |= {f"localhost:{port}", f"127.0.0.1:{port}"}
+    named = tuple(dict.fromkeys(_host_name(entry, port) for entry in (allow_hosts or []) if entry.strip()))
+    hosts = set(named) | {f"localhost:{port}", f"127.0.0.1:{port}"}
     if host not in ("0.0.0.0", "::", ""):
         hosts.add(f"[{host}]:{port}" if ":" in host else f"{host}:{port}")
     returns = tuple(allow_returns or [])
@@ -205,7 +214,7 @@ def from_options(program: str, listen: str, root: str | None, allow_hosts: list[
         api_keys.check()
     return ServerMode(program=program, host=host, port=port, root=root_path.resolve(),
                       allowed_hosts=frozenset(hosts), proxy_key=proxy_key, password=password,
-                      behind_https=behind_https, allowed_returns=returns, api_keys=api_keys)
+                      behind_https=behind_https, allowed_returns=returns, api_keys=api_keys, named=named)
 
 
 class ProgramKeys:
