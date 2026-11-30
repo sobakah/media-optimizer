@@ -18,6 +18,11 @@ failure there:
     HEARTBEAT_TIMEOUT without a ping (Chrome runs a hidden tab's timers once a
     minute).
   - The address is flushed: whoever started us may read it from a pipe.
+
+With --listen (server mode, servermode.py, lyrembed's unchanged) the same
+page answers the home network instead: behind a login, inside --root, a run
+goes on without its page, no updates, and the Trash view (trashview.py)
+brings back what went to a trash nobody else can open there.
 """
 
 from __future__ import annotations
@@ -32,6 +37,7 @@ import os
 import re
 import secrets
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -44,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import container, files, folders, questions, selfupdate
+from . import container, files, folders, questions, selfupdate, servermode, trashview
 from .results import Tally
 from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_OK, RULES, Settings, SettingsError, __version__,
                      check_value, config_file, load_settings, save_config, state_dir, to_env)
@@ -238,6 +244,8 @@ class Session:
         self._update_commands: list | None = None
         self.restart = False                  # installed: serve() starts the new version
         self._tmp: tempfile.TemporaryDirectory | None = None
+        # Server mode: folders only inside the root, no desktop actions.
+        self.mode: servermode.ServerMode | None = None
         self._cond = threading.Condition()
         # From 1: the page's first request (since=0) is answered at once and
         # every later one waits; starting at 0 made the page ask in a loop.
@@ -262,6 +270,7 @@ class Session:
                     "returnUrl": self.back_url, "returnName": self.back_name or "the previous page",
                     "stopping": self.stopping, "background": self.background, "run": self.run_number,
                     "boot": self.boot, "realRun": self._real_run(),
+                    "server": {"logout": self.mode.login == "password"} if self.mode else None,
                     "update": dict(self.update, ready=self._update_ready()) if self.update else None}
             if self.phase != "setup":
                 data["progress"] = self.progress.snapshot()
@@ -386,11 +395,46 @@ class Session:
         with self._cond:
             if self.phase != "setup":
                 raise ApiError(409, "A run is going on.")
-        self.source = Path(source).expanduser().absolute() if source.strip() else None
-        self.target = Path(target).expanduser().absolute() if target.strip() else None
+        self.source = self._inside(source) if source.strip() else None
+        self.target = self._inside(target) if target.strip() else None
         self._folder_choice()
         self.bump()
         return self.setup()
+
+    def _inside(self, raw: str) -> Path:
+        """A folder from the page; in server mode only inside the root."""
+        path = Path(raw).expanduser().absolute()
+        if self.mode is not None:
+            try:
+                self.mode.inside(path)
+            except servermode.OutsideRoot as exc:
+                raise ApiError(403, str(exc)) from exc
+        return path
+
+    # the trash (server mode)
+    def trash(self) -> dict:
+        assert self.mode is not None
+        return {"root": str(self.mode.root),
+                "entries": [trashview.as_json(e, self.mode.root) for e in trashview.entries(self.mode.root)]}
+
+    def trash_change(self, action: str, ids) -> dict:
+        """Restore or delete for good, not while a run goes on (it may be
+        working on those very files' folders)."""
+        assert self.mode is not None
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids) or not ids:
+            raise ApiError(400, "Choose at least one file.")
+        with self._cond:
+            if self.phase == "running" or self._starting:
+                raise ApiError(409, "A run is going on: change the trash when it has finished.")
+        if action == "restore":
+            done, problems = trashview.restore(self.mode.root, ids)
+            for path in done:
+                _say(f"Restored from the trash: {path}")
+            count = len(done)
+        else:
+            count, problems = trashview.delete(self.mode.root, ids)
+            _say(f"Deleted {count} file(s) from the trash for good.")
+        return {"count": count, "problems": problems, **self.trash()}
 
     def _folder_choice(self) -> None:
         """The folder choice belongs to the folder it was given with (keepbest's,
@@ -673,12 +717,21 @@ class Session:
 LOG_COLUMNS = 110
 
 
-def list_folders(raw: str, settings: Settings) -> dict:
+def list_folders(raw: str, settings: Settings, mode: servermode.ServerMode | None = None) -> dict:
     """Subfolders of *raw* for the folder picker: the browser can't hand out
     paths, so the server lists them (keepbest's). Names of folders only, never
-    of files; a symlink stays as it was reached, its path goes on to the form."""
-    start = raw.strip() or files.suggested_source() or Path.home()
+    of files; a symlink stays as it was reached, its path goes on to the form.
+    In server mode only inside the root, which is also Home."""
+    if mode is not None:
+        start = raw.strip() or mode.root
+    else:
+        start = raw.strip() or files.suggested_source() or Path.home()
     path = Path(os.path.normpath(Path(start).expanduser().absolute()))
+    if mode is not None:
+        try:
+            mode.inside(path)
+        except servermode.OutsideRoot as exc:
+            raise ApiError(403, str(exc)) from exc
     try:
         entries = sorted(path.iterdir(), key=lambda p: p.name.lower())
     except OSError as exc:
@@ -696,9 +749,10 @@ def list_folders(raw: str, settings: Settings) -> dict:
                 media += 1
         except OSError:
             continue
-    return {"path": str(path), "parent": str(path.parent) if path.parent != path else "",
+    top = path.parent == path or (mode is not None and path.resolve() == mode.root)
+    return {"path": str(path), "parent": "" if top else str(path.parent),
             "dirs": dirs[:MAX_FOLDER_ENTRIES], "truncated": len(dirs) > MAX_FOLDER_ENTRIES, "mediaFiles": media,
-            "protected": files.protected_folder(path), "home": str(Path.home())}
+            "protected": files.protected_folder(path), "home": str(mode.root if mode else Path.home())}
 
 
 def _bytes(n: float) -> str:
@@ -729,11 +783,21 @@ def _settings_from(base: Settings, values: dict) -> tuple[Settings, dict[str, st
 
 
 # --- HTTP ------------------------------------------------------------------------
+# What only a media-optimizer on this computer does: nothing in server mode.
+# Quit stays for a page another program (keepbest) opened: its "Back to" ends it.
+_DESKTOP_ONLY = {"/api/update", "/api/background"}
+# What the login page needs before anyone has logged in (server mode, own password).
+_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg", "icon.svg"}
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, session: Session, token: str, port: int = 0) -> None:
-        super().__init__(("127.0.0.1", port), _Handler)
+    def __init__(self, session: Session, token: str, port: int = 0,
+                 mode: servermode.ServerMode | None = None) -> None:
+        self.mode = mode
+        self.logins = servermode.Logins(mode.password) if mode is not None and mode.password else None
+        if mode is not None and ":" in mode.host:
+            self.address_family = socket.AF_INET6
+        super().__init__((mode.host, mode.port) if mode is not None else ("127.0.0.1", port), _Handler)
         self.session = session
         self.token = token
         self.stop = threading.Event()
@@ -771,7 +835,10 @@ class _Handler(BaseHTTPRequestHandler):
     def _host_ok(self) -> bool:
         # A page elsewhere could reach 127.0.0.1 through a name it controls
         # (DNS rebinding); the Host header then carries that name.
-        return self.headers.get("Host", "") in (f"127.0.0.1:{self.server.port}", f"localhost:{self.server.port}")
+        host = self.headers.get("Host", "")
+        if self.server.mode is not None:
+            return self.server.mode.host_ok(host)
+        return host in (f"127.0.0.1:{self.server.port}", f"localhost:{self.server.port}")
 
     def _cookie_token(self) -> str:
         for part in self.headers.get("Cookie", "").split(";"):
@@ -781,11 +848,25 @@ class _Handler(BaseHTTPRequestHandler):
         return ""
 
     def _authorized(self) -> bool:
-        return hmac.compare_digest(self._cookie_token().encode(), self.server.token.encode())
+        mode = self.server.mode
+        if mode is None:
+            return hmac.compare_digest(self._cookie_token().encode(), self.server.token.encode())
+        if mode.proxy_key:
+            return True  # the proxy logged in; _dispatch checked its key on every request
+        return self.server.logins is not None and self.server.logins.valid(self._cookie_token())
+
+    def _refusal(self) -> ApiError:
+        if self.server.mode is None:
+            return ApiError(403, "Open media-optimizer through the address it printed in the terminal.")
+        return ApiError(403, "Log in first.")
+
+    def _check_origin(self) -> None:
+        host, origin, mode = self.headers.get("Host", ""), self.headers.get("Origin", ""), self.server.mode
+        if not (mode.origin_ok(origin, host) if mode is not None else origin == f"http://{host}"):
+            raise ApiError(403, "Requests must come from media-optimizer's own page.")
 
     def _body(self, json_required: bool) -> dict:
-        if self.headers.get("Origin", "") != f"http://{self.headers.get('Host', '')}":
-            raise ApiError(403, "Requests must come from media-optimizer's own page.")
+        self._check_origin()
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
             raise ApiError(413, "Request too large.")
@@ -821,19 +902,42 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _dispatch(self, method: str) -> None:
         try:
+            mode = self.server.mode
             if not self._host_ok():
+                if mode is not None:
+                    raise ApiError(400, "media-optimizer doesn't answer to this address: open it at one it "
+                                        "printed at the start (the names given with --allow-host, or localhost).")
                 raise ApiError(400, "Unexpected host.")
+            if mode is not None and mode.proxy_key and not mode.proxied(self.headers.get(servermode.PROXY_HEADER)):
+                # Every request, the static files too: nothing is served around the proxy.
+                raise ApiError(403, "Open media-optimizer through the home network's login.")
             url = urlsplit(self.path)
             if method == "GET" and url.path == "/":
                 self._index(url.query)
                 return
+            if self.server.logins is not None:
+                if method == "GET" and url.path.startswith("/static/") and url.path[8:] in _LOGIN_FILES:
+                    self._static(url.path[len("/static/"):])
+                    return
+                if method == "POST" and url.path == "/api/login":
+                    self._login(self._body(json_required=True))
+                    return
             if not self._authorized():
-                raise ApiError(403, "Open media-optimizer through the address it printed in the terminal.")
+                raise self._refusal()
             if method == "GET" and url.path.startswith("/static/"):
                 self._static(url.path[len("/static/"):])
                 return
             if not url.path.startswith("/api/"):
                 raise ApiError(404, "Not found.")
+            if mode is not None and (url.path in _DESKTOP_ONLY or (
+                    url.path == "/api/quit" and not self.server.session.back_url)):
+                raise ApiError(404, "Not available when media-optimizer runs as a server.")
+            if mode is None and url.path.startswith("/api/trash"):
+                raise ApiError(404, "Not found.")
+            if self.server.logins is not None and method == "POST" and url.path == "/api/logout":
+                self._body(json_required=True)
+                self._logout()
+                return
             body = self._body(json_required=url.path != "/api/closing") if method == "POST" else {}
             self.server.contact()
             self._send_json(200, self._api(method, url.path, parse_qs(url.query), body))
@@ -855,7 +959,32 @@ class _Handler(BaseHTTPRequestHandler):
             log.exception("web request failed: %s %s", method, self.path)
             self._send_json(500, {"error": f"Internal error: {exc}"})
 
+    def _login(self, body: dict) -> None:
+        logins, mode = self.server.logins, self.server.mode
+        assert logins is not None and mode is not None
+        try:
+            token = logins.attempt(self.client_address[0], str(body.get("password", "")))
+        except servermode.TooManyTries as exc:
+            self._send(429, json.dumps({"error": str(exc)}).encode(), "application/json; charset=utf-8",
+                       {"Retry-After": str(max(1, int(exc.seconds + 0.999)))})
+            return
+        if token is None:
+            raise ApiError(403, "That isn't the password.")
+        self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
+            "Set-Cookie": f"{cookie_name(self.server.port)}={token}{mode.cookie_flags()}"})
+
+    def _logout(self) -> None:
+        logins, mode = self.server.logins, self.server.mode
+        assert logins is not None and mode is not None
+        logins.logout(self._cookie_token())
+        self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
+            "Set-Cookie": f"{cookie_name(self.server.port)}=;{mode.cookie_flags()[1:]}; Max-Age=0"})
+
     def _index(self, query: str) -> None:
+        if self.server.mode is not None:
+            # No token in addresses: the proxy's login or the login page.
+            self._static("index.html" if self._authorized() else "login.html")
+            return
         given = (parse_qs(query).get("token") or [""])[0]
         if given and hmac.compare_digest(given.encode(), self.server.token.encode()):
             self._send(303, b"", "text/plain", {
@@ -892,7 +1021,11 @@ class _Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/api/setup":
             return session.setup()
         if method == "GET" and path == "/api/folders":
-            return list_folders((query.get("path") or [""])[0], session.settings)
+            return list_folders((query.get("path") or [""])[0], session.settings, self.server.mode)
+        if method == "GET" and path == "/api/trash":
+            return session.trash()
+        if method == "POST" and path in ("/api/trash/restore", "/api/trash/delete"):
+            return session.trash_change(path.rsplit("/", 1)[1], body.get("ids"))
         if method == "POST" and path == "/api/folder":
             return session.set_folder(str(body.get("source") or ""), str(body.get("target") or ""))
         if method == "POST" and path == "/api/cached":
@@ -1000,6 +1133,41 @@ def _server(session: Session, port: int) -> tuple[_Server, bool]:
         except OSError:
             pass
     return _Server(session, secrets.token_urlsafe(24), port), False
+
+
+def serve_network(session: Session, mode: servermode.ServerMode) -> int:
+    """Server mode: the page for the home network until Ctrl+C (a container's
+    stop signal), or, for a page keepbest opened, until its "Back to". A run
+    goes on without the page; nothing is checked for updates."""
+    session.mode = mode
+    server = _Server(session, "", mode=mode)
+    thread = threading.Thread(target=server.serve_forever, name="media-optimizer-web", daemon=True)
+    thread.start()
+    names = sorted(mode.allowed_hosts, key=lambda h: (h.startswith(("localhost:", "127.0.0.1:")), h))
+    _say(ADDRESS_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
+    login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
+             else "media-optimizer's own password")
+    _say(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
+    _say(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+    try:
+        while not server.stop.wait(1.0):
+            pass
+    except KeyboardInterrupt:
+        # As serve(): the run is in our process group and got the Ctrl+C too.
+        child = session.child
+        if child is not None and child.poll() is None:
+            try:
+                child.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+            session.code = child.returncode
+        elif session.code is None:
+            session.code = 130
+    finally:
+        server.shutdown()
+        server.server_close()
+    return RC_OK if session.code is None else session.code
 
 
 def serve(session: Session, open_browser: bool = True, port: int = 0, check_updates: bool = False) -> int:

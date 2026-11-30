@@ -673,8 +673,58 @@ function Finished({ state, onAgain, onClose, onReal, onBack }) {
       ${real && html`<button class="btn btn-primary" onClick=${onReal}><${Icon} name="check" /> Run it for real</button>
         <button class="btn" onClick=${onBack}><${Icon} name="settings" /> Change settings or folder</button>`}
       ${!real && !state.returnUrl && html`<button class="btn" onClick=${onAgain}><${Icon} name="folder" /> Process another folder</button>`}
-      <button class=${'btn' + (real ? '' : ' btn-primary')} onClick=${onClose}><${Icon} name=${state.returnUrl ? 'left' : 'check'} /> ${leave}</button>
+      ${onClose && html`<button class=${'btn' + (real ? '' : ' btn-primary')} onClick=${onClose}><${Icon} name=${state.returnUrl ? 'left' : 'check'} /> ${leave}</button>`}
     </div>
+  </section>`;
+}
+
+// --- the trash (server mode) -------------------------------------------------------
+// On a NAS the trashed originals lie in a trash folder its recycle bin doesn't
+// know, and there is no desktop to open it: this is the way back.
+function TrashView({ onClose, onError, busyRun }) {
+  const [data, setData] = useState(null);
+  const [chosen, setChosen] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => { api('/trash').then(setData).catch((err) => onError(err.message)); }, []);
+  const toggle = (id) => setChosen((old) => {
+    const next = new Set(old);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const act = async (what) => {
+    const ids = [...chosen];
+    if (what === 'delete' && !confirm(`Delete ${plural(ids.length, 'file')} for good? They can't be brought back.`)) return;
+    setBusy(true);
+    try {
+      const r = await api(`/trash/${what}`, { ids });
+      setData(r);
+      setChosen(new Set());
+      setNote([what === 'restore' ? `${plural(r.count, 'file')} restored.` : `${plural(r.count, 'file')} deleted for good.`,
+               ...r.problems].join(' '));
+    } catch (err) { onError(err.message); }
+    setBusy(false);
+  };
+  const entries = data ? data.entries : [];
+  const all = entries.length > 0 && chosen.size === entries.length;
+  return html`<section class="stack">
+    <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> Back</button></div>
+    <h1>Trash</h1>
+    <p class="muted">Files media-optimizer and keepbest moved to the trash from ${data ? data.root : 'this folder'}.
+      The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good.</p>
+    ${busyRun && html`<p class="note note-warn">A run is going on: change the trash when it has finished.</p>`}
+    ${note && html`<p class="note note-info">${note}</p>`}
+    ${!data ? html`<p class="muted">Looking in the trash…</p>` : entries.length === 0 ? html`<p class="muted">The trash is empty.</p>` : html`
+      <div class="row">
+        <label><input type="checkbox" checked=${all} onChange=${() => setChosen(all ? new Set() : new Set(entries.map((e) => e.id)))} /> All (${entries.length})</label>
+        <button class="btn btn-primary" disabled=${busy || busyRun || !chosen.size} onClick=${() => act('restore')}><${Icon} name="undo" /> Restore</button>
+        <button class="btn btn-danger" disabled=${busy || busyRun || !chosen.size} onClick=${() => act('delete')}><${Icon} name="trash" /> Delete for good</button>
+      </div>
+      <div class="card">${entries.map((e) => html`<label class="list-row" key=${e.id}>
+        <input type="checkbox" checked=${chosen.has(e.id)} onChange=${() => toggle(e.id)} />
+        <span class="grow"><span class="mono">${e.path}</span><br />
+          <span class="small muted">${e.deleted.replace('T', ' ')}${e.folder ? ' · a folder' : ` · ${formatBytes(e.size)}`}</span></span>
+      </label>`)}</div>`}
   </section>`;
 }
 
@@ -728,6 +778,7 @@ function App() {
   const [closed, setClosed] = useState(false);
   const [tab, setTab] = useState('progress');
   const [editing, setEditing] = useState(false);     // the defaults, over the form
+  const [trashing, setTrashing] = useState(false);   // the trash (server mode), over the form or the end
   const [formRun, setFormRun] = useState(0);
   const logRef = useRef(log);
   const stick = useRef(true);
@@ -786,7 +837,8 @@ function App() {
 
   // While a run goes on, the browser asks before the tab closes (closing it
   // stops the run), unless it was asked to keep running in the background.
-  const background = !!(state && state.background);
+  // As a server the run goes on without the page anyway.
+  const background = !!(state && (state.background || state.server));
   useEffect(() => {
     if (phase !== 'running' || background) return undefined;
     const guard = (event) => event.preventDefault();
@@ -836,9 +888,17 @@ function App() {
     if (state.returnUrl) location.href = state.returnUrl;
     else setClosed(true);
   };
+  // Server mode with media-optimizer's own password: the login ends, the program goes on.
+  const logout = async () => {
+    await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+    location.replace('/');
+  };
 
   if (!state) return html`<main><p class="muted">Connecting…</p></main>`;
   const running = phase === 'running';
+  const server = state.server;
+  // A server ends only when another program's page (keepbest) opened it: its "Back to".
+  const canClose = !server || !!state.returnUrl;
   return html`
     <div class="top"><header class="topbar">
       <div><span class="brand"><img src="/static/logo.svg" alt="" width="28" height="28" />
@@ -852,24 +912,31 @@ function App() {
           <button role="tab" aria-selected=${tab === 'log'} class=${tab === 'log' ? 'on' : ''} title="Log" aria-label="Log"
             onClick=${() => setTab('log')}><${Icon} name="list" /></button>
         </div>`}
-        ${running && !state.background && html`<button class="btn" disabled=${state.stopping} title="Keep running in the background"
+        ${server && !running && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title="What went to the trash"
+          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">Trash</span></button>`}
+        ${running && !background && html`<button class="btn" disabled=${state.stopping} title="Keep running in the background"
           onClick=${keepRunning}><${Icon} name="down" /><span class="btn-text">In the background</span></button>`}
         ${running && html`<button class="btn btn-danger" disabled=${state.stopping} title="Stop the run" onClick=${stop}>
           <${Icon} name="stop" /><span class="btn-text">${state.stopping ? 'Stopping…' : 'Stop'}</span></button>`}
         ${phase === 'setup' && !editing && html`<button class="btn" title="Change what every run starts from" onClick=${() => setEditing(true)}>
           <${Icon} name="settings" /><span class="btn-text">Defaults</span></button>`}
-        ${phase === 'setup' && html`<button class="btn" title=${state.returnUrl ? `Back to ${state.returnName}` : 'Close media-optimizer'} onClick=${close}>
+        ${phase === 'setup' && canClose && html`<button class="btn" title=${state.returnUrl ? `Back to ${state.returnName}` : 'Close media-optimizer'} onClick=${close}>
           <${Icon} name=${state.returnUrl ? 'left' : 'power'} /><span class="btn-text">${state.returnUrl ? `Back to ${state.returnName}` : 'Close'}</span></button>`}
+        ${server && server.logout && html`<button class="btn" title="Log out of media-optimizer" onClick=${logout}>
+          <${Icon} name="power" /><span class="btn-text">Log Out</span></button>`}
       </div>
     </header>
     <${UpdateNotice} update=${state.update} onError=${setError} /></div>
     <main class=${phase === 'setup' ? 'narrow' : ''}>
+      ${trashing && !running && html`<${TrashView} onClose=${() => setTrashing(false)} onError=${setError} busyRun=${running} />`}
+      <div hidden=${trashing && !running}>
       ${phase === 'setup' && editing && html`<${DefaultsView} onClose=${() => setEditing(false)} onError=${setError}
         onSaved=${() => loadSetup().then(() => setFormRun((n) => n + 1))} />`}
       ${phase === 'setup' && (setup ? html`<div class="form" hidden=${editing}><${SetupView} key=${setup.folder.source + '|' + setup.folder.target + '|' + formRun}
         setup=${setup} onSetup=${setSetup} onError=${setError} /></div>` : html`<p class="muted" hidden=${editing}>Looking at the folder…</p>`)}
       ${phase !== 'setup' && state.progress && html`<${RunView} state=${state} log=${log} tab=${tab} />`}
-      ${phase === 'finished' && html`<${Finished} state=${state} onAgain=${again} onClose=${close} onReal=${real} onBack=${back} />`}
+      ${phase === 'finished' && html`<${Finished} state=${state} onAgain=${again} onClose=${canClose ? close : null} onReal=${real} onBack=${back} />`}
+      </div>
     </main>
     ${error && !closed && html`<div class="toasts"><div class="toast toast-error" role="alert"><span>${error}</span></div></div>`}
     <div class="overlay" hidden=${!closed}><div class="card status">

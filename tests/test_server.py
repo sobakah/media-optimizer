@@ -1,0 +1,287 @@
+"""Server mode (--listen): the page for the home network behind a login,
+inside one folder, and its Trash view. servermode.py is lyrembed's, copied
+unchanged; its own rules have tests there, these check how media-optimizer
+uses it. No browser, no network: the server runs in the test process, and
+the trash is a folder under tmp_path, never a real one."""
+
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import threading
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+import pytest
+
+from media_optimizer import servermode, trashview, web
+from media_optimizer.config import Settings
+
+NAS = "nas.example:8445"
+KEY = "the-proxy-key"
+
+
+def _mode(root: Path, **kwargs) -> servermode.ServerMode:
+    values = dict(program="media-optimizer", host="127.0.0.1", port=0, root=root.resolve(),
+                  allowed_hosts=frozenset({NAS}), proxy_key=KEY)
+    values.update(kwargs)
+    return servermode.ServerMode(**values)
+
+
+@pytest.fixture
+def share(tmp_path, monkeypatch):
+    """A "share" with a photo folder and a folder beside it the server must
+    not show; its mount top (for the trash) is the share's own folder."""
+    top = tmp_path / "share"
+    root = top / "Photos"
+    (root / "2024").mkdir(parents=True)
+    (root / "2024" / "a.png").write_bytes(b"png")
+    (top / "Private").mkdir()
+    monkeypatch.setattr(trashview, "mount_point", lambda path: top)
+    return root
+
+
+def _start(root: Path, back=None, **mode) -> web._Server:
+    session = web.Session(Settings(), {}, None, None, back)
+    srv = web._Server(session, "", mode=_mode(root, **mode))
+    session.mode = srv.mode
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    return srv
+
+
+@pytest.fixture
+def proxied(share):
+    srv = _start(share)
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+def _net(srv, method, path, body=None, headers=None, key=KEY, cookie=""):
+    conn = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=10)
+    sent = {"Host": NAS}
+    if key:
+        sent[servermode.PROXY_HEADER] = key
+    if cookie:
+        sent["Cookie"] = cookie
+    if body is not None:
+        body = json.dumps(body).encode()
+        sent.update({"Content-Type": "application/json", "Origin": f"{srv.mode.scheme}://{NAS}"})
+    sent.update(headers or {})
+    conn.request(method, path, body=body, headers=sent)
+    response = conn.getresponse()
+    data = response.read()
+    conn.close()
+    return response, data
+
+
+def _trash(top: Path, name: str, original: str, deleted="2026-11-30T12:00:00", folder=False) -> Path:
+    """A file in the share's .Trash-<uid> as send2trash leaves it: Path
+    relative to the mount top, percent-encoded."""
+    trash = top / f".Trash-{os.getuid()}"
+    (trash / "files").mkdir(parents=True, exist_ok=True)
+    (trash / "info").mkdir(parents=True, exist_ok=True)
+    if folder:
+        (trash / "files" / name).mkdir()
+        (trash / "files" / name / "inner.jpg").write_bytes(b"jpg")
+    else:
+        (trash / "files" / name).write_bytes(b"x" * 7)
+    (trash / "info" / f"{name}.trashinfo").write_text(
+        f"[Trash Info]\nPath={quote(original)}\nDeletionDate={deleted}\n", encoding="utf-8")
+    return trash
+
+
+# --- the trash ------------------------------------------------------------------
+def test_trash_lists_what_came_from_the_root(share):
+    top = share.parent
+    _trash(top, "b.png", "Photos/2024/b.png", "2026-11-30T12:00:00")
+    _trash(top, "c d ü.png", "Photos/c d ü.png", "2026-11-30T13:00:00")
+    _trash(top, "secret.png", "Private/secret.png")
+    home = Path(os.environ["XDG_DATA_HOME"]) / "Trash"     # the home trash: absolute paths
+    (home / "files").mkdir(parents=True)
+    (home / "info").mkdir()
+    (home / "files" / "e.jpg").write_bytes(b"e")
+    (home / "info" / "e.jpg.trashinfo").write_text(
+        f"[Trash Info]\nPath={quote(str(share / 'e.jpg'))}\nDeletionDate=2026-11-29T08:00:00\n")
+    found = trashview.entries(share)
+    assert [e.original for e in found] == [share / "c d ü.png", share / "2024" / "b.png", share / "e.jpg"]
+    assert [trashview.as_json(e, share)["path"] for e in found] == ["c d ü.png", "2024/b.png", "e.jpg"]
+    assert found[0].size == 7
+
+
+def test_trash_restores_without_overwriting(share):
+    top = share.parent
+    trash = _trash(top, "b.png", "Photos/gone/b.png")
+    _trash(top, "a.png", "Photos/2024/a.png")             # a.png is there again
+    ids = [e.id for e in trashview.entries(share)]
+    restored, problems = trashview.restore(share, ids)
+    assert restored == [share / "gone" / "b.png"] and (share / "gone" / "b.png").read_bytes() == b"x" * 7
+    assert not (trash / "info" / "b.png.trashinfo").exists()
+    assert len(problems) == 1 and "again" in problems[0]
+    assert (share / "2024" / "a.png").read_bytes() == b"png"   # untouched
+    assert [e.original.name for e in trashview.entries(share)] == ["a.png"]
+
+
+def test_trash_deletes_for_good_files_and_folders(share):
+    top = share.parent
+    trash = _trash(top, "b.png", "Photos/b.png")
+    _trash(top, "Album", "Photos/Album", folder=True)
+    _trash(top, "secret.png", "Private/secret.png")
+    count, problems = trashview.delete(share, [e.id for e in trashview.entries(share)])
+    assert count == 2 and problems == []
+    assert sorted(p.name for p in (trash / "files").iterdir()) == ["secret.png"]   # not the root's: stays
+    assert trashview.delete(share, ["nosuchid"]) == (0, [])
+
+
+# --- the page in server mode ------------------------------------------------------
+def test_server_mode_refuses_everything_without_the_proxy_key(proxied):
+    for path in ("/", "/static/app.js", "/api/state", "/api/trash"):
+        for key in ("", "wrong"):
+            response, _ = _net(proxied, "GET", path, key=key)
+            assert response.status == 403, (path, key)
+    response, html = _net(proxied, "GET", "/")
+    assert response.status == 200 and b"app.js" in html
+    response, _ = _net(proxied, "GET", "/api/state", headers={"Host": "evil.example:8445"})
+    assert response.status == 400
+    response, _ = _net(proxied, "POST", "/api/ping", {}, headers={"Origin": "http://nas.example:8445"})
+    assert response.status == 403                       # behind the proxy: https
+    response, data = _net(proxied, "GET", "/api/state?since=0")
+    assert json.loads(data)["server"] == {"logout": False}
+
+
+def test_server_mode_keeps_folders_inside_the_root(proxied, share):
+    response, data = _net(proxied, "GET", "/api/folders")
+    listing = json.loads(data)
+    assert listing["path"] == str(share.resolve()) and listing["parent"] == "" and listing["home"] == str(share.resolve())
+    for outside in (str(share.parent / "Private"), str(share / ".." / "Private"), "/"):
+        response, _ = _net(proxied, "GET", f"/api/folders?path={quote(outside)}")
+        assert response.status == 403, outside
+        response, _ = _net(proxied, "POST", "/api/folder", {"source": outside, "target": ""})
+        assert response.status == 403, outside
+    response, _ = _net(proxied, "POST", "/api/folder", {"source": str(share / "2024"),
+                                                         "target": str(share.parent / "Private")})
+    assert response.status == 403                       # the target too
+    response, data = _net(proxied, "POST", "/api/folder", {"source": str(share / "2024"), "target": ""})
+    assert response.status == 200 and json.loads(data)["folder"]["source"] == str(share / "2024")
+
+
+def test_server_mode_has_no_desktop_actions(proxied):
+    for path in ("/api/update", "/api/background", "/api/quit"):
+        response, _ = _net(proxied, "POST", path, {})
+        assert response.status == 404, path
+    assert not proxied.stop.is_set()
+
+
+def test_a_page_keepbest_opened_ends_with_back_to(share):
+    srv = _start(share, back=("https://nas.example:8444/", "keepbest"))
+    try:
+        response, data = _net(srv, "GET", "/api/state?since=0")
+        assert json.loads(data)["returnUrl"] == "https://nas.example:8444/"
+        response, _ = _net(srv, "POST", "/api/quit", {})
+        assert response.status == 200 and srv.stop.wait(2)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_server_mode_trash_api(proxied, share):
+    _trash(share.parent, "b.png", "Photos/2024/b.png")
+    response, data = _net(proxied, "GET", "/api/trash")
+    listed = json.loads(data)
+    assert listed["root"] == str(share.resolve()) and [e["path"] for e in listed["entries"]] == ["2024/b.png"]
+    entry = listed["entries"][0]["id"]
+    proxied.session.phase = "running"
+    response, _ = _net(proxied, "POST", "/api/trash/restore", {"ids": [entry]})
+    assert response.status == 409                       # not while a run goes on
+    proxied.session.phase = "setup"
+    response, _ = _net(proxied, "POST", "/api/trash/restore", {"ids": "all"})
+    assert response.status == 400
+    response, data = _net(proxied, "POST", "/api/trash/restore", {"ids": [entry]})
+    assert response.status == 200 and json.loads(data)["count"] == 1 and (share / "2024" / "b.png").exists()
+    _trash(share.parent, "c.png", "Photos/c.png")
+    entry = json.loads(_net(proxied, "GET", "/api/trash")[1])["entries"][0]["id"]
+    response, data = _net(proxied, "POST", "/api/trash/delete", {"ids": [entry]})
+    assert json.loads(data) == {"count": 1, "problems": [], "root": str(share.resolve()), "entries": []}
+
+
+def test_the_local_page_has_no_trash(tmp_path):
+    session = web.Session(Settings(), {}, tmp_path, None)
+    srv = web._Server(session, "tok")
+    threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=5)
+        conn.request("GET", "/api/trash", headers={"Host": f"127.0.0.1:{srv.port}",
+                                                   "Cookie": f"{web.cookie_name(srv.port)}=tok"})
+        assert conn.getresponse().status == 404
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_server_mode_password_login(share):
+    srv = _start(share, proxy_key="", password="pw")
+    try:
+        response, html = _net(srv, "GET", "/", key="")
+        assert response.status == 200 and b"login.js" in html
+        for name in ("login.js", "base.css", "style.css", "logo.svg", "icon.svg"):
+            assert _net(srv, "GET", f"/static/{name}", key="")[0].status == 200, name
+        assert _net(srv, "GET", "/static/app.js", key="")[0].status == 403
+        assert _net(srv, "POST", "/api/login", {"password": "no"}, key="")[0].status == 403
+        response, _ = _net(srv, "POST", "/api/login", {"password": "pw"}, key="")
+        cookie = response.getheader("Set-Cookie").split(";")[0]
+        response, data = _net(srv, "GET", "/api/state?since=0", key="", cookie=cookie)
+        assert json.loads(data)["server"] == {"logout": True}
+        assert _net(srv, "POST", "/api/logout", {}, key="", cookie=cookie)[0].status == 200
+        assert _net(srv, "GET", "/api/state", key="", cookie=cookie)[0].status == 403
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_a_run_goes_on_when_the_page_is_gone(share, monkeypatch):
+    made = []
+    real = web._Server
+
+    def capture(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+    monkeypatch.setattr(web, "_Server", capture)
+    session = web.Session(Settings(), {}, None, None)
+    result = []
+    thread = threading.Thread(target=lambda: result.append(web.serve_network(session, _mode(share))), daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while not made and time.monotonic() < deadline:
+        time.sleep(0.05)
+    srv = made[0]
+    srv.closing_at = time.monotonic() - web.CLOSE_GRACE - 5
+    srv.last_contact = time.monotonic() - web.HEARTBEAT_TIMEOUT - 5
+    time.sleep(1.5)
+    assert thread.is_alive()
+    srv.stop.set()
+    thread.join(5)
+    assert result == [0]
+
+
+@pytest.mark.parametrize("args, message", [
+    (["run", "--web", "--root", "/x"], "--root only applies together with --listen"),
+    (["run", "-y", "--listen", "0.0.0.0:8081", "/x"], "exclude each other"),
+])
+def test_server_mode_options(run_cli, args, message):
+    result = run_cli(*args)
+    assert result.rc == 2 and message in result
+
+
+def test_server_mode_does_not_start_without_a_login(run_cli, share):
+    result = run_cli("run", "--web", "--listen", "127.0.0.1:18999", "--root", str(share))
+    assert result.rc == 1 and "needs a login" in result
+
+
+def test_server_mode_return_url_needs_allow_return(run_cli, share, tmp_path):
+    key = tmp_path / "key"
+    key.write_text("k\n")
+    result = run_cli("run", "--web", "--listen", "127.0.0.1:18999", "--root", str(share), "--return-url",
+                     "https://nas.example:8444/", env={"MEDIA_OPTIMIZER_PROXY_KEY_FILE": str(key)})
+    assert result.rc == 1 and "--allow-return" in result

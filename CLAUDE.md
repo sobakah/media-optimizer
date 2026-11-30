@@ -139,6 +139,8 @@ static/          the page: app.js, style.css, base.css and icons.js (lyrembed's)
                  icon.svg, index.html, vendor/ with LICENSES.txt
 desktop.py       the app-menu entry (--install-desktop-entry), as in keepbest and lyrembed
 container.py     toolbox and distrobox (lyrembed's, unchanged; see the family block)
+servermode.py    server mode (--listen): lyrembed's, unchanged (login, Host/Origin, the root)
+trashview.py     the Trash view of server mode; the same file as keepbest's, unchanged
 notify.py        a desktop notification (notify-send with an "Open" button, else gdbus)
 selfupdate.py    a newer release: git ls-remote tags, at every start in a thread (known: the last
                  answer), pipx commands, restart (exec)
@@ -298,6 +300,20 @@ Breaking any of these has caused data loss or silent corruption before.
   one CPU video encode, keeping cover art or MKV attachments (the encode maps `0:v:0`, audio and
   subtitles).
 
+### Server mode (`--listen`; `web.serve_network`)
+
+- Without `--listen` nothing changes. `servermode.py` is lyrembed's and `trashview.py` keepbest's
+  twin: both copied unchanged, change them there and copy back.
+- Every request: `Host` among the allowed names, then the proxy's key (static files included) or
+  the password login's cookie, then `Origin` (`https://` behind the proxy) in `_body`. Folders
+  from the page go through `Session._inside` and `list_folders(mode=…)`: source and target only
+  inside the root.
+- `Watch` doesn't run: a run goes on without the page (rule 18's other half, the notification,
+  has nobody to reach). `/api/update` and `/api/background` are refused (`_DESKTOP_ONLY`), and
+  `/api/quit` is only for a page with `--return-url` (keepbest's child), which then ends.
+- The Trash view (`/api/trash`, `/restore`, `/delete`) only in server mode and not while a run
+  goes on. Restores write no journal event: picktag's format has none yet (an open item).
+
 ## Conventions
 
 - Everything is English: messages, comments, docs.
@@ -402,6 +418,10 @@ Without a raised version `pipx upgrade` doesn't pick up a change. A release, onc
   pre-roll for the picture, but it counts for sizes (open item 1).
 
 ## Open items
+
+0. **A file restored from the trash (server mode) writes no journal event**: JOURNAL_SPEC v1 has
+   none, and picktag forgot the file when it was removed with a kept file. A `restored` event
+   needs picktag's side first.
 
 1. **The probe over-predicts savings with long keyframe intervals.** The reference slice is cut
    with `-c copy` and starts at the previous keyframe; on a synthetic clip with x264's default GOP

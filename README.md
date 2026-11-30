@@ -252,6 +252,35 @@ prints. `--no-browser` only prints the address
 this computer) and `--return-name NAME` turn the last button into "Back to NAME". `-n` and
 `--reset` preset the dry run and "Start over".
 
+### Server mode (a NAS)
+
+```bash
+MEDIA_OPTIMIZER_PROXY_KEY_FILE=/run/secrets/proxy_key \
+  media-optimizer run --listen 0.0.0.0:8081 --root /photos --allow-host nas.local:8445
+```
+
+With `--listen`, media-optimizer runs as a server, for example in a container on a NAS that holds
+your pictures: the page answers the other devices at home. Without `--listen` nothing changes.
+
+* **Always behind a login**: a reverse proxy that logs in and adds a secret key to every request
+  (`MEDIA_OPTIMIZER_PROXY_KEY_FILE`, a file holding the key), or media-optimizer's own password
+  (`MEDIA_OPTIMIZER_PASSWORD_FILE`, at most five wrong tries a minute per address). Exactly one of
+  the two; without either it doesn't start.
+* **`--root FOLDER`** is the only folder the page may use, for the source and the target; the
+  folder picker starts there and doesn't go above it. `--allow-host NAME[:PORT]` names the
+  address the browsers use (the proxy's); `--behind-https` goes with the password behind a proxy
+  that speaks HTTPS; `--allow-return URL` lets `--return-url` lead to a page outside this computer
+  (keepbest's on the same NAS).
+* **A run goes on without the page**, whoever closes it; there is no *Close* (except *Back to …*
+  for a page keepbest opened), no update check and no notification. Ctrl+C (SIGINT, a container's
+  stop) ends media-optimizer; a run in progress saves its state first.
+* **Trash**: a NAS's recycle bin doesn't hold what a container moves to the trash, so the page has
+  a **Trash** button: the files media-optimizer and keepbest moved there from inside `--root`,
+  with **Restore** (back where they were, never over a file that is there again) and **Delete for
+  good**. Not while a run goes on.
+* One page for everyone: every device sees the same form and run. Don't forward the port from your
+  router.
+
 ### Fedora Silverblue, Bluefin and other image-based systems
 
 media-optimizer runs on the host. Silverblue's image has Python, `ffmpeg-free` and `gio`, but not

@@ -140,6 +140,17 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the page's last button leads there (only a page on this computer)")
     g.add_argument("--return-name", metavar="NAME", default="",
                    help="with --return-url: the name on that button (default: 'the previous page')")
+    g = p.add_argument_group("server mode (the page for the home network, e.g. in a container on a NAS)")
+    g.add_argument("--listen", metavar="ADDRESS:PORT",
+                   help="answer other devices at this address (0.0.0.0:8081), behind a login: "
+                        "MEDIA_OPTIMIZER_PROXY_KEY_FILE (a reverse proxy logs in) or MEDIA_OPTIMIZER_PASSWORD_FILE")
+    g.add_argument("--root", metavar="FOLDER", help="with --listen, the only folder the page may use")
+    g.add_argument("--allow-host", action="append", metavar="NAME[:PORT]",
+                   help="with --listen, a name the browser uses for this server (repeatable)")
+    g.add_argument("--behind-https", action="store_true",
+                   help="with --listen and the password, a reverse proxy in front speaks HTTPS")
+    g.add_argument("--allow-return", action="append", metavar="URL",
+                   help="with --listen, a page outside this computer --return-url may lead to (keepbest's)")
 
     # --- images ---
     p = sub.add_parser("images", help="JPEG/PNG -> JPEG XL or WebP")
@@ -303,15 +314,21 @@ def _check_options(parser: argparse.ArgumentParser, args) -> None:
         return
     if args.yes:
         for flag, given in (("--web", args.web), ("--no-browser", args.no_browser),
-                            ("--return-url", args.return_url), ("--return-name", args.return_name)):
+                            ("--return-url", args.return_url), ("--return-name", args.return_name),
+                            ("--listen", args.listen)):
             if given:
                 parser.error(f"{flag} and -y exclude each other: the page asks for the settings")
         return
+    if not args.listen:
+        for flag, given in (("--root", args.root), ("--allow-host", args.allow_host),
+                            ("--behind-https", args.behind_https), ("--allow-return", args.allow_return)):
+            if given:
+                parser.error(f"{flag} only applies together with --listen")
     if args.events:
         parser.error("--events only applies together with -y: the page keeps its own")
     if args.return_name and not args.return_url:
         parser.error("--return-name only applies together with --return-url")
-    if args.return_url and not local_page(args.return_url):
+    if args.return_url and not args.listen and not local_page(args.return_url):
         parser.error("--return-url must be a page on this computer, such as http://127.0.0.1:8000/")
 
 
@@ -389,7 +406,7 @@ def _run_stage(args, s: Settings) -> int:
 def _checks_for_updates(args, s: Settings) -> bool:
     """Only the page of a person checks: not one started by keepbest, which
     checks itself."""
-    return s.check_for_updates and not ui.caller() and not args.return_url
+    return s.check_for_updates and not ui.caller() and not args.return_url and not args.listen
 
 
 def graphical_session() -> bool:
@@ -411,11 +428,32 @@ def _run_web(args) -> int:
     source = source or files.suggested_source() or None
     other_origins: dict[str, str] = {}
     other, _, _ = load_settings(args.config, ignore_env=FOLDER_CHOICE, origins=other_origins)
+    mode = None
+    if args.listen:
+        from . import servermode
+        try:
+            mode = servermode.from_options(NAME, args.listen, args.root, args.allow_host, args.behind_https,
+                                           args.allow_return)
+        except servermode.SetupError as exc:
+            ui.out(str(exc), err=True)
+            return RC_CANNOT_START
+        if args.return_url and not mode.return_ok(args.return_url):
+            ui.out("--return-url must be a page on this computer or one given with --allow-return.", err=True)
+            return RC_CANNOT_START
+        # The source from the command line only inside the root; without one, the picker there.
+        source = source if source and mode.is_inside(Path(source)) else None
+        output = output if output and mode.is_inside(Path(output)) else None
     session = web.Session(s, origins, Path(source).expanduser().absolute() if source else None,
                           Path(output).expanduser().absolute() if output else None,
                           (args.return_url, args.return_name) if args.return_url else None,
                           dry_run=args.dry_run, reset=args.reset, results=args.results,
                           elsewhere=(other, other_origins), config=args.config)
+    if mode is not None:
+        try:
+            return web.serve_network(session, mode)
+        except OSError as exc:
+            ui.out(f"Cannot listen at {args.listen}: {exc.strerror or exc}", err=True)
+            return RC_CANNOT_START
     return web.serve(session, open_browser=not args.no_browser and graphical_session(),
                      check_updates=_checks_for_updates(args, s))
 
@@ -425,7 +463,7 @@ def _run_full(args) -> int:
 
     if not args.yes:
         # A timer or a cron job would wait for a page nobody can open.
-        if not (args.web or graphical_session() or sys.stdin.isatty()):
+        if not (args.web or args.listen or graphical_session() or sys.stdin.isatty()):
             ui.out("Neither a display nor a terminal for the page: -y runs without it.", err=True)
             return RC_CANNOT_START
         return _run_web(args)
