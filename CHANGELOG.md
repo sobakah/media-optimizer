@@ -4,15 +4,15 @@ All notable changes to media-optimizer are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.1.0] — 2026-12-02
 
 ### Added
 
 - **Server mode** (`run --listen ADDRESS:PORT`): the page for the other devices at home, for
   example from a container on a NAS that holds your pictures. Always behind a login (a reverse
   proxy's or media-optimizer's own password), only inside `--root`; a run goes on without the
-  page. A **Trash** view brings back what was moved to the trash there, or deletes it for good, also from shares mounted
-  below `--root` (each has its own trash).
+  page. A **Trash** view brings back what was moved to the trash there, or deletes it for good,
+  also from shares mounted below `--root` (each has its own trash).
 
 ## [1.0.1] — 2026-11-14
 
@@ -73,5 +73,6 @@ the run there; `-y`, the single stages and `verify` run in the terminal for scri
 - **Install** with `pipx install git+https://github.com/sobakah/media-optimizer.git`; needs Python
   3.10 or newer, ffmpeg, cjxl, cwebp and gif2webp (exiftool optional).
 
+[1.1.0]: https://github.com/sobakah/media-optimizer/compare/1.0.1...1.1.0
 [1.0.1]: https://github.com/sobakah/media-optimizer/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/sobakah/media-optimizer/releases/tag/1.0.0
