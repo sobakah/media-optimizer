@@ -5,7 +5,8 @@ program it serves. Only server mode uses it (servermode.py): on a NAS the
 files these programs move to the trash land in a freedesktop.org trash
 folder the NAS's own recycle bin doesn't know, at the top of the
 container's mount (.Trash-<uid>, or .Trash/<uid>) or in the user's home
-trash when that is on the same device. Without a desktop to open it, the
+trash when that is on the same device. A root with several shares mounted
+below it has such a trash at the top of each. Without a desktop to open it, the
 page is the only way to get a file back.
 
 The view lists what lies in those trash folders and came from inside the
@@ -46,15 +47,38 @@ def mount_point(path: Path) -> Path:
     return path
 
 
+def parse_mountinfo(text: str) -> list[Path]:
+    """The mount points in /proc/self/mountinfo's text (the fifth field,
+    with its octal escapes for spaces and the like undone)."""
+    points = []
+    for line in text.splitlines():
+        fields = line.split(" ")
+        if len(fields) > 4:
+            raw = fields[4].encode("latin-1", "backslashreplace").decode("unicode_escape")
+            points.append(Path(os.fsdecode(raw.encode("latin-1"))))
+    return points
+
+
+def mounts_below(root: Path) -> list[Path]:
+    """The mounts inside *root* (several shares mounted below one root in a
+    container); none where /proc isn't there to tell."""
+    try:
+        text = Path("/proc/self/mountinfo").read_text(encoding="latin-1")
+    except OSError:
+        return []
+    root = root.resolve()
+    return sorted({p for p in parse_mountinfo(text) if p != root and root in p.parents})
+
+
 def trash_folders(root: Path) -> list[tuple[Path, Path | None]]:
     """(trash folder, top its paths are relative to, None for absolute
     paths): the home trash, and the trash folders at the top of root's
-    mount, as send2trash and gio choose them."""
+    mount and of every mount below it, as send2trash and gio choose them."""
     data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    top = mount_point(root)
     uid = os.getuid() if hasattr(os, "getuid") else 0
-    found: list[tuple[Path, Path | None]] = [(data_home / "Trash", None),
-                                             (top / ".Trash" / str(uid), top), (top / f".Trash-{uid}", top)]
+    found: list[tuple[Path, Path | None]] = [(data_home / "Trash", None)]
+    for top in [mount_point(root), *mounts_below(root)]:
+        found += [(top / ".Trash" / str(uid), top), (top / f".Trash-{uid}", top)]
     seen, result = set(), []
     for trash, base in found:
         if trash in seen or not (trash / "info").is_dir() or not (trash / "files").is_dir():

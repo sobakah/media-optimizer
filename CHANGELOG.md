@@ -11,7 +11,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Server mode** (`run --listen ADDRESS:PORT`): the page for the other devices at home, for
   example from a container on a NAS that holds your pictures. Always behind a login (a reverse
   proxy's or media-optimizer's own password), only inside `--root`; a run goes on without the
-  page. A **Trash** view brings back what was moved to the trash there, or deletes it for good.
+  page. A **Trash** view brings back what was moved to the trash there, or deletes it for good, also from shares mounted
+  below `--root` (each has its own trash).
 
 ## [1.0.1] — 2026-11-14
 

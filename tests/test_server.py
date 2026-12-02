@@ -111,6 +111,26 @@ def test_trash_lists_what_came_from_the_root(share):
     assert found[0].size == 7
 
 
+def test_trash_of_shares_mounted_below_the_root(share, monkeypatch):
+    """A root with several shares mounted below it (a container): each has
+    its own trash at its top, and the view lists and restores from all."""
+    holiday = share / "Holiday"
+    (holiday / "2023").mkdir(parents=True)
+    monkeypatch.setattr(trashview, "mounts_below", lambda root: [holiday])
+    _trash(share.parent, "b.png", "Photos/b.png", "2026-11-30T12:00:00")
+    _trash(holiday, "beach.jpg", "2023/beach.jpg", "2026-11-30T13:00:00")
+    found = trashview.entries(share)
+    assert [trashview.as_json(e, share)["path"] for e in found] == ["Holiday/2023/beach.jpg", "b.png"]
+    restored, problems = trashview.restore(share, [found[0].id])
+    assert restored == [holiday / "2023" / "beach.jpg"] and problems == []
+
+
+def test_mount_points_from_mountinfo():
+    text = ("22 1 0:21 / / rw,relatime - btrfs /dev/sda1 rw\n"
+            "36 22 0:40 /Bilder /photos/My\\040Pictures rw - btrfs /dev/sdb1 rw\n")
+    assert trashview.parse_mountinfo(text) == [Path("/"), Path("/photos/My Pictures")]
+
+
 def test_trash_restores_without_overwriting(share):
     top = share.parent
     trash = _trash(top, "b.png", "Photos/gone/b.png")
