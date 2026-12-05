@@ -69,6 +69,7 @@ class CacheView:
             stage = cache.StageCache(path, enabled=True, dry_run=True, fingerprint="", read_only=True)
             stage.load()
             stage.merge_subfolders(work_dir, source, include_hidden)
+            stage.relocate(source, lambda: [path for _, path, _ in found])
             self._stages.append((name, keys, optional, stage))
 
     def _stage_for(self, path: Path, is_video: bool):

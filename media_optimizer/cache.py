@@ -24,6 +24,16 @@ the same folder reached through a symlink (~/Videos/Link -> /mnt/disk/Videos)
 is the same folder. Entries are written resolved; older entries written
 under a symlinked path are resolved when they are read.
 
+Entries follow files that were moved or copied (``relocate``): a file with
+no entry of its own takes over the entry of a file of the same name, size
+and modification time (in nanoseconds) that the cache knows under another
+path: outside the source folder (another disk, a renamed mount, also when
+the old copy is still there) or a path that is gone. A subfolder's cache
+offers only entries of gone files: one whose file is still there was left
+out on purpose (a run into another target). Outcomes that depend
+on the files next to it (``PLACE_BOUND``) don't move along. Entries of gone
+files are removed only after that, so an interrupted scan loses none.
+
 The video cache of the Bash version holds bare paths.
 It is converted to v2 only after asking (``find_legacy``, ``convert``);
 converted entries get the fingerprint "*" (matches any settings), because
@@ -38,6 +48,7 @@ import json
 import os
 import shutil
 import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -47,6 +58,10 @@ from .ui import StyleUI as S
 HEADER = "# media-optimizer cache v2"
 ANY = "*"
 VIDEO_CACHE = ".video_conversion_cache.txt"
+# Outcomes that say something about the folder, not the file: an output was
+# found next to it (video "existing", the image stage's "taken-over" and
+# "jxl-failed"). A file that moved without it has to be looked at again.
+PLACE_BOUND = frozenset({"existing", "taken-over", "jxl-failed"})
 
 
 _real_dirs: dict[str, str] = {}
@@ -206,6 +221,8 @@ class StageCache:
         self.fp = fingerprint
         self.entries: dict[str, Entry] = {}
         self.legacy: set[str] | None = None      # old format, used as before
+        self._elsewhere: list[tuple[str, Entry]] = []   # gone or left out: for relocate
+        self._stale = 0                                  # gone, removed by relocate
         self.hits = 0
         self._lock = threading.Lock()
 
@@ -231,15 +248,18 @@ class StageCache:
             path, entry = parsed
             if not os.path.exists(path):
                 stale += 1
+                self._elsewhere.append((path, entry))
                 continue
             key = canonical(path)
             aliased += key != path
             self.entries[key] = entry
         superseded = count - stale - len(self.entries)
-        if (stale or superseded or aliased) and not self.dry_run:  # also off when read_only
+        if stale:
+            # Removed in relocate, after files that moved took their entries:
+            # compacted now, a stop during its scan would lose them.
+            self._stale = stale
+        elif (superseded or aliased) and not self.dry_run:  # also off when read_only
             self._compact()
-            if stale:
-                ui.say("CACHE", S.CYAN, f"{self.path.name}: {stale} stale entries removed.")
 
     @staticmethod
     def _parse(line: str) -> tuple[str, Entry] | None:
@@ -287,8 +307,14 @@ class StageCache:
                 found[canonical(path)] = entry
             n = 0
             for path, entry in found.items():
-                if not path.startswith(prefix) or path in self.entries or not os.path.exists(path):
+                if path in self.entries:
                     continue
+                if not os.path.exists(path):
+                    if self.legacy is None:
+                        self._elsewhere.append((path, entry))     # a moved file may take it
+                    continue
+                if not path.startswith(prefix):
+                    continue      # another source or target: on purpose, not a move
                 if self.legacy is not None:
                     # The working directory's own cache is still in the old
                     # format (conversion declined): add it the old way.
@@ -306,6 +332,51 @@ class StageCache:
         if taken and not self.read_only:
             ui.say("CACHE", S.CYAN, f"{taken} entries taken over from {caches} {self.path.name} file(s) "
                                     "in subfolders.")
+
+    def relocate(self, source: Path, candidates: Callable[[], Iterable[Path]]) -> None:
+        """Entries follow files that were moved or copied into *source*: a
+        candidate without an entry of its own takes over the entry of a file
+        with the same name, size and modification time that the cache knows
+        under another path (outside source, or gone). candidates: the stage's
+        files, listed only when there are such entries. Then entries of gone
+        files are removed and the cache is rewritten once. Call it after
+        load and merge_subfolders, before the first lookup."""
+        if not self.enabled or self.legacy is not None:
+            return
+        inside = os.path.realpath(source) + os.sep
+        pool = self._elsewhere + [(p, e) for p, e in self.entries.items() if not p.startswith(inside)]
+        stale, self._stale, self._elsewhere = self._stale, 0, []
+        index: dict[tuple[str, int, int], list[Entry]] = {}
+        for path, entry in pool:
+            if entry.outcome not in PLACE_BOUND:
+                index.setdefault((os.path.basename(path), entry.size, entry.mtime), []).append(entry)
+        moved = 0
+        if index:
+            for path in candidates():
+                key = canonical(path)
+                if key in self.entries:
+                    continue
+                st = _stat(key)
+                entry = self._pick(index.get((os.path.basename(key), *st), [])) if st else None
+                if entry is not None:
+                    self.entries[key] = entry
+                    moved += 1
+        if (moved or stale) and not self.dry_run:           # also off when read_only
+            self._compact()
+        if self.read_only:
+            return
+        if moved:
+            ui.say("CACHE", S.CYAN, f"{self.path.name}: {moved} moved file(s) recognised by name, size and time.")
+        if stale:
+            ui.say("CACHE", S.CYAN, f"{self.path.name}: {stale} stale entries removed.")
+
+    def _pick(self, found: list[Entry]) -> Entry | None:
+        """The entry a moved file takes: one for this stage's settings if
+        there is one; none when copies of it ended differently."""
+        fitting = [e for e in found if e.fingerprint in (ANY, self.fp)] or found
+        if len({e.outcome for e in fitting}) != 1:
+            return None
+        return fitting[-1]
 
     # --- use -------------------------------------------------------------------------
     def lookup(self, path: Path, fingerprint: str | None = None) -> str | None:

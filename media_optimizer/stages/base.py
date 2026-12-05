@@ -351,6 +351,7 @@ class BatchStage:
                                       record=s.cache_write)
         self.cache.load()
         self.cache.merge_subfolders(ctx.work_dir, ctx.source, s.include_hidden)
+        self.cache.relocate(ctx.source, self.files)
         if not s.use_cache:
             ui.say("CACHE", S.CYAN, "Ignored for this run: every file is checked again.")
         elif not s.cache_write:

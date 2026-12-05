@@ -336,6 +336,11 @@ Breaking any of these has caused data loss or silent corruption before.
   (the page and the environment give 22.0 for 22). Paths are compared with symlinks resolved
   (`cache.canonical`). The page's folder tree reads the caches with `folders.CacheView`
   (`StageCache(read_only=True)`, never compacted or written); a new stage cache belongs there too.
+  Entries follow moved files (`StageCache.relocate`, after `load` and `merge_subfolders`, before
+  the first lookup): same name, size and mtime under a path outside the source or one that is gone.
+  Entries of gone files are removed only there, so a stop during its scan loses none. An outcome
+  about the folder, not the file, goes into `cache.PLACE_BOUND`. A subfolder cache's entry whose
+  file still exists was left out on purpose (another target) and is never offered.
 - **An output name that is taken** (`BatchStage.output_name`): a stage never asks `nonempty(dest)`
   itself. `media.same_picture` says whether the file there is src's output (same modification time)
   or shows the same; else the next `stem_N.ext` is tried. A new way of writing outputs must keep

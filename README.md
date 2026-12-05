@@ -391,7 +391,11 @@ with one output name only the first is converted.
   unsupported, clips not selected), `.video_conversion_cache.txt` every handled video. Failures are
   never cached. An entry only counts while the file's size and modification time are unchanged and
   the settings it depends on are the same, so a replaced file or a changed quality setting is
-  handled again. Caches in subfolders from earlier runs on a subfolder are taken over.
+  handled again. Caches in subfolders from earlier runs on a subfolder are taken over. A folder you
+  moved or copied elsewhere (another disk, a renamed mount) keeps what its caches know: a file
+  takes over the entry of a file with the same name, size and modification time under the old
+  path. Copy with `cp -a` or `rsync -a`, which keep the modification time. Only an outcome that
+  depends on the folder (an output already found next to the file) is looked at again.
   `--no-cache-write` still skips what the caches know but adds nothing of this run. `--no-cache`, or
   "Scan all files again" on the page, checks everything again; deleting a cache only costs time.
 * **Subfolders.** The page shows them as a tree with their image and video counts. A left-out

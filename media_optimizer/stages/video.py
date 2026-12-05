@@ -267,6 +267,12 @@ class VideoStage:
             else:
                 ui.say("LIST", S.YELLOW, f"skipped, {problem}: {line}", err=True)
 
+    def _candidates(self) -> Iterator[Path]:
+        """The files of this run, without _targets' messages (cache.relocate)."""
+        if self.from_list is None:
+            return self._targets()
+        return (path for _, path, _ in self._listed() if path is not None)
+
     def _listed(self) -> list[tuple[str, Path | None, str]]:
         """The files of --from-list as (line, path, problem). A list written
         for the same folder reached another way (a symlink, the real path)
@@ -315,6 +321,7 @@ class VideoStage:
         self.cache.load()
         if self.use_cache:
             self.cache.merge_subfolders(ctx.work_dir, ctx.source, self.s.include_hidden)
+            self.cache.relocate(ctx.source, self._candidates)
         elif self.from_list is None:
             ui.say("CACHE", S.CYAN, "Ignored for this run: every video is checked again.")
 

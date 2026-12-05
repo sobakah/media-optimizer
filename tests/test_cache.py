@@ -6,6 +6,8 @@ from __future__ import annotations
 import os
 import shutil
 
+import pytest
+
 from conftest import snapshot
 from media_optimizer import cache
 
@@ -357,3 +359,216 @@ def test_a_run_with_no_cache_write_adds_nothing(folder, run_cli):
     assert not (d / ".gif_cache.txt").exists()
     assert run_cli("gifs", d).rc == 0 and (d / ".gif_cache.txt").is_file()
     assert "[UNSUPPORTED]" not in run_cli("gifs", d, "--no-cache-write"), "still read"
+
+
+# --- files that moved ------------------------------------------------------------------
+def _line(path, outcome="discarded", fp="fp", st=None):
+    st = st or os.stat(path)
+    return f"{st.st_size}\t{st.st_mtime_ns}\t{fp}\t{outcome}\t{path}\n"
+
+
+def _relocated(cache_file, source, *, fp="fp", **kw):
+    sc = cache.StageCache(cache_file, enabled=True, dry_run=False, fingerprint=fp, **kw)
+    sc.load()
+    sc.merge_subfolders(cache_file.parent, source, False)
+    sc.relocate(source, lambda: sorted(p for p in source.rglob("*") if p.is_file() and "cache" not in p.name))
+    return sc
+
+
+def _moved_tree(tmp_path, outcome="discarded", *, keep_old=False):
+    """old/a.mp4 with its cache, moved (or copied) to new/ as cp -a does."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    (old / "a.mp4").write_bytes(b"video")
+    (old / ".clip_cache.txt").write_text(V2 + "\n" + _line(old / "a.mp4", outcome))
+    shutil.copytree(old, new)                    # copy2: keeps the modification time
+    if not keep_old:
+        shutil.rmtree(old)
+    return old, new
+
+
+def test_a_moved_file_keeps_its_entry(tmp_path, capsys):
+    old, new = _moved_tree(tmp_path)
+    sc = _relocated(new / ".clip_cache.txt", new)
+    assert sc.lookup(new / "a.mp4") == "discarded"
+    assert _entries(new / ".clip_cache.txt") == {f"{new}/a.mp4": "discarded"}, "old path gone, new written"
+    assert "1 moved file(s) recognised" in capsys.readouterr().out
+
+
+def test_a_copied_file_keeps_its_entry_and_the_old_copy_its_own(tmp_path):
+    """The owner's case: copied to another disk, the old copies still there,
+    so their entries were never stale and nothing matched the new paths."""
+    old, new = _moved_tree(tmp_path, keep_old=True)
+    sc = _relocated(new / ".clip_cache.txt", new)
+    assert sc.lookup(new / "a.mp4") == "discarded"
+    assert _entries(new / ".clip_cache.txt") == {f"{old}/a.mp4": "discarded", f"{new}/a.mp4": "discarded"}
+
+
+def test_a_file_moved_within_the_folder_keeps_its_entry(tmp_path):
+    d = tmp_path / "d"
+    (d / "x").mkdir(parents=True)
+    (d / "a.mp4").write_bytes(b"video")
+    (d / ".clip_cache.txt").write_text(V2 + "\n" + _line(d / "a.mp4"))
+    os.rename(d / "a.mp4", d / "x" / "a.mp4")
+    assert _relocated(d / ".clip_cache.txt", d).lookup(d / "x" / "a.mp4") == "discarded"
+
+
+def test_an_outcome_of_the_folder_does_not_move_along(tmp_path):
+    """'existing': an output was next to it; the moved file may have none."""
+    old, new = _moved_tree(tmp_path, "existing")
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "a.mp4") is None
+
+
+@pytest.mark.parametrize("change", ["time", "name", "size"])
+def test_another_file_takes_no_entry(tmp_path, change):
+    """Name, size and modification time all have to match."""
+    old, new = _moved_tree(tmp_path)
+    mtime = os.stat(new / "a.mp4").st_mtime_ns
+    target = new / "a.mp4"
+    if change == "name":
+        target = new / "b.mp4"
+        os.rename(new / "a.mp4", target)
+    elif change == "size":
+        target.write_bytes(b"videos")
+    os.utime(target, ns=(mtime, mtime + 1 if change == "time" else mtime))
+    assert _relocated(new / ".clip_cache.txt", new).lookup(target) is None
+    assert f"{old}/a.mp4" not in (new / ".clip_cache.txt").read_text(), "unclaimed: removed as stale"
+
+
+def test_copies_that_ended_differently_take_no_entry(tmp_path):
+    old, new = _moved_tree(tmp_path)
+    (tmp_path / "third").mkdir()
+    shutil.copy2(new / "a.mp4", tmp_path / "third" / "a.mp4")
+    with open(new / ".clip_cache.txt", "a") as fh:
+        fh.write(_line(tmp_path / "third" / "a.mp4", "unsupported"))
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "a.mp4") is None
+
+
+def test_the_entry_for_the_settings_wins(tmp_path):
+    old, new = _moved_tree(tmp_path)
+    (tmp_path / "third").mkdir()
+    shutil.copy2(new / "a.mp4", tmp_path / "third" / "a.mp4")
+    with open(new / ".clip_cache.txt", "a") as fh:
+        fh.write(_line(tmp_path / "third" / "a.mp4", "unsupported", fp="other"))
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "a.mp4") == "discarded"
+
+
+def test_an_own_entry_is_not_replaced(tmp_path):
+    old, new = _moved_tree(tmp_path, keep_old=True)
+    with open(new / ".clip_cache.txt", "a") as fh:
+        fh.write(_line(new / "a.mp4", "not-selected"))
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "a.mp4") == "not-selected"
+
+
+def test_a_stop_during_the_scan_loses_no_entry(tmp_path):
+    old, new = _moved_tree(tmp_path)
+    before = (new / ".clip_cache.txt").read_text()
+    sc = cache.StageCache(new / ".clip_cache.txt", enabled=True, dry_run=False, fingerprint="fp")
+    sc.load()
+
+    def stopped():
+        raise KeyboardInterrupt
+        yield
+
+    with pytest.raises(KeyboardInterrupt):
+        sc.relocate(new, stopped)
+    assert (new / ".clip_cache.txt").read_text() == before
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "a.mp4") == "discarded", "found next time"
+
+
+def test_without_entries_from_elsewhere_nothing_is_scanned(tmp_path):
+    d = tmp_path / "d"
+    d.mkdir()
+    (d / "a.mp4").write_bytes(b"video")
+    (d / ".clip_cache.txt").write_text(V2 + "\n" + _line(d / "a.mp4"))
+    sc = cache.StageCache(d / ".clip_cache.txt", enabled=True, dry_run=False, fingerprint="fp")
+    sc.load()
+    sc.relocate(d, lambda: pytest.fail("scanned"))
+
+
+@pytest.mark.parametrize("how", [{"dry_run": True}, {"read_only": True}, {"record": False}])
+def test_a_dry_run_and_the_page_recognise_moved_files_without_writing(tmp_path, how):
+    old, new = _moved_tree(tmp_path, keep_old=True)
+    before = (new / ".clip_cache.txt").read_text()
+    kw = {k: v for k, v in how.items() if k != "dry_run"}
+    sc = cache.StageCache(new / ".clip_cache.txt", enabled=True, dry_run=how.get("dry_run", False),
+                          fingerprint="fp", **kw)
+    sc.load()
+    sc.relocate(new, lambda: [new / "a.mp4"])
+    assert sc.lookup(new / "a.mp4") == "discarded"
+    if "record" in how:
+        assert _entries(new / ".clip_cache.txt")[f"{new}/a.mp4"] == "discarded", \
+            "not a result of this run: kept, so the moved file stays known"
+    else:
+        assert (new / ".clip_cache.txt").read_text() == before
+
+
+def test_a_subfolder_cache_from_before_the_move_counts(tmp_path):
+    """Only the subfolders had caches; merge_subfolders left their entries
+    out, because they named the old place."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    (old / "sub").mkdir(parents=True)
+    (old / "sub" / "a.mp4").write_bytes(b"video")
+    (old / "sub" / ".clip_cache.txt").write_text(V2 + "\n" + _line(old / "sub" / "a.mp4"))
+    shutil.copytree(old, new)
+    shutil.rmtree(old)
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "sub" / "a.mp4") == "discarded"
+
+
+def test_a_moved_gif_is_not_encoded_again(folder, run_cli, stub, tmp_path):
+    d = folder("mv1")
+    _tiny_gif(d / "a.gif")
+    assert "[DISCARDED]" in run_cli("gifs", d, "--no-delete", "--target", "avif")
+    moved = tmp_path / "elsewhere" / "mv1"
+    shutil.copytree(d, moved)
+    shutil.rmtree(d)
+    log = tmp_path / "ffmpeg.calls"
+    out = run_cli("gifs", moved, "--no-delete", "--target", "avif", path=_counting_stub(stub, "ffmpeg", log))
+    assert "1 moved file(s) recognised" in out and "Cache (this scan):    1 file(s)" in out, out
+    assert str(moved) not in (log.read_text() if log.exists() else ""), "no encode"
+    assert _entries(moved / ".gif_cache.txt") == {f"{moved}/a.gif": "discarded"}
+
+
+@pytest.mark.slow
+def test_videos_copied_to_another_place_are_not_checked_again(folder, run_cli, tmp_path):
+    """The owner's case: a folder copied to another disk with its cache, the
+    old copy still there; every video was checked again."""
+    d = folder("mv2", "l.mp4=long.mp4")
+    assert "Re-encoded:           1" in run_cli("video", d, *FAST, "--no-delete")
+    copied = tmp_path / "other-disk" / "mv2"
+    shutil.copytree(d, copied)
+    out = run_cli("video", copied, *FAST, "--no-delete")
+    assert "2 moved file(s) recognised" in out, out
+    assert "Cache (this scan):    2 file(s)" in out and "Re-encoded:           0 file(s)" in out, out
+    entries = _entries(copied / cache.VIDEO_CACHE)
+    assert entries[f"{copied}/l.mp4"] == "done" and entries[f"{copied}/l_h265.mp4"] == "output"
+    assert entries[f"{d}/l.mp4"] == "done", "the old copy keeps its own"
+
+
+def test_a_subfolder_cache_from_a_copy_elsewhere_is_left_out(tmp_path):
+    """A subfolder's cache whose files are still there describes another run
+    (another source or target), not a move: test_cache_of_other_target_is_ignored."""
+    old, new = tmp_path / "old", tmp_path / "new"
+    (old / "sub").mkdir(parents=True)
+    (old / "sub" / "a.mp4").write_bytes(b"video")
+    (old / "sub" / ".clip_cache.txt").write_text(V2 + "\n" + _line(old / "sub" / "a.mp4"))
+    shutil.copytree(old, new)
+    assert _relocated(new / ".clip_cache.txt", new).lookup(new / "sub" / "a.mp4") is None
+
+
+def test_the_pages_folder_tree_counts_a_moved_file_without_writing(tmp_path):
+    from media_optimizer import config, folders
+    from media_optimizer.stages import gifs
+
+    s = config.Settings()
+    fp = cache.fingerprint(s, gifs.GifStage.cache_settings)
+    old, new = tmp_path / "old", tmp_path / "new"
+    (old / "sub").mkdir(parents=True)
+    _tiny_gif(old / "sub" / "a.gif")
+    (old / ".gif_cache.txt").write_text(V2 + "\n" + _line(old / "sub" / "a.gif", fp=fp))
+    shutil.copytree(old, new)
+    before = (new / ".gif_cache.txt").read_text()
+    found: list = []
+    folders.media_counts(new, s, found)
+    assert folders.CacheView(new, new, found, False).counts(s) == {"sub": (1, 0)}
+    assert (new / ".gif_cache.txt").read_text() == before
