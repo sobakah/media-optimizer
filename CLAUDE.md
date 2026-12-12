@@ -5,9 +5,10 @@ efficient formats and checks every output against its original before the origin
 computes little itself: it orchestrates `ffmpeg`, `cjxl`, `cwebp`, `gif2webp` and `exiftool`, so
 treat it as a process orchestrator. Python 3.10+, dependencies send2trash and Pillow; a full run
 asks on a page in the browser (Preact + htm, no build step), `-y`, the stages and `verify` run
-without questions. User docs: `README.md`; the file journal format is picktag's
-`docs/JOURNAL_SPEC.md`. **This program deletes the owner's files**: every change touching
-deletion, renaming or verification is tested against real files before it is called done.
+without questions. User docs: `README.md` and `docs/`; there is no design document. The file
+journal format is picktag's `docs/JOURNAL_SPEC.md`. **This program deletes the owner's files**:
+every change touching deletion, renaming or verification is tested against real files before it is
+called done.
 
 ## The program family
 
@@ -88,6 +89,8 @@ Silverblue, Bluefin and other image-based systems* under its installation.
 - `CLAUDE.md` is for Claude sessions: the same section order in every repository. Keep a reason
   only where it stops a session from undoing a decision.
 - Update README and CHANGELOG in the commit that changes the behaviour.
+- Before changing or reworking a document, read [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md):
+  what belongs where, length, how to check each claim against the program.
 
 ### Wording
 
@@ -144,6 +147,8 @@ trashview.py     the Trash view of server mode; the same file as keepbest's, unc
 notify.py        a desktop notification (notify-send with an "Open" button, else gdbus)
 selfupdate.py    a newer release: git ls-remote tags, at every start in a thread (known: the last
                  answer), pipx commands, restart (exec)
+docs/            CONVERTING, CONFIGURATION, INTERFACES, SERVER (for users), DOCUMENTATION (how to
+                 write documents, Jewelcase's, unchanged)
 ```
 
 ## Commands
@@ -152,7 +157,7 @@ selfupdate.py    a newer release: git ls-remote tags, at every start in a thread
 pipx install .                                   # or: python3 -m pip install --user send2trash Pillow
 ./run.py DIR                                     # the page on DIR, from the checkout
 ./run.py -y -n SRC DST                           # a dry run without the page
-python3 -m pytest                                # all, about 420 tests, 3 minutes
+python3 -m pytest                                # all, about 460 tests, 3 minutes
 python3 -m pytest -m "not slow"                  # without the encodes and signal tests
 python3 -m pytest tests/test_video.py -k cache
 python3 -m pyflakes media_optimizer tests run.py # the linter (dev extra)
@@ -208,7 +213,8 @@ Breaking any of these has caused data loss or silent corruption before.
     dry run, and none when size and time can't be read (picktag matches by them). A new place that
     renames, copies or removes a file needs its event and a test. Take size and mtime before an
     action changes the file (`journal.snapshot`). Changing a field's meaning needs `"v": 2`.
-    picktag also relies on the temp and lock names: renaming them breaks picktag too.
+    The fields are documented only in picktag's spec. picktag also relies on the temp and lock
+    names: renaming them breaks picktag too.
 15. **The events file follows the output calls** (`events.py`): `log.file` reports every file
     outcome, `ui.say` every message (`ui.Color` keeps the level without colours), each stage one
     `done` per finished file (`BatchStage._guarded`, `VideoStage._decide`/`_process`). A new way for
@@ -217,7 +223,7 @@ Breaking any of these has caused data loss or silent corruption before.
 16. **The results file is keepbest's contract** (`results.py`): written once at `run_end` from the
     same events, so the page's counts (`web.Progress` builds on `results.Tally`) and keepbest's
     agree. Changing a field's meaning needs `"v": 2`. stdout and the exit code stay as they are; a
-    write problem warns once.
+    write problem warns once. Both files' fields are in `docs/INTERFACES.md`: change it with them.
 17. **The page is a layer, not a second program** (`web.py`). It never runs a stage itself: it
     starts `run -y … --events FILE` as a child on a pty with every setting as `MO_*`
     (`config.to_env`; the environment beats the config file and inherited variables). Its security
@@ -240,9 +246,9 @@ Breaking any of these has caused data loss or silent corruption before.
     temp and lock names, `.video_conversion_cache.txt`, `.broken_videos.txt`, `.video_suspect.txt`
     (older German names are renamed once), `*_pending_deletes.txt`, the log format. Tested in
     `test_compat.py`.
-22. Exit codes: `0` done, `3` some files failed (originals kept; a full run continues with the next
-    stage), `2` bad option or setting, `1` cannot start, `130` interrupted, `255` an encoder
-    vanished.
+22. Exit codes (`config.RC_*`; for users in `docs/INTERFACES.md`) keep their meaning: scripts,
+    timers and keepbest go by them. `3` means some files failed with their originals kept, and a
+    full run continues with the next stage.
 
 ### Defaults and methods chosen on purpose (measure again before changing one)
 
@@ -276,14 +282,13 @@ Breaking any of these has caused data loss or silent corruption before.
 - AV1 encodes go through `media.run_av1`, which waits for a slot (`_AV1Slots`): one encoder per four
   cores with `lp=4`, fewer when free memory is short. One encoder per worker froze a desktop
   session and was slower; `lp` doesn't change the output.
-- libsvtav1 hangs forever on frames narrower than about 31 px (only SIGKILL ends it; `timeout`
+- libsvtav1 hangs forever on frames narrower than 32 px (only SIGKILL ends it; `timeout`
   without `-k` waits too): `media.av1_encoder(width)` takes libaom-av1 there, and AV1 encodes of
   GIFs and clips stop after 10 minutes (`AV1_TIMEOUT`).
 - `avif_crf` 28: 32 softened the weakest frames visibly; at 24 several real clips grew past their
   source.
 - `avif_crf_retry` 0: a second try at a higher CRF lost visible quality to save little, and
   discarding the AVIF keeps the original without new loss.
-- GIFs default to lossless WebP; results larger than the original are discarded.
 - `delete_original` and `rename_inplace` are `null` and follow the mode (target folder: off; in
   place: on).
 - `lossless` in the journal follows measurements: `cjxl -d 0` is bit-exact; lossless WebP turns a
@@ -293,17 +298,17 @@ Breaking any of these has caused data loss or silent corruption before.
   `gpu_allow_10bit` count for the fingerprint only when changed, so existing caches stay valid.
 - `verify --fix` takes only videos as originals: ffprobe reports a JPEG as 0.04 s, so a live
   photo's JPEG failed as `[DURATION]` and `--fix` deleted the output.
-- The home folder, those above it, `/` and system folders are never preset or chosen as the source
-  (keepbest's rule): a launcher starts in the home folder.
+- The home folder, those above it, `/` and system folders are never preset as the source nor
+  chosen in the page's picker (keepbest's rule): a launcher starts in the home folder.
 - Skipped files get no line in the run log, or cache hits would fill it.
 - Not done on purpose: a memory throttle for cjxl (about 266 MB per process on 12 MP), more than
   one CPU video encode, keeping cover art or MKV attachments (the encode maps `0:v:0`, audio and
   subtitles).
 
-### Server mode (`--listen`; `web.serve_network`)
+### Server mode (`--listen`; `web.serve_network`; for users: `docs/SERVER.md`)
 
-- Without `--listen` nothing changes. `servermode.py` is lyrembed's and `trashview.py` keepbest's
-  twin: both copied unchanged, change them there and copy back.
+- Without `--listen` nothing changes. `servermode.py` and `trashview.py` are copies (see Layout):
+  change them in lyrembed and keepbest and copy them back.
 - Every request: `Host` among the allowed names, then the proxy's key (static files included) or
   the password login's cookie, then `Origin` (`https://` behind the proxy) in `_body`. Folders
   from the page go through `Session._inside` and `list_folders(mode=…)`: source and target only
@@ -380,9 +385,8 @@ Breaking any of these has caused data loss or silent corruption before.
   owner's real journal (`~/.local/state/media-optimizer/journal.jsonl`). If the journal guard fires,
   check whether the owner was running media-optimizer at that moment before assuming a leak. Every
   journal line a test writes is checked against the format.
-- Safety tests were checked by breaking the code on purpose (commit overwriting, no re-check under
-  the claim, a suspicious video deleted, deletion before the move, `gpu_workers` ignored): each one
-  fails. Repeat timing-dependent tests (signals) several times.
+- Each safety test was seen to fail against code broken on purpose. Repeat timing-dependent tests
+  (signals) several times.
 - The page is tested without a browser. Clicking through is a manual check: Playwright in a venv
   outside the repo, `chromium.launch(channel="chrome")`, both `color_scheme`s, 390 px wide with
   `scrollWidth` against `innerWidth`, on generated files.
@@ -429,8 +433,7 @@ Without a raised version `pipx upgrade` doesn't pick up a change. A release, onc
    needs picktag's side first.
 
 1. **The probe over-predicts savings with long keyframe intervals.** The reference slice is cut
-   with `-c copy` and starts at the previous keyframe; on a synthetic clip with x264's default GOP
-   the probe said "71 % smaller", the result was 2.6 % smaller. Needs real footage before the
+   with `-c copy` and starts at the previous keyframe (Gotchas). Needs real footage before the
    method changes.
 2. **12-bit JPEGs are untested** (no tool here writes one).
 3. **The video and clip stages keep container tags (`-map_metadata 0`), but not an XMP box.**

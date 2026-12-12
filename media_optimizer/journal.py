@@ -3,8 +3,8 @@
 One JSON object per line (format version 1), appended to journal_file
 (default: journal.jsonl in the state folder). picktag reads it so that tags
 follow a picture from foo.png to foo.jxl instead of being lost; keepbest
-writes the same format. The contract is picktag's JOURNAL_SPEC.md; the
-README lists the events and fields.
+writes the same format. The contract is picktag's JOURNAL_SPEC.md;
+docs/INTERFACES.md says what media-optimizer writes.
 
 RULES
   - An event is written only after its action succeeded on disk, never in
