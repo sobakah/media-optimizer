@@ -55,6 +55,23 @@ def _http(srv, method: str, path: str, body=None, headers: dict | None = None, c
     return resp.status, dict(resp.getheaders()), raw
 
 
+def _too_large(srv, path: str) -> int:
+    """A POST that announces more than MAX_BODY and sends none of it. The
+    server refuses by Content-Length without reading the body, so a client
+    still writing a real body could hit a closed socket (BrokenPipeError)."""
+    conn = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=10)
+    conn.putrequest("POST", path, skip_host=True)
+    for name, value in {"Host": f"127.0.0.1:{srv.port}", "Cookie": f"{web.cookie_name(srv.port)}={TOKEN}",
+                        "Content-Type": "application/json", "Origin": f"http://127.0.0.1:{srv.port}",
+                        "Content-Length": str(web.MAX_BODY + 1)}.items():
+        conn.putheader(name, value)
+    conn.endheaders()
+    resp = conn.getresponse()
+    resp.read()
+    conn.close()
+    return resp.status
+
+
 def test_token_becomes_a_cookie_named_after_the_port(server):
     status, headers, _ = _http(server, "GET", f"/?token={TOKEN}", cookie=False)
     assert status == 303 and headers["Location"] == "/"
@@ -86,7 +103,7 @@ def test_posts_need_the_page_origin_and_json(server):
     assert _http(server, "POST", "/api/ping", {}, headers={"Origin": "http://evil.example"})[0] == 403
     assert _http(server, "POST", "/api/ping", {}, headers={"Content-Type": "text/plain"})[0] == 415
     assert _http(server, "POST", "/api/ping", b"[1]")[0] == 400
-    assert _http(server, "POST", "/api/ping", b"x" * (web.MAX_BODY + 1))[0] == 413
+    assert _too_large(server, "/api/ping") == 413
     # The closing beacon is sent without a JSON type (navigator.sendBeacon).
     assert _http(server, "POST", "/api/closing", b"", headers={"Content-Type": "text/plain"})[0] == 200
 
