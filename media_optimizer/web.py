@@ -75,6 +75,10 @@ CLOSE_GRACE = 10.0
 # the page to be opened again (the notification's "Open") before exiting.
 BACKGROUND_WAIT = 15 * 60.0
 MAX_BODY = 1024 * 1024
+# A body an error answer left unread is read and dropped up to this much,
+# so the client can read the answer (web._Handler._discard_body).
+DISCARD_BYTES = 16 * MAX_BODY
+DISCARD_SECONDS = 2.0
 # keepbest and cdport find a page's address in its output with
 # r"is running at (http://(?:127\.0\.0\.1|localhost):\d+/\?token=[A-Za-z0-9_-]+)": keep the wording.
 ADDRESS_LINE = "media-optimizer is running at {url}"
@@ -865,12 +869,21 @@ class _Handler(BaseHTTPRequestHandler):
         if not (mode.origin_ok(origin, host) if mode is not None else origin == f"http://{host}"):
             raise ApiError(403, "Requests must come from media-optimizer's own page.")
 
+    def _declared_length(self) -> int | None:
+        """The request's Content-Length, None if it is not a number of 0 or more."""
+        value = (self.headers.get("Content-Length") or "0").strip()
+        return int(value) if value.isascii() and value.isdigit() else None
+
     def _body(self, json_required: bool) -> dict:
         self._check_origin()
-        length = int(self.headers.get("Content-Length") or 0)
+        length = self._declared_length()
+        if length is None:
+            # rfile.read(-1) would wait until the client closes the connection.
+            raise ApiError(400, "Invalid Content-Length.")
         if length > MAX_BODY:
             raise ApiError(413, "Request too large.")
         raw = self.rfile.read(length) if length else b""
+        self._body_read = True
         if not json_required:
             return {}
         # A form on another site cannot send this type without asking first.
@@ -900,7 +913,35 @@ class _Handler(BaseHTTPRequestHandler):
         # ensure_ascii: file names that are not valid UTF-8 (surrogates) still encode.
         self._send(status, json.dumps(data, ensure_ascii=True).encode("ascii"), "application/json; charset=utf-8")
 
+    def _discard_body(self) -> None:
+        """Read and drop a body that an error answer left unread. Closing a
+        socket with unread data sends a reset, and a client still writing the
+        body (a browser does) then fails with a network error instead of
+        reading the answer. Bounded in bytes and time: beyond them the
+        connection closes as before."""
+        if self.command != "POST" or self._body_read:
+            return
+        self._body_read = True
+        left = min(self._declared_length() or 0, DISCARD_BYTES)
+        if not left:
+            return
+        deadline = time.monotonic() + DISCARD_SECONDS
+        try:
+            while left > 0:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(min(left, 65536))
+                if not chunk:
+                    break
+                left -= len(chunk)
+        except OSError:
+            pass  # a timeout or a gone client: the connection closes either way
+        self.close_connection = True
+
     def _dispatch(self, method: str) -> None:
+        self._body_read = False
         try:
             mode = self.server.mode
             if not self._host_ok():
@@ -955,9 +996,11 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_json(exc.status, {"error": exc.message, **exc.extra})
             else:
                 self._send(exc.status, exc.message.encode("utf-8"), "text/plain; charset=utf-8")
+            self._discard_body()
         except Exception as exc:  # a bug must not kill the server thread silently
             log.exception("web request failed: %s %s", method, self.path)
             self._send_json(500, {"error": f"Internal error: {exc}"})
+            self._discard_body()
 
     def _login(self, body: dict) -> None:
         logins, mode = self.server.logins, self.server.mode

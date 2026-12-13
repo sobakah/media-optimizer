@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -55,21 +56,23 @@ def _http(srv, method: str, path: str, body=None, headers: dict | None = None, c
     return resp.status, dict(resp.getheaders()), raw
 
 
-def _too_large(srv, path: str) -> int:
-    """A POST that announces more than MAX_BODY and sends none of it. The
-    server refuses by Content-Length without reading the body, so a client
-    still writing a real body could hit a closed socket (BrokenPipeError)."""
-    conn = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=10)
-    conn.putrequest("POST", path, skip_host=True)
-    for name, value in {"Host": f"127.0.0.1:{srv.port}", "Cookie": f"{web.cookie_name(srv.port)}={TOKEN}",
-                        "Content-Type": "application/json", "Origin": f"http://127.0.0.1:{srv.port}",
-                        "Content-Length": str(web.MAX_BODY + 1)}.items():
-        conn.putheader(name, value)
-    conn.endheaders()
-    resp = conn.getresponse()
-    resp.read()
-    conn.close()
-    return resp.status
+def _raw_post(srv, length: str, body: bytes = b"", pause: int = 0) -> bytes:
+    """A POST with the page's headers and Content-Length as given, written
+    on a bare socket: the first `pause` bytes of the body, a pause in which
+    the server answers, then the rest, as a browser writes a large body
+    without waiting for the answer. Returns what the server answered."""
+    with socket.create_connection(("127.0.0.1", srv.port), timeout=10) as conn:
+        head = (f"POST /api/ping HTTP/1.1\r\nHost: 127.0.0.1:{srv.port}\r\n"
+                f"Cookie: {web.cookie_name(srv.port)}={TOKEN}\r\nContent-Type: application/json\r\n"
+                f"Origin: http://127.0.0.1:{srv.port}\r\nContent-Length: {length}\r\n\r\n")
+        conn.sendall(head.encode() + body[:pause])
+        if pause:
+            time.sleep(0.3)
+        conn.sendall(body[pause:])
+        answer = b""
+        while chunk := conn.recv(65536):
+            answer += chunk
+        return answer
 
 
 def test_token_becomes_a_cookie_named_after_the_port(server):
@@ -103,9 +106,25 @@ def test_posts_need_the_page_origin_and_json(server):
     assert _http(server, "POST", "/api/ping", {}, headers={"Origin": "http://evil.example"})[0] == 403
     assert _http(server, "POST", "/api/ping", {}, headers={"Content-Type": "text/plain"})[0] == 415
     assert _http(server, "POST", "/api/ping", b"[1]")[0] == 400
-    assert _too_large(server, "/api/ping") == 413
+    assert _raw_post(server, str(web.MAX_BODY + 1)).startswith(b"HTTP/1.0 413 ")
     # The closing beacon is sent without a JSON type (navigator.sendBeacon).
     assert _http(server, "POST", "/api/closing", b"", headers={"Content-Type": "text/plain"})[0] == 200
+
+
+def test_a_body_too_large_still_gets_its_answer(server):
+    """The server answers 413 without reading the body. Closing with the body
+    unread reset the connection, and a client still writing it (a browser)
+    got a network error instead of the answer."""
+    answer = _raw_post(server, str(web.MAX_BODY + 1), b" " * (web.MAX_BODY + 1), pause=65536)
+    assert answer.startswith(b"HTTP/1.0 413 ") and b"Request too large." in answer
+
+
+@pytest.mark.parametrize("length", ["-1", "abc", "1e3", " -5"])
+def test_an_invalid_content_length_is_refused(server, length):
+    """-1 made the server read until the client closed the connection
+    (the client waits for an answer: a hang); a non-number answered 500."""
+    answer = _raw_post(server, length, b"{}")
+    assert answer.startswith(b"HTTP/1.0 400 ") and b"Invalid Content-Length." in answer
 
 
 @pytest.mark.parametrize("path", ["/static/../web.py", "/static/%2e%2e/web.py", "/static/vendor/../../cli.py",
