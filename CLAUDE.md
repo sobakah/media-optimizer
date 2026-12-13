@@ -50,6 +50,8 @@ Silverblue, Bluefin and other image-based systems* under its installation.
   release is fixed with a new version.
 - **Commit messages**: English; a subject of at most 72 characters saying what changed; a body
   wrapped at 72 saying why and what was verified. Written directly, no draft files.
+  How commits are cut, and how long a body is: [docs/COMMITS.md](docs/COMMITS.md); read it before
+  committing.
 - **Before pushing**, check the diff for personal data: the owner's name, home paths, file and
   folder names or contents from the owner's libraries, details of the owner's machine. Those
   belong in `CLAUDE.local.md`.
@@ -148,7 +150,8 @@ notify.py        a desktop notification (notify-send with an "Open" button, else
 selfupdate.py    a newer release: git ls-remote tags, at every start in a thread (known: the last
                  answer), pipx commands, restart (exec)
 docs/            CONVERTING, CONFIGURATION, INTERFACES, SERVER (for users), DOCUMENTATION (how to
-                 write documents, Jewelcase's, unchanged)
+                 write documents, Jewelcase's, unchanged),
+                 COMMITS (how to write commits, the same)
 ```
 
 ## Commands
