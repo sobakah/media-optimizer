@@ -5,9 +5,10 @@ Every video output is checked in three steps; the first mismatch wins:
   DURATION    runtime deviates beyond duration_tolerance_pct
   PICTURE?    the best PSNR sample stays below visual_psnr_min
 
-Outputs are matched to originals by relative path (the video stage mirrors
-the folder structure and keeps the name), falling back to the base name,
-since the container may differ (an .avi becomes an .mkv).
+Outputs are matched to originals by folder and base name (the container may
+differ: an .avi becomes an .mkv) and by the modification time, which an
+output takes from its original. A match without the time is only reported:
+the file may come from another video that is gone by now.
 
 A low PSNR is a suspicion, not proof. Without --fix nothing is changed.
 --fix deletes the broken outputs and removes their originals from every
@@ -29,8 +30,10 @@ from ..journal import journal
 from ..runlog import log
 from ..ui import StyleUI as S
 from .base import Context
-from .video import BROKEN_LIST, CACHE_NAME, VideoStage, migrate_name
+from .video import BROKEN_LIST, CACHE_NAME, VideoStage, migrate_name, target_extension
 
+MTIME_TOLERANCE_NS = 2_000_000_000      # FAT keeps even seconds
+RC_FINDINGS = 1                         # so a caller can react; not an error
 BAD = ("UNREADABLE", "DURATION", "VISUAL")
 
 
@@ -39,6 +42,7 @@ class Check:
     status: str           # OK, NOSRC, UNREADABLE, DURATION, VISUAL
     out: Path
     src: Path | None
+    sure: bool = True     # src is what out was made from
 
 
 class VerifyStage:
@@ -52,40 +56,46 @@ class VerifyStage:
         assert ctx.output is not None
         self.output: Path = ctx.output
 
-    def _original(self, out: Path) -> Path | None:
-        rel = out.relative_to(self.output)
-        src = self.ctx.source / rel
-        if src.is_file():
-            return src
+    def _original(self, out: Path) -> tuple[Path | None, bool]:
+        """The video *out* was made from, and whether that is certain."""
+        folder = self.ctx.source / out.parent.relative_to(self.output)
+        stem = files.stem(out.name)
         # Only videos: a photo or subtitle of the same name (IMG_1234.jpg next
         # to IMG_1234.mp4) reports a runtime of 0.04 s, so the output failed
         # as DURATION and --fix deleted it, possibly the only copy left.
-        folder = src.parent
-        stem = files.stem(out.name)
         is_video = files.extension_matcher(self.s.video_extensions, exclude_parts=True)
         try:
-            candidates = sorted(p for p in folder.iterdir()
-                                if p.is_file() and files.stem(p.name) == stem and is_video(p.name))
+            candidates = [p for p in folder.iterdir()
+                          if p.is_file() and files.stem(p.name) == stem and is_video(p.name)]
+            mtime = out.stat().st_mtime_ns
+            timed = [p for p in candidates if abs(p.stat().st_mtime_ns - mtime) <= MTIME_TOLERANCE_NS]
         except OSError:
-            return None
-        return candidates[0] if candidates else None
+            return None, False
+        extension = files.extension(out)
+        # Without the time (a target copied without it, a damaged output), one
+        # that would get this name: a.webm is no original of a.mp4.
+        likely = timed or [p for p in candidates
+                           if p.name == out.name or target_extension(p, self.s) == extension]
+        likely.sort(key=lambda p: (p.name != out.name, target_extension(p, self.s) != extension, p.name))
+        return (likely[0] if likely else None), len(timed) == 1
 
     def _check(self, out: Path) -> Check:
         s = self.s
         rel = out.relative_to(self.output)
-        src = self._original(out)
+        src, sure = self._original(out)
         if src is None:
             return Check("NOSRC", out, None)
         if media.probe(out).video_codec is None:
             ui.say("UNREADABLE", S.RED, str(rel), err=True)
-            return Check("UNREADABLE", out, src)
+            # Nothing can be lost here, so the same name is enough.
+            return Check("UNREADABLE", out, src, sure or src.name == out.name)
         duration = media.verify_video(src, out, s.duration_tolerance_pct)
         if not duration.ok:
             src_d = "?" if duration.source is None else f"{duration.source:.2f}"
             out_d = "?" if duration.output is None else f"{duration.output:.2f}"
             ui.say("DURATION", S.RED, f"   {rel}  (original {src_d}s, output {out_d}s, tolerance "
                                       f"{s.duration_tolerance_pct:g}%)", err=True)
-            return Check("DURATION", out, src)
+            return Check("DURATION", out, src, sure)
         if s.check_visual:
             # Mirrored below keep_dir: a/v.mp4 and b/v.mp4 overwrote each other's stills.
             keep = self.keep_dir / rel.parent if self.keep_dir is not None else None
@@ -93,7 +103,7 @@ class VerifyStage:
             if not visual.ok:
                 ui.say("PICTURE?", S.YELLOW, f"    {rel}  (best {visual.best_text} dB; samples: "
                                              f"{visual.samples or 'none'})", err=True)
-                return Check("VISUAL", out, src)
+                return Check("VISUAL", out, src, sure)
         ui.out(f"{S.GREEN}[OK]{S.RESET}       {rel}")
         return Check("OK", out, src)
 
@@ -182,7 +192,17 @@ class VerifyStage:
             broken_list.unlink(missing_ok=True)
             return RC_OK
 
-        originals = sorted({str(r.src) for r in bad if r.src is not None})
+        unsure = [r for r in bad if not r.sure]
+        if self.fix and unsure:
+            ui.out()
+            ui.say("NOTE", S.YELLOW, f"{len(unsure)} file(s) stay: their modification time is not their original's,")
+            ui.out("          so they may come from another video. Delete them yourself if they are broken:")
+            for r in unsure:
+                ui.out(f"            {r.out}")
+            bad = [r for r in bad if r.sure]
+            if not bad:
+                return RC_FINDINGS
+        originals = sorted({str(r.src) for r in bad})
         broken_list.write_text("".join(f"{p}\n" for p in originals), encoding="utf-8",
                                errors="surrogateescape")
         ui.out(f"\n{S.BOLD}{len(bad)} broken file(s).{S.RESET} List of affected originals: {broken_list}")
@@ -194,7 +214,7 @@ class VerifyStage:
                    "          with: --keep-samples /tmp/samples\n\n"
                    "Nothing changed. Repair only after checking yourself:\n"
                    f"  media-optimizer verify {_q(ctx.source)} {_q(self.output)} --fix --run")
-            return 1            # findings, so a caller can react; not an error
+            return RC_FINDINGS
 
         return self._repair(bad, set(originals), broken_list)
 

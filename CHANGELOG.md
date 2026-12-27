@@ -15,6 +15,9 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Folders typed on the page count before a run can start:** *Start* used the folders applied last,
   so with a target typed but not applied the run converted in place. It now waits for *Use these
   folders*.
+- **`verify --fix` no longer deletes a result it compared with the wrong video:** when `a.mov` was
+  gone, `a.webm` beside it counted as the original of `a.mp4`. The modification time must match now,
+  otherwise the file is only named.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -414,6 +415,25 @@ def test_verify_matches_other_container(folder, tmp_path, run_cli):
     assert out.rc == 0 and "No original:          0" in out, out
 
 
+def test_verify_never_judges_against_another_video(folder, tmp_path, media, run_cli):
+    """a.mp4 was made from a.mov, which is gone; a.webm is another video. It
+    was taken as the original, and --fix deleted the only copy left."""
+    d = folder("hv6", "a.webm=clip.mp4", "b.mp4=clip.mp4", "c.mov=clip.mp4", "c.avi=clip.mp4")
+    o = tmp_path / "hv6out"
+    o.mkdir()
+    for name in ("a.mp4", "b.mp4", "c.mp4"):
+        shutil.copy2(media / "long.mp4", o / name)
+    os.utime(d / "c.avi", ns=(1, 1))
+    for path in (o / "a.mp4", o / "b.mp4"):
+        os.utime(path, ns=(10**18, 10**18))                   # not the time of a video in the source
+    shutil.copystat(d / "c.mov", o / "c.mp4")
+    out = run_cli("verify", d, o, "--no-visual", "--fix")
+    assert "No original:          1" in out and "a.mp4" not in out, out
+    assert (o / "a.mp4").exists() and (o / "b.mp4").exists(), out
+    assert "1 file(s) stay" in out and f"            {o}/b.mp4" in out, out
+    assert not (o / "c.mp4").exists() and (o / ".broken_videos.txt").read_text() == f"{d}/c.mov\n"
+
+
 def test_verify_never_takes_a_photo_as_the_original(folder, tmp_path, media, run_cli):
     """IMG.jpg next to the (gone) IMG.mp4 was taken as the original: 0.04 s
     against 8 s failed as DURATION, and --fix deleted the only copy."""
@@ -496,6 +516,7 @@ def test_verify_fix_waits_for_a_run_on_the_target(folder, tmp_path, media, run_c
     o = tmp_path / "hv4out"
     o.mkdir()
     shutil.copy2(media / "clip.mp4", o / "a.mp4")            # 3 s for 8 s: broken
+    shutil.copystat(d / "a.mp4", o / "a.mp4")
     with safety.RunLock(o):
         out = run_cli("verify", d, o, "--no-visual", "--fix")
     assert out.rc == 1 and "BUSY" in out and (o / "a.mp4").exists(), out

@@ -83,6 +83,7 @@ media-optimizer verify ~/Videos /mnt/archive --fix --run
 
 - Without `--fix`, nothing changes.
 - `--fix` deletes the broken results, so the next run converts their originals again. `--run` starts that run at once.
+- A result counts as an original's when the name and the modification time match. With the name alone (after copying the target without its times) it is checked, but `--fix` only names it.
 - `--keep-samples DIR` keeps the compared stills, in the target's folder structure.
 
 ## A name that's taken
