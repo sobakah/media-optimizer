@@ -468,8 +468,9 @@ image must contain also needs a change in `nas-services` (`deploy/compose.yaml`,
    with `-c copy` and starts at the previous keyframe (Gotchas). Needs real footage before the
    method changes.
 2. **12-bit JPEGs are untested** (no tool here writes one).
-3. **The video and clip stages keep container tags (`-map_metadata 0`), but not an XMP box.**
-   Matters only if picktag ever writes its tags into the files instead of its database.
+3. **The video stage keeps container tags (`-map_metadata 0`), but not an XMP box.** Matters only if
+   picktag ever writes its tags into the files instead of its database. The clip stage's AVIF keeps
+   only `creation_time`, its WebP nothing (measured with ffmpeg 9; README, Limits).
 4. **The gif stage's AVIF path flattens transparency** and deletes the GIF. A second stream with
    `alphaextract` (gray, libaom) would encode alpha, but nothing here reads it back to check it.
    `media-optimizer-webp` refuses transparent WebPs.

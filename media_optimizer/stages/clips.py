@@ -123,8 +123,8 @@ class ClipStage(BatchStage):
                    "-quality", str(level), "-compression_level", "6", "-loop", "0", "-pix_fmt", "yuv420p",
                    "-an", "-f", "webp", str(tmp)]
         else:
-            # -map_metadata 0 carries creation_time, title and location over;
-            # without it the AVIF would lose every container tag.
+            # -map_metadata 0 carries creation_time over; ffmpeg's AVIF writer
+            # drops the title and the location (measured with 9.0).
             encoder, speed = media.av1_encoder(info.width)
             if encoder == "libsvtav1":
                 speed = ["-preset", str(self.s.avif_preset), *speed[2:]]

@@ -135,6 +135,7 @@ media-optimizer can run on a NAS that holds your pictures, so you can open its p
 - Videos with long gaps between keyframes are predicted to shrink more than they do.
 - Cover art and MKV attachments of videos are not carried over.
 - A GIF converted to AVIF loses its transparency.
+- A short clip loses its title and place. As an AVIF it keeps its date, as a WebP only the file's own date stays.
 - GNOME's image viewer and thumbnails show animated AVIF as a still before glycin 2.2, and animated JPEG XL always. Choose WebP for short clips if that matters.
 - The page's folder picker won't choose the home folder itself, the folders above it or system folders.
 - Hidden folders, the trash and NAS system folders are skipped.
