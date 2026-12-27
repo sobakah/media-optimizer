@@ -97,7 +97,7 @@ class GifStage(BatchStage):
             ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': narrower than {media.SVT_MIN_WIDTH} px, which "
                                             "libsvtav1 cannot encode, and libaom-av1 is missing.", err=True)
             return FileResult(Kind.SKIP, cache="unsupported")
-        with safety.Claim(folder, stem, dest) as claim:
+        with safety.Claim(src, folder, stem, dest) as claim:
             tmp = claim.temp()
             # verify_image checks WebP; for AVIF only the size.
             if not (self._encode(src, tmp) and nonempty(tmp) and verify_image(tmp, s.verify_deep)):
@@ -109,8 +109,7 @@ class GifStage(BatchStage):
                        f"'{src.name}': {ext.upper()} would be {ui.format_bytes(new - orig)} larger, "
                        "original kept.")
                 return FileResult(Kind.DISCARD, cache="discarded")
-            before = journal.snapshot(src)
-            safety.commit(src, tmp, dest)
+            before = claim.commit(tmp)
         # gif2webp keeps every frame and its duration (measured); AV1 is lossy.
         journal.converted(self.tag, src, before, dest, s.gif_target == "webp")
         log.file(self.tag, "OK", src, dest.name, orig, new)

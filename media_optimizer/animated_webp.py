@@ -304,7 +304,7 @@ class AnimatedWebpStage(BatchStage):
         if media.av1_encoder(size[0]) is None:
             self.kept.append((src, f"narrower than {media.SVT_MIN_WIDTH} px, and no libaom-av1"))
             return FileResult(Kind.SKIP, cache="unsupported")
-        with safety.Claim(src.parent, files.stem(src.name), dest) as claim:
+        with safety.Claim(src, src.parent, files.stem(src.name), dest) as claim:
             tmp = claim.temp()
             if not (self._encode(src, tmp, size) and nonempty(tmp)):
                 raise safety.Failed("conversion failed")
@@ -317,8 +317,7 @@ class AnimatedWebpStage(BatchStage):
             problem, picture = self._check(src, tmp, info)
             if problem:
                 raise safety.Failed(f"not kept, {problem}")
-            before = journal.snapshot(src)
-            safety.commit(src, tmp, dest)
+            before = claim.commit(tmp)
         journal.converted(self.tag, src, before, dest, False)
         log.file(self.tag, "OK", src, dest.name, orig, new)
         pct = new * 100 // orig if orig else 0

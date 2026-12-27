@@ -548,7 +548,7 @@ class VideoStage:
             events.emit("job_start", stage="video", idx=job.idx, total=self.total, src=str(src),
                         encoder=job.encoder, reason=job.reason or None)
             try:
-                with safety.Claim(job.dest.parent, files.stem(job.dest.name), job.dest) as claim:
+                with safety.Claim(src, job.dest.parent, files.stem(job.dest.name), job.dest) as claim:
                     return self._encode_and_keep(job, claim), None
             except _GpuFailed:
                 with self.lock:
@@ -788,8 +788,7 @@ class VideoStage:
             inc_pct = ui.pct_change(size, new)
             inc_h = ui.format_bytes(new - size)
             if salvaged and s.keep_salvaged_corrupt:
-                before = journal.snapshot(src)
-                safety.commit(src, tmp, dest)
+                before = claim.commit(tmp)
                 journal.converted("video", src, before, dest, False, salvaged=True, suspect=suspect)
                 self.cache.add(src, "salvaged")
                 self._add_dest_to_cache(dest)
@@ -811,8 +810,7 @@ class VideoStage:
                 self._save_stats()
                 return "discarded"
 
-        before = journal.snapshot(src)
-        safety.commit(src, tmp, dest)
+        before = claim.commit(tmp)
         journal.converted("video", src, before, dest, False, salvaged=salvaged, suspect=suspect)
         self._count_kept(encoder, size, new, salvaged=salvaged)
         log.file(self.tag, "SALVAGED" if salvaged else "OK", src, dest.name, size, new)

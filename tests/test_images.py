@@ -147,6 +147,25 @@ def test_race_before_commit(folder, main, monkeypatch):
     assert not leftovers(d)
 
 
+@pytest.mark.parametrize("command, name, tool, args", [
+    ("images", "photo.jpg", "cjxl", []),
+    ("gifs", "anim.gif", "gif2webp", ["--keep-larger"]),
+    ("clips", "clip.mp4", "ffmpeg", []),
+    ("video", "clip.mp4", "ffmpeg", ["--min-size", "0", "--encoder", "cpu", "--no-probe", "--keep-larger"])])
+def test_a_source_changed_during_its_conversion_is_kept(folder, run_cli, stub, command, name, tool, args):
+    """Saved in an editor or still being copied: the output shows the old
+    content, and the original was removed all the same."""
+    d = folder("r5g", name)
+    # A second later the file has another time, as when it is saved again.
+    path = stub(tool, f"""
+        case "$*" in *.part.*) touch -d '2020-01-01' '{d / name}';; esac
+        PATH="${{PATH#*:}}" exec {tool} "$@"
+        """)
+    out = run_cli(command, d, "--delete", "--force-delete", *args, path=path)
+    assert out.rc == 3 and "changed while it was converted" in out, out
+    assert [p.name for p in d.iterdir() if not p.name.startswith(".")] == [name], out
+
+
 def test_move_failure_keeps_original(folder, main, monkeypatch):
     d = folder("r5c", "photo.jpg", "meta.png")
 

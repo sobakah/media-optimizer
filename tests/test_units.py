@@ -190,13 +190,13 @@ def test_claim_releases_lock_on_conflict(tmp_path):
     dest = tmp_path / "x.jxl"
     dest.write_text("taken")
     with pytest.raises(safety.Conflict):
-        with safety.Claim(tmp_path, "x", dest):
+        with safety.Claim(tmp_path / "x.png", tmp_path, "x", dest):
             pass
     assert not (tmp_path / ".x.molock").exists()
 
 
 def test_claim_removes_uncommitted_temp(tmp_path):
-    with safety.Claim(tmp_path, "x", tmp_path / "x.jxl") as claim:
+    with safety.Claim(tmp_path / "x.png", tmp_path, "x", tmp_path / "x.jxl") as claim:
         tmp = claim.temp()
         tmp.write_text("half")
     assert not tmp.exists() and not (tmp_path / ".x.molock").exists()
@@ -250,7 +250,7 @@ def test_only_our_temp_files_are_leftovers(tmp_path):
     assert [n for n in gone if (tmp_path / n).exists()] == []
     match = files.extension_matcher(["mp4"], exclude_parts=True)
     assert match("Movie.part.1.mp4") and not match("x.mp4.part.4711.12345.mp4")
-    with safety.Claim(tmp_path, "c", tmp_path / "c.mkv") as claim:
+    with safety.Claim(tmp_path / "x.png", tmp_path, "c", tmp_path / "c.mkv") as claim:
         assert files.is_temp_name(claim.temp().name)
 
 

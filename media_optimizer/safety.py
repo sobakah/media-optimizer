@@ -117,14 +117,26 @@ def cleanup_leftovers(folder: Path, extensions: list[str] | None = None) -> int:
 
 
 # --- claiming a target name ------------------------------------------------------
+def _identity(path: Path) -> tuple[int, int] | None:
+    """Size and modification time: a file that has the same is unchanged."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_size, st.st_mtime_ns
+
+
 class Claim:
-    """Lock directory ``<folder>/.<stem>.molock`` plus a temp file name.
+    """Lock directory ``<folder>/.<stem>.molock`` plus a temp file name, for
+    the conversion of ``src`` as it is now.
 
     Use as a context manager; on exit the lock is released and an
     uncommitted temp file removed, whatever happened in between.
     """
 
-    def __init__(self, folder: Path, stem: str, dest: Path):
+    def __init__(self, src: Path, folder: Path, stem: str, dest: Path):
+        self.src = src
+        self.before: tuple[int, int] | None = None
         self.folder = folder
         self.lock = folder / f".{stem}.molock"
         self.dest = dest
@@ -149,7 +161,17 @@ class Claim:
         if self.dest.exists() or self.dest.is_symlink():
             self.__exit__(None, None, None)
             raise Conflict(f"'{self.dest.name}' already exists")
+        self.before = _identity(self.src)
         return self
+
+    def commit(self, tmp: Path, dest: Path | None = None) -> tuple[int, int]:
+        """``commit``, but only when the source is still the file the output
+        was made from: one saved by its editor or still being copied was
+        removed with content no output had. Returns its size and mtime."""
+        if self.before is None or _identity(self.src) != self.before:
+            raise Failed("the file changed while it was converted")
+        commit(self.src, tmp, dest or self.dest)
+        return self.before
 
     def temp(self, dest: Path | None = None) -> Path:
         """A unique temp name next to dest (default: the claimed target)."""

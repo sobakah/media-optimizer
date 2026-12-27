@@ -93,7 +93,7 @@ class ImageStage(BatchStage):
         real = files.real_type(src)
         orig = src.stat().st_size
 
-        with safety.Claim(folder, stem, dest) as claim:
+        with safety.Claim(src, folder, stem, dest) as claim:
             if real in TAKE_OVER:
                 return self._take_over(src, real, folder, stem)
             if real not in ("jpg", "png"):
@@ -200,7 +200,7 @@ class ImageStage(BatchStage):
             cmd += self.cjxl_meta
 
         if proc.run(cmd).ok and nonempty(tmp):
-            return self._finish(src, real, tmp, dest, orig, label, lossless)
+            return self._finish(claim, src, real, tmp, dest, orig, label, lossless)
         tmp.unlink(missing_ok=True)
 
         if real == "jpg":
@@ -235,11 +235,12 @@ class ImageStage(BatchStage):
             cmd = ["cwebp", "-quiet", "-lossless", "-z", "9", "-m", str(WEBP_METHOD), "-metadata", "all",
                    str(src), "-o", str(wtmp)]
             if proc.run(cmd).ok and nonempty(wtmp):
-                return self._finish(src, real, wtmp, wdest, orig, "[PNG->WEBP]", _webp_keeps_pixels(src))
+                return self._finish(claim, src, real, wtmp, wdest, orig, "[PNG->WEBP]",
+                                    _webp_keeps_pixels(src))
         raise safety.Failed("conversion failed")
 
-    def _finish(self, src: Path, real: str, tmp: Path, dest: Path, orig: int, label: str,
-                lossless: bool) -> FileResult:
+    def _finish(self, claim: safety.Claim, src: Path, real: str, tmp: Path, dest: Path, orig: int,
+                label: str, lossless: bool) -> FileResult:
         # Metadata first, so verification and the size check see the file as
         # it will be kept. -all, not -all:all: the latter drops PNG text
         # chunks (Artist, Copyright). -m keeps a harmless "[minor]" warning
@@ -259,8 +260,7 @@ class ImageStage(BatchStage):
             ui.say("DISCARDED", S.YELLOW, f"'{src.name}': result would be larger, original kept.")
             return FileResult(Kind.DISCARD, cache="discarded")
 
-        before = journal.snapshot(src)
-        safety.commit(src, tmp, dest)
+        before = claim.commit(tmp, dest)
         journal.converted(self.tag, src, before, dest, lossless)
         log.file(self.tag, "OK", src, dest.name, orig, new)
         ui.out(f"{S.GREEN}{label}{S.RESET} '{src.name}' -> '{dest.name}'")

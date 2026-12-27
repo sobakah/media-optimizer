@@ -179,7 +179,8 @@ Breaking any of these has caused data loss or silent corruption before.
    (`Claim.temp`) and is moved into place only after it passed verification.
 2. **Never delete an original before the output is verified and in place.** Deletion is the last
    step of a worker, after `safety.commit`; for video after `verify_video` (runtime) and
-   `verify_visual` (picture). Never after a suspicious picture or for a salvaged source.
+   `verify_visual` (picture). Never after a suspicious picture or for a salvaged source, nor when
+   the source changed since the claim (`Claim.commit`, the only way to commit in a stage).
 3. **Never overwrite.** `safety.commit` links the temp file to the target name (fails if it
    exists); target names are claimed with `.<stem>.molock` and re-checked under the claim.
 4. **With a target folder the source folder is never modified**, not even to correct a wrong

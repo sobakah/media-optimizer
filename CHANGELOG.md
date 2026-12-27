@@ -20,6 +20,9 @@ All notable changes to media-optimizer are documented here. The format follows
   otherwise the file is only named.
 - **`verify -n` is a dry run:** with `--fix` it deleted the broken results. It now names them and
   writes nothing, no list either.
+- **A file that changes while it's converted is kept:** a picture saved again or a video still being
+  copied was removed although its result had the old content. It now counts as failed and is
+  converted on the next run.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

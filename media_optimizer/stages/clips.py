@@ -163,7 +163,7 @@ class ClipStage(BatchStage):
             ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': narrower than {media.SVT_MIN_WIDTH} px, which "
                                             "libsvtav1 cannot encode, and libaom-av1 is missing.", err=True)
             return FileResult(Kind.SKIP, cache="unsupported")
-        with safety.Claim(folder, stem, dest) as claim:
+        with safety.Claim(src, folder, stem, dest) as claim:
             tmp = claim.temp()
             level = s.clip_webp_quality if self.ext == "webp" else s.avif_crf
             if not self._encode(src, tmp, level, info):
@@ -193,8 +193,7 @@ class ClipStage(BatchStage):
                     note = f", picture {visual.best_text} dB"
                 else:
                     suspect = True
-            before = journal.snapshot(src)
-            safety.commit(src, tmp, dest)
+            before = claim.commit(tmp)
         journal.converted(self.tag, src, before, dest, False, suspect=suspect)
 
         if suspect:
