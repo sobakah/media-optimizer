@@ -68,6 +68,19 @@ def test_output_keeps_mtime(folder, tmp_path, run_cli):
     assert (tmp_path / "o" / "photo.jxl").stat().st_mtime == 1_000_000_000
 
 
+def test_a_private_picture_stays_private(folder, tmp_path, run_cli):
+    d = folder("r2p", "a.jpg=photo.jpg", "b.jpg=photo.jpg", "c.jpg=photo.jpg")
+    for name, mode in (("a.jpg", 0o600), ("b.jpg", 0o644), ("c.jpg", 0o440)):
+        (d / name).chmod(mode)
+    o = tmp_path / "r2pout"
+    umask = os.umask(0o022)
+    try:
+        run_cli("images", d, o)
+    finally:
+        os.umask(umask)
+    assert [(o / f"{n}.jxl").stat().st_mode & 0o777 for n in "abc"] == [0o600, 0o644, 0o640]
+
+
 def test_jpeg_metadata_bit_exact(folder, tmp_path, run_cli):
     d = folder("r3", "e.jpg=exif.jpg")
     run_cli("images", d, d / "out")

@@ -303,9 +303,21 @@ def copy_times(src: Path, dest: Path) -> None:
         pass
 
 
+def restrict_mode(src: Path, dest: Path) -> None:
+    """The output is never readable for more people than its source."""
+    try:
+        old = dest.stat().st_mode & 0o777
+        new = old & (src.stat().st_mode | 0o600)
+        if new != old:
+            dest.chmod(new)
+    except OSError:
+        pass                                # FAT and some shares have no modes
+
+
 def commit(src: Path, tmp: Path, dest: Path) -> None:
     """Move a verified temp file into place. Raises Conflict if the name was
     taken meanwhile, Failed if the move itself failed."""
+    restrict_mode(src, tmp)
     copy_times(src, tmp)
     try:
         move_no_replace(tmp, dest)
