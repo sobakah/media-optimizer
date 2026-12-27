@@ -302,6 +302,24 @@ def test_suspicious_picture_keeps_original(folder, main, monkeypatch):
     assert "l.mp4" in (d / ".video_suspect.txt").read_text()
 
 
+def test_a_source_without_a_runtime_is_compared_too(tmp_path, media):
+    """A Matroska file written to a pipe states no runtime: nothing was
+    compared, and that counted as fine."""
+    from media_optimizer import media as mo_media
+    source = tmp_path / "pipe.mkv"
+    with open(source, "wb") as fh:
+        subprocess.run(["ffmpeg", "-v", "error", "-i", media / "clip.mp4", "-c", "copy", "-f", "matroska", "-"],
+                       stdout=fh, check=True)
+    assert mo_media.probe(source).duration is None
+    right = mo_media.verify_visual(source, media / "clip.mp4", 18, 3)
+    assert right.ok and right.best is not None
+    wrong = tmp_path / "wrong.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "mandelbrot=size=320x240:rate=25", "-t", "3",
+                    "-pix_fmt", "yuv420p", wrong], check=True)
+    assert not mo_media.verify_visual(source, wrong, 18, 3).ok
+    assert not mo_media.verify_visual(source, source, 18, 3).ok, "nothing measured doesn't pass"
+
+
 def test_strict_visual_discards(folder, main, monkeypatch, tmp_path):
     d = folder("h2d", "l.mp4=long.mp4")
     monkeypatch.setattr(media, "verify_visual", lambda *a, **k: media.Visual(False, 10.0, "x"))

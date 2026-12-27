@@ -313,7 +313,7 @@ _FILTER = ("[0:v]select=eq(n\\,0),setpts=0[x];[1:v]select=eq(n\\,0),setpts=0[y];
 
 @dataclass
 class Visual:
-    ok: bool                       # fine, or not measurable
+    ok: bool                       # measured, and fine
     best: float | None = None      # best sample in dB
     samples: str = ""              # every sample, for the message
 
@@ -334,13 +334,14 @@ def _sample_times(duration: float, samples: int) -> list[str]:
 
 def verify_visual(src: Path, dst: Path, min_psnr: float, samples: int,
                   keep_dir: Path | None = None) -> Visual:
-    """Not measurable at all (source without a runtime) passes. A known
-    runtime where not a single sample could be compared does NOT pass: that
-    is how the AVIF check silently compared nothing for every file."""
+    """Where not a single sample could be compared does NOT pass: that is how
+    the AVIF check silently compared nothing for every file. A recording that
+    was never finished, or written to a pipe, states no runtime: the samples
+    then follow the output's."""
     src_info = probe(src)
-    duration = src_info.duration
-    if duration is None:
-        return Visual(True)
+    duration = src_info.duration or probe(dst).duration
+    if not duration:
+        return Visual(False, None, "no runtime known")
     if dst.suffix.lower() == ".webp":
         return _verify_webp(src, dst, duration, min_psnr, samples, keep_dir)
     dst_stream = probe(dst).main_video
