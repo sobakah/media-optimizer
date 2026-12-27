@@ -95,6 +95,18 @@ def test_cmyk_unsupported_truncated_failed(folder, run_cli):
     assert run_cli("images", d).rc == 0, "a known limitation alone is not a failure"
 
 
+def test_the_full_decode_takes_every_kind_of_picture(tmp_path, run_cli):
+    """--verify-deep failed every grey picture, although the result was sound."""
+    d = tmp_path / "deep"
+    d.mkdir()
+    for name, mode, colour in (("grey.png", "L", 90), ("grey.jpg", "L", 90), ("alpha.png", "LA", (90, 120)),
+                               ("deep.png", "I;16", 30000), ("bit.png", "1", 1), ("rgba.png", "RGBA", (9, 8, 7, 99))):
+        Image.new(mode, (64, 48), colour).save(d / name)
+    (d / "grey.jpg").rename(d / "grey2.jpg")
+    out = run_cli("images", d, "--verify-deep", "--no-delete")
+    assert out.rc == 0 and len(list(d.glob("*.jxl"))) == 6, out
+
+
 def test_an_animated_png_never_becomes_a_still(folder, tmp_path, run_cli, stub):
     """cwebp takes the first frame of an APNG without a word."""
     d = folder("r4b", "still.png=other.png")

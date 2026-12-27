@@ -456,7 +456,8 @@ def verify_image(path: Path, deep: bool) -> bool:
 
     if ext == ".jxl" and proc.which("djxl"):
         with tempfile.TemporaryDirectory(prefix="mo_verify_") as tmp:
-            return proc.run(["djxl", str(path), os.path.join(tmp, "out.ppm")]).ok
+            # PAM takes grey and transparency too; PPM refused a sound grey picture.
+            return proc.run(["djxl", str(path), os.path.join(tmp, "out.pam")]).ok
     if ext == ".webp" and proc.which("webpinfo"):
         return proc.run(["webpinfo", "-quiet", str(path)]).ok
     return True
