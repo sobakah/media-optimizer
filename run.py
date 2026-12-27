@@ -15,17 +15,8 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name != "media_optimizer":
         raise
-    print("media-optimizer: the 'media_optimizer' package was not found.\n", file=sys.stderr)
-    print(f"Looked in: {HERE}", file=sys.stderr)
-    print(
-        "\nExpected this layout:\n\n"
-        "    run.py\n"
-        "    media_optimizer/\n"
-        "        __init__.py  __main__.py  cache.py  cli.py  config.py  files.py  folders.py\n"
-        "        gpu.py  media.py  orchestrator.py  proc.py  runlog.py  safety.py  ui.py\n"
-        "        stages/  __init__.py  base.py  images.py  gifs.py  clips.py  video.py  verify.py\n",
-        file=sys.stderr,
-    )
+    print(f"media-optimizer: the folder 'media_optimizer' is missing beside {Path(__file__).name} in {HERE}.\n"
+          "Download or clone the whole repository, not single files.", file=sys.stderr)
     sys.exit(2)
 
 if __name__ == "__main__":
