@@ -314,6 +314,13 @@ def test_folder_info(folder, tmp_path):
     assert "Another run is working" in _session(d).folder_info()["busy"]
 
 
+def test_an_unknown_home_folder_is_a_bad_request(server):
+    for method, path, body in (("GET", "/api/folders?path=~no-such-user", None),
+                               ("POST", "/api/folder", {"source": "~no-such-user/x", "target": ""})):
+        status, _, raw = _http(server, method, path, body)
+        assert status == 400 and "no such home folder" in json.loads(raw)["error"]
+
+
 def test_start_checks_the_values_and_the_resume_choice(folder, tmp_path):
     d = folder("w2", "photo.jpg")
     session = _session(d)

@@ -270,6 +270,26 @@ def test_the_files_of_another_run_are_no_leftovers(tmp_path, other):
     assert (len(list((top / "a" / "b").iterdir())) == 0) == (other == "c")
 
 
+def test_bad_folders_and_files_get_a_message(folder, tmp_path, run_cli):
+    """Each of these ended in a traceback."""
+    d = folder("bad", "photo.jpg")
+    taken = tmp_path / "file"
+    taken.write_text("x")
+    nobody = "~no-such-user/x"
+    latin = tmp_path / "latin.json"
+    latin.write_bytes('{"_about": "für"}'.encode("latin-1"))
+    for args, rc, message in (
+            (["images", nobody], 2, "no such home folder"), (["-y", nobody], 2, "no such home folder"),
+            (["-y", d, nobody], 2, "no such home folder"), (["images", d, taken], 1, "Cannot create the target folder"),
+            (["-y", d, taken], 1, "Cannot create the target folder"), (["-y", "-n", d, taken], 1, "Cannot create"),
+            (["-y", d, taken / "below"], 1, "Cannot create the target folder"),
+            (["images", d, "-c", latin], 2, "is not valid JSON"), (["images", d, "--log", nobody], 2, "home folder"),
+            (["images", d, "--journal", nobody], 2, "home folder")):
+        out = run_cli(*args, env={"MO_LOG": "true", "MO_LOG_FILE": tmp_path / "run.log"})
+        assert out.rc == rc and message in out and "Traceback" not in out, (args, out)
+    assert [p.name for p in d.iterdir()] == ["photo.jpg"] and taken.read_text() == "x"
+
+
 def test_tool_started_during_a_stop_is_stopped(monkeypatch):
     """stop_all took its list of running tools while one was being started:
     that one was never signalled and the stop waited for it to finish."""

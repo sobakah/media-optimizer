@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import cache, ui
-from .config import NAME, RC_INTERRUPTED, __version__, default_journal_file
+from .config import NAME, RC_INTERRUPTED, __version__, default_journal_file, user_path
 from .ui import StyleUI as S
 
 VERSION = 1
@@ -60,7 +60,7 @@ class Journal:
         starts the video stage) nothing is added."""
         if self.path is not None or dry_run or journal_file is False:
             return
-        self.path = Path(journal_file).expanduser() if journal_file else default_journal_file()
+        self.path = user_path(journal_file) if journal_file else default_journal_file()
         if self.run_id is None:
             self.run_id = f"{time.strftime('%y%m%d-%H%M%S')}-{os.getpid()}-{secrets.randbelow(100000)}"
         self.warned = False

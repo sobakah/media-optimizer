@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import files, folders, proc, safety, ui
 from .config import (RC_BAD_SETTING, RC_CANNOT_START, RC_INTERRUPTED, RC_OK, RC_PARTIAL, Settings,
-                     state_dir)
+                     state_dir, user_path)
 from .events import events
 from .journal import journal
 from .runlog import log
@@ -150,7 +150,7 @@ def _pick_state(req: Request) -> tuple[RunState | None, str | None]:
     /folder/B (by a timer, with -y) used to resume /folder/A instead."""
     states = open_states()
     if req.source:
-        source = Path(req.source).expanduser().absolute()
+        source = user_path(req.source).absolute()
         states = [st for st in states if _same_folder(st.source, source)]
         for st in states:
             if st.running_elsewhere:
@@ -167,7 +167,7 @@ def _another_run(req: Request, state: RunState) -> str | None:
     a source ("go on where you stopped") there is nothing to compare."""
     if not req.source:
         return None
-    output = Path(req.output).expanduser().absolute() if req.output else None
+    output = user_path(req.output).absolute() if req.output else None
     if output is not None and _same_folder(output, state.source):
         output = None
     if output is None or not state.output:
@@ -254,7 +254,7 @@ def run(req: Request) -> int:
     if req.reset and not req.dry_run:
         # The given folder's state; without one, every saved state.
         for st in open_states():
-            if not req.source or _same_folder(st.source, Path(req.source).expanduser().absolute()):
+            if not req.source or _same_folder(st.source, user_path(req.source).absolute()):
                 st.remove()
 
     resuming = False
@@ -298,11 +298,11 @@ def run(req: Request) -> int:
         if not src_text:
             ui.out(f"{S.RED}No source directory given.{S.RESET}", err=True)
             return RC_CANNOT_START
-        source = Path(src_text).expanduser()
+        source = user_path(src_text)
         if not source.is_dir():
             ui.out(f"{S.RED}Directory not found: {source}{S.RESET}", err=True)
             return RC_CANNOT_START
-        output = Path(req.output).expanduser() if req.output else None
+        output = user_path(req.output) if req.output else None
         # Before the state is saved: a resumed run keeps the folder choice.
         folders.resolve(s)
         state = RunState(source=str(source), output=str(output) if output else None)
@@ -312,8 +312,9 @@ def run(req: Request) -> int:
         output = output.absolute()
         if output == source:
             output = None
-        elif not req.dry_run:
-            output.mkdir(parents=True, exist_ok=True)
+        elif problem := safety.make_target(output, req.dry_run):
+            ui.out(f"{S.RED}{problem}{S.RESET}", err=True)
+            return RC_CANNOT_START
     if not resuming:
         # Absolute, so a resume from another working directory finds them.
         state.source, state.output = str(source), str(output) if output else None

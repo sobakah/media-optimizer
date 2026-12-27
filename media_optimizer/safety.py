@@ -86,6 +86,18 @@ class RunLock:
         self.release()
 
 
+def make_target(folder: Path, dry_run: bool) -> str:
+    """Create the target folder; what is in the way, or ""."""
+    try:
+        if not dry_run:
+            folder.mkdir(parents=True, exist_ok=True)
+        elif folder.exists() and not folder.is_dir():
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST))
+    except OSError as exc:
+        return f"Cannot create the target folder {folder}: {exc.strerror}"
+    return ""
+
+
 def _locked(folder: Path) -> bool:
     """Whether a run holds this folder's lock (never asked for our own)."""
     try:

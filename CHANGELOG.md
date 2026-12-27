@@ -49,6 +49,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - A run that was killed no longer blocks its folder when another program got its process number.
 - A run whose output is no longer read (`| head`) stops as with Ctrl+C. Until now it went on, counted
   every file as failed and left the originals beside their results.
+- A folder in an unknown home (`~name`), a target that can't be created and a config file that isn't
+  UTF-8 get a message instead of a Python traceback.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

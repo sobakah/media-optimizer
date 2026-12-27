@@ -53,7 +53,7 @@ from urllib.parse import parse_qs, urlsplit
 from . import container, files, folders, proc, questions, selfupdate, servermode, trashview
 from .results import Tally
 from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_OK, RULES, Settings, SettingsError, __version__,
-                     check_value, config_file, load_settings, save_config, state_dir, to_env)
+                     check_value, config_file, load_settings, save_config, state_dir, to_env, user_path)
 from .config import _describe as describe
 
 log = logging.getLogger(__name__)
@@ -429,7 +429,7 @@ class Session:
 
     def _inside(self, raw: str) -> Path:
         """A folder from the page; in server mode only inside the root."""
-        path = Path(raw).expanduser().absolute()
+        path = user_path(raw).absolute()
         if self.mode is not None:
             try:
                 self.mode.inside(path)
@@ -787,7 +787,7 @@ def list_folders(raw: str, settings: Settings, mode: servermode.ServerMode | Non
         start = raw.strip() or mode.root
     else:
         start = raw.strip() or files.suggested_source() or Path.home()
-    path = Path(os.path.normpath(Path(start).expanduser().absolute()))
+    path = Path(os.path.normpath(user_path(start).absolute()))
     if mode is not None:
         try:
             mode.inside(path)
@@ -1048,7 +1048,9 @@ class _Handler(BaseHTTPRequestHandler):
                 self.server.stop.set()
         except (BrokenPipeError, ConnectionResetError):
             return  # the page went away mid-answer (a closed tab, a reload)
-        except ApiError as exc:
+        except (ApiError, SettingsError) as exc:
+            if isinstance(exc, SettingsError):          # a home folder that isn't there
+                exc = ApiError(400, " ".join(exc.messages))
             if self.path.startswith("/api/"):
                 self._send_json(exc.status, {"error": exc.message, **exc.extra})
             else:

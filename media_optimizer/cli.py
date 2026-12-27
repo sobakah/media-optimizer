@@ -23,9 +23,9 @@ import signal
 import sys
 from pathlib import Path
 
-from . import files, folders, gpu, proc, ui
+from . import files, folders, gpu, proc, safety, ui
 from .config import (FOLDER_CHOICE, NAME, RC_BAD_SETTING, RC_CANNOT_START, RC_INTERRUPTED, RULES, Settings,
-                     SettingsError, __version__, load_settings, parse_value)
+                     SettingsError, __version__, load_settings, parse_value, user_path)
 from .events import events
 from .journal import journal
 from .results import results
@@ -356,11 +356,11 @@ def _run_stage(args, s: Settings) -> int:
         if Path(args.command).is_dir():       # "-n images" is the stage, not the folder
             ui.out(f"For the folder called {args.command}: {NAME} run {args.command}", err=True)
         return RC_CANNOT_START
-    src = Path(source).expanduser().absolute()
+    src = user_path(source).absolute()
     if not src.is_dir():
         ui.out(f"Source directory not found: {src}", err=True)
         return RC_CANNOT_START
-    out = Path(output).expanduser().absolute() if output else None
+    out = user_path(output).absolute() if output else None
     if args.command == "verify":
         if not out.is_dir():
             ui.out(f"Target directory not found: {out}", err=True)
@@ -372,8 +372,9 @@ def _run_stage(args, s: Settings) -> int:
         out = None
     if args.command != "verify":
         folders.resolve(s)
-    if out is not None and not args.dry_run:
-        out.mkdir(parents=True, exist_ok=True)
+    if out is not None and (problem := safety.make_target(out, args.dry_run)):
+        ui.out(problem, err=True)
+        return RC_CANNOT_START
 
     ctx = Context(s, src, out, dry_run=args.dry_run)
     if args.command != "verify":
@@ -443,8 +444,8 @@ def _run_web(args) -> int:
         # The source from the command line only inside the root; without one, the picker there.
         source = source if source and mode.is_inside(Path(source)) else None
         output = output if output and mode.is_inside(Path(output)) else None
-    session = web.Session(s, origins, Path(source).expanduser().absolute() if source else None,
-                          Path(output).expanduser().absolute() if output else None,
+    session = web.Session(s, origins, user_path(source).absolute() if source else None,
+                          user_path(output).absolute() if output else None,
                           (args.return_url, args.return_name) if args.return_url else None,
                           dry_run=args.dry_run, reset=args.reset, results=args.results,
                           elsewhere=(other, other_origins), config=args.config)

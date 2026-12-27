@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 from . import ui
-from .config import default_log_file
+from .config import default_log_file, user_path
 from .events import events
 from .ui import StyleUI as S
 
@@ -42,7 +42,7 @@ class RunLog:
             return
         if dry_run or not enabled:
             return
-        path = Path(log_file).expanduser() if log_file else default_log_file()
+        path = user_path(log_file) if log_file else default_log_file()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             if path.is_file() and path.stat().st_size > max_kb * 1024:

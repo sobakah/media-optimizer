@@ -49,7 +49,7 @@ from typing import Iterator
 from . import files, folders, media, proc, safety, ui
 from .cli import install_signal_handlers
 from .config import (NAME, RC_BAD_SETTING, RC_CANNOT_START, Settings, SettingsError, __version__,
-                     default_journal_file, load_settings)
+                     default_journal_file, load_settings, user_path)
 from .files import WebpContainer, read_webp
 from .journal import journal
 from .runlog import log
@@ -341,11 +341,11 @@ def main(argv: list[str] | None = None) -> int:
         settings.discard_if_larger = settings.discard_if_larger and not args.keep_larger
         settings.delete_original = args.convert and not args.keep_webp
         settings.validate()
+        source = user_path(args.source).absolute()
     except SettingsError as exc:
         for line in exc.messages:
             ui.out(f"{S.RED}{line}{S.RESET}", err=True)
         return RC_BAD_SETTING
-    source = args.source.expanduser().absolute()
     if not source.is_dir():
         ui.out(f"Source directory not found: {source}", err=True)
         return RC_CANNOT_START
@@ -355,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
 
 def _run(args, s: Settings, source: Path) -> int:
     ctx = Context(s, source, None, dry_run=not args.convert)
-    journal_path = Path(s.journal_file).expanduser() if isinstance(s.journal_file, str) else default_journal_file()
+    journal_path = user_path(s.journal_file) if isinstance(s.journal_file, str) else default_journal_file()
     stage = AnimatedWebpStage(ctx, known=gif_outputs(journal_path), only_journal=args.only_journal,
                               include_maybe=args.include_maybe, verbose=args.verbose)
     log.open(enabled=s.log, log_file=s.log_file, max_kb=s.log_max_kb, dry_run=ctx.dry_run,

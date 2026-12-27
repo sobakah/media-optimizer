@@ -424,6 +424,14 @@ def state_dir() -> Path:
     return (Path(xdg) if xdg else Path.home() / ".local" / "state") / NAME
 
 
+def user_path(text: str | Path) -> Path:
+    """A path someone typed, with ~ for a home folder."""
+    try:
+        return Path(text).expanduser()
+    except RuntimeError:
+        raise SettingsError([f"'{text}': there is no such home folder."]) from None
+
+
 def default_journal_file() -> Path:
     """Always the state folder, also from a checkout: picktag looks there."""
     return state_dir() / "journal.jsonl"
@@ -504,7 +512,7 @@ def load_settings(explicit: Path | None = None, *, ignore_env: tuple[str, ...] =
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:             # ValueError: not JSON, or not UTF-8
             errors.append(f"[SETTING] {path} is not valid JSON: {exc}")
             break
         if not isinstance(data, dict):
