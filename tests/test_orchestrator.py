@@ -229,6 +229,22 @@ def test_run_still_going_on_the_folder_is_not_taken_over(folder, tmp_path, run_c
     assert out.rc == 0 and (tmp_path / "o14out" / "photo.jxl").exists(), out
 
 
+def test_a_killed_run_is_not_taken_for_a_running_one(folder, tmp_path, run_cli):
+    """After a crash any program that got the number blocked the folder."""
+    from media_optimizer import orchestrator
+    a = folder("o15", "photo.jpg")
+    out = tmp_path / "o15out"
+    pid = os.getpid()                                     # alive, but not the run
+    _interrupted(tmp_path, a, out, status="RUNNING", pid=pid, pid_started="1")
+    done = run_cli("-y", a, out)
+    assert done.rc == 0 and "resuming" in done, done
+    _interrupted(tmp_path, a, out, status="RUNNING", pid=pid, pid_started=orchestrator._started(pid))
+    assert run_cli("-y", a, out).rc == 1
+    state = orchestrator.RunState(source=str(a))
+    state.save(False)
+    assert state.pid_started == orchestrator._started(pid)
+
+
 def test_reset_discards_state(folder, tmp_path, run_cli):
     d = folder("o10", "photo.jpg")
     (tmp_path / "state").mkdir()

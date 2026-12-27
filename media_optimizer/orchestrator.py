@@ -47,8 +47,21 @@ def state_file(source: Path | str) -> Path:
     return state_dir() / f"state-{key}.json"
 
 
-def _alive(pid: int) -> bool:
+def _started(pid: int) -> str | None:
+    """When the process started, in the kernel's count since boot (None: unknown, not on Linux)."""
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return stat.rpartition(")")[2].split()[19]         # after the name, which can hold anything
+
+
+def _alive(pid: int, started: str | None = None) -> bool:
+    """Whether the process of a saved state still runs. *started*: as the
+    state has it; one that started at another time only got the number."""
     if pid <= 0 or pid == os.getpid():
+        return False
+    if started is not None and _started(pid) not in (None, started):
         return False
     try:
         os.kill(pid, 0)
@@ -67,6 +80,7 @@ class RunState:
     settings: dict = field(default_factory=dict)
     done: dict = field(default_factory=lambda: {name: False for name in STAGES})
     pid: int = 0
+    pid_started: str | None = None
     # Stage -> candidates when the run started: a resumed run still numbers
     # and lists a stage it finished, although its files are gone by now.
     planned: dict = field(default_factory=dict)
@@ -78,6 +92,7 @@ class RunState:
         path = state_file(self.source)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.pid = os.getpid()
+        self.pid_started = _started(self.pid)
         data = {k: v for k, v in self.__dict__.items() if k != "loaded_from"}
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
@@ -95,7 +110,7 @@ class RunState:
     @property
     def running_elsewhere(self) -> bool:
         """Saved by a run that is still going (another terminal, a timer)."""
-        return self.status == "RUNNING" and _alive(self.pid)
+        return self.status == "RUNNING" and _alive(self.pid, self.pid_started)
 
     @classmethod
     def load(cls, path: Path) -> "RunState | None":
