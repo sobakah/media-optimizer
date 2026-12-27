@@ -103,6 +103,14 @@ def _write(stream, text: str) -> None:
         os.kill(os.getpid(), signal.SIGINT)
 
 
+def tolerant_output() -> None:
+    """A name the terminal's encoding can't show is written with escapes.
+    Without this the message about it failed, and with it the file."""
+    for stream in (sys.stdout, sys.stderr):
+        if getattr(stream, "errors", None) == "strict" and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def _clear_progress() -> None:
     global _progress_open
     if _progress_open:

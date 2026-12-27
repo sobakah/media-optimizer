@@ -68,6 +68,20 @@ def test_output_keeps_mtime(folder, tmp_path, run_cli):
     assert (tmp_path / "o" / "photo.jxl").stat().st_mtime == 1_000_000_000
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "iso-8859-15"])
+def test_names_the_terminal_cant_show(tmp_path, media, run_cli, encoding):
+    """The message about such a file failed, so the file counted as failed
+    and its original stayed beside the result."""
+    d = tmp_path / "names"
+    d.mkdir()
+    for name in (b"caf\xe9.jpg", "日本.jpg".encode()):
+        with open(os.path.join(os.fsencode(d), name), "wb") as fh:
+            fh.write((media / "photo.jpg").read_bytes())
+    out = run_cli("images", d, "--delete", "--force-delete", env={"PYTHONIOENCODING": f"{encoding}:strict"})
+    assert out.rc == 0 and "Traceback" not in out, out
+    assert sorted(os.listdir(os.fsencode(d)))[-2:] == [b"caf\xe9.jxl", "日本.jxl".encode()], out
+
+
 def test_a_private_picture_stays_private(folder, tmp_path, run_cli):
     d = folder("r2p", "a.jpg=photo.jpg", "b.jpg=photo.jpg", "c.jpg=photo.jpg")
     for name, mode in (("a.jpg", 0o600), ("b.jpg", 0o644), ("c.jpg", 0o440)):

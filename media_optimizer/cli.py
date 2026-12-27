@@ -521,6 +521,7 @@ def _desktop_entry(install: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    ui.tolerant_output()
     if argv and argv[0] == "avif" and not Path("avif").is_dir():
         ui.out("The command 'avif' was renamed to 'clips' (it also writes WebP): "
                "media-optimizer clips --help", err=True)

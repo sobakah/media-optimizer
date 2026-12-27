@@ -55,6 +55,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - The page's error messages stay for 20 seconds or until the next action works. They went away after
   a few seconds at most.
 - `clips --help` names the right default for `--crf-retry`: 0, no second attempt.
+- Files whose names the terminal's encoding can't show are converted like others. They counted as
+  failed, and the original stayed beside its result.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

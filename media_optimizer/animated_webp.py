@@ -332,6 +332,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    ui.tolerant_output()
     args = build_parser().parse_args(argv)
     install_signal_handlers()
     try:
