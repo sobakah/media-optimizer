@@ -403,6 +403,23 @@ def test_verify_finds_broken_and_repairs(folder, tmp_path, media, run_cli):
     assert not (o / ".broken_videos.txt").exists() and list(o.glob(".broken_videos.done-*.txt"))
 
 
+@pytest.mark.parametrize("fix", [[], ["--fix"], ["--fix", "--run"]])
+def test_verify_dry_run_changes_nothing(folder, tmp_path, media, run_cli, fix):
+    d = folder("hv7", "a.mp4=long.mp4")
+    o = tmp_path / "hv7out"
+    o.mkdir()
+    (o / "a.mp4").write_bytes((media / "long.mp4").read_bytes()[:20000])
+    (o / ".defekte_videos.txt").write_text("old\n")
+    before = snapshot(o)
+    out = run_cli("verify", d, o, "--no-visual", "-n", *fix)
+    assert out.rc == 1 and "1 broken file(s)" in out and snapshot(o) == before, out
+    assert ("would delete a.mp4" in out) == bool(fix), out
+    shutil.copy2(media / "long.mp4", o / "a.mp4")
+    (o / ".defekte_videos.txt").rename(o / ".broken_videos.txt")
+    before = snapshot(o)
+    assert run_cli("verify", d, o, "--no-visual", "-n", *fix).rc == 0 and snapshot(o) == before
+
+
 def test_verify_matches_other_container(folder, tmp_path, run_cli):
     """auto turns an .avi into an .mkv; matched by base name."""
     d = folder("hv2")

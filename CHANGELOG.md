@@ -18,6 +18,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - **`verify --fix` no longer deletes a result it compared with the wrong video:** when `a.mov` was
   gone, `a.webm` beside it counted as the original of `a.mp4`. The modification time must match now,
   otherwise the file is only named.
+- **`verify -n` is a dry run:** with `--fix` it deleted the broken results. It now names them and
+  writes nothing, no list either.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

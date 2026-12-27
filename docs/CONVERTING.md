@@ -81,7 +81,7 @@ media-optimizer verify ~/Videos /mnt/archive --fix --run
 
 `verify` checks every video in the target folder against its original. It reports `[UNREADABLE]`, `[DURATION]` (the runtime differs) and `[PICTURE?]` (the picture comparison stays below 18 dB, `--psnr-min`). A low value is a suspicion, not proof.
 
-- Without `--fix`, nothing changes.
+- Without `--fix`, no video changes; the originals of broken results are listed in the target's `.broken_videos.txt`. With `-n`, nothing is written or deleted.
 - `--fix` deletes the broken results, so the next run converts their originals again. `--run` starts that run at once.
 - A result counts as an original's when the name and the modification time match. With the name alone (after copying the target without its times) it is checked, but `--fix` only names it.
 - `--keep-samples DIR` keeps the compared stills, in the target's folder structure.

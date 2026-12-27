@@ -112,7 +112,7 @@ class VerifyStage:
         if missing:
             ui.say("MISSING", S.RED, f"Required programs not found: {' '.join(missing)}", err=True)
             return 1
-        if not self.fix:
+        if not self.fix or self.ctx.dry_run:
             return self._run()
         # --fix deletes outputs and rewrites caches: not while a run writes
         # to the same target. Taken before the check, so a busy target does
@@ -133,7 +133,7 @@ class VerifyStage:
         if not s.check_visual and self.keep_dir is not None:
             ui.say("NOTE", S.YELLOW, "--keep-samples has no effect without the picture comparison.", err=True)
             self.keep_dir = None
-        migrate_name(self.output / ".defekte_videos.txt", self.output / BROKEN_LIST, False)
+        migrate_name(self.output / ".defekte_videos.txt", self.output / BROKEN_LIST, ctx.dry_run)
         broken_list = self.output / BROKEN_LIST
 
         ui.banner("OUTPUT CHECK (VIDEO)")
@@ -189,7 +189,8 @@ class VerifyStage:
         if not bad:
             ui.out()
             ui.say("DONE", S.GREEN, "No broken files found.")
-            broken_list.unlink(missing_ok=True)
+            if not ctx.dry_run:
+                broken_list.unlink(missing_ok=True)
             return RC_OK
 
         unsure = [r for r in bad if not r.sure]
@@ -203,6 +204,12 @@ class VerifyStage:
             if not bad:
                 return RC_FINDINGS
         originals = sorted({str(r.src) for r in bad})
+        if ctx.dry_run:
+            ui.out(f"\n{S.BOLD}{len(bad)} broken file(s).{S.RESET} Dry run: nothing was written or deleted.")
+            if self.fix:
+                for r in bad:
+                    ui.say("DRY-RUN", S.CYAN, f"would delete {r.out.relative_to(self.output)}")
+            return RC_FINDINGS
         broken_list.write_text("".join(f"{p}\n" for p in originals), encoding="utf-8",
                                errors="surrogateescape")
         ui.out(f"\n{S.BOLD}{len(bad)} broken file(s).{S.RESET} List of affected originals: {broken_list}")
