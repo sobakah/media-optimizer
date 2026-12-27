@@ -1,0 +1,76 @@
+"""What the page's script does, in a real browser without a window (skipped
+without Chrome or Chromium); browser.py is keepbest's."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+
+import pytest
+
+from browser import CHROME, Browser
+from conftest import _env, snapshot
+
+pytestmark = pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium")
+START = ".start .btn-primary"
+CAN_START = f"!document.querySelector({START!r}).disabled"
+
+
+@pytest.fixture
+def page(tmp_path):
+    """page(*args): media-optimizer's page on these folders, in a browser."""
+    started = []
+
+    def start(*args) -> Browser:
+        proc = subprocess.Popen([sys.executable, "-m", "media_optimizer", "run", "--no-browser", *map(str, args)],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, env=_env({"DISPLAY": ":99"}, None))
+        started.append((proc, None))
+        address = re.search(r"http\S+", proc.stdout.readline()).group(0)
+        browser = Browser(tmp_path / "chrome")
+        started[-1] = (proc, browser)
+        browser.open(address)
+        browser.wait(f"document.querySelector({START!r})")
+        return browser
+    yield start
+    for proc, browser in started:
+        if browser is not None:
+            browser.close()
+        proc.terminate()
+        proc.wait(20)
+        proc.stdout.close()
+
+
+def _type(page: Browser, field: str, text: str) -> None:
+    page.js(f"document.querySelector({field!r}).select()")
+    page._call("Input.insertText", text=text)
+
+
+def test_start_waits_until_typed_folders_are_applied(folder, tmp_path, page):
+    """Start took the folders applied last: with a target typed but not
+    applied it converted in place and removed the originals."""
+    d = folder("b1", "photo.jpg")
+    before = snapshot(d)
+    p = page(d)
+    assert p.js(CAN_START)
+    _type(p, "#target", str(tmp_path / "out"))
+    p.wait("document.body.innerText.includes('choose “Use these folders” first')")
+    p.click(START)
+    assert not p.js(CAN_START) and not p.js("document.body.innerText.includes('The run has finished')")
+    p.click(".field + .row .btn")
+    p.wait(CAN_START)
+    p.click(START)
+    p.wait("document.body.innerText.includes('The run has finished')", 60)
+    assert (tmp_path / "out" / "photo.jxl").exists() and snapshot(d) == before
+
+
+def test_start_is_possible_after_the_same_folders_were_applied(folder, page):
+    """The source typed as the target means in place; the form keeps its place then."""
+    d = folder("b2", "photo.jpg")
+    p = page(d)
+    _type(p, "#target", str(d))
+    p.wait(f"!({CAN_START})")
+    p.click(".field + .row .btn")
+    p.wait(CAN_START)
+    assert p.js("document.querySelector('#target').value") == ""

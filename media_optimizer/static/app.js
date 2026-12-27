@@ -330,7 +330,14 @@ function SetupView({ setup, onSetup, onError }) {
     setBusy(true);
     const edits = Object.fromEntries(Object.entries(values).filter(([name, value]) =>
       !['subfolders', 'exclude_folders'].includes(name) && JSON.stringify(value) !== JSON.stringify(fields[name].value)));
-    try { onSetup({ ...await api('/folder', { source: newSource, target: newTarget }), edits }); onError(''); } catch (err) { onError(err.message); }
+    try {
+      const data = await api('/folder', { source: newSource, target: newTarget });
+      onSetup({ ...data, edits });
+      // As the server took them: the same folders again don't make a new form.
+      setSource(data.folder.source);
+      setTarget(data.folder.target);
+      onError('');
+    } catch (err) { onError(err.message); }
     setBusy(false);
     setPicking('');
   };
@@ -348,7 +355,9 @@ function SetupView({ setup, onSetup, onError }) {
     setBusy(false);
   };
   const resumeLocked = mode === 'resume';
-  const ready = !folder.error && !folder.busy && mode !== '';
+  // The server knows the folders applied last: a start uses those, not what is typed.
+  const typed = source !== folder.source || target !== folder.target;
+  const ready = !folder.error && !folder.busy && mode !== '' && !typed;
   // A resumed run keeps its own target and settings, whatever the form says.
   const runTarget = resumeLocked ? folder.resume.output || '' : folder.target;
   const deleteSetting = resumeLocked ? folder.resume.changed.delete_original ?? null : values.delete_original;
@@ -368,7 +377,7 @@ function SetupView({ setup, onSetup, onError }) {
         ${picking === 'target' && html`<${FolderPicker} key="target" start=${target || source} busy=${busy}
           onChoose=${(path) => useFolder(source, path)} onInPlace=${() => useFolder(source, '')} onCancel=${() => setPicking('')} />`}</div>
       <div class="row">
-        <button class="btn" disabled=${busy || (source === folder.source && target === folder.target)} onClick=${() => useFolder()}><${Icon} name="check" /> Use these folders</button>
+        <button class="btn" disabled=${busy || !typed} onClick=${() => useFolder()}><${Icon} name="check" /> Use these folders</button>
       </div>
       ${folder.error && html`<p class="error">${folder.error}</p>`}
       ${folder.busy && html`<p class="error">${folder.busy}</p>`}
@@ -398,6 +407,7 @@ function SetupView({ setup, onSetup, onError }) {
       <label class="check"><span>Preview only (dry run): show what would happen, change nothing</span>
         <input class="switch" type="checkbox" checked=${dryRun} onChange=${(e) => setDryRun(e.target.checked)} /></label>
       ${folder.resume && mode === '' && html`<p class="note note-warn">Choose above whether to resume or start over.</p>`}
+      ${typed && html`<p class="note note-warn">The folders above were changed: choose “Use these folders” first.</p>`}
       <div class="row"><button class="btn btn-primary" disabled=${busy || !ready} onClick=${start}>
         <${Icon} name=${dryRun ? 'search' : 'check'} /> ${dryRun ? 'Start the preview' : mode === 'resume' ? 'Resume the run' : 'Start'}</button></div>
     </section>`;

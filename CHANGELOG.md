@@ -12,6 +12,9 @@ All notable changes to media-optimizer are documented here. The format follows
   after a run stopped in place went on in place and removed the originals. It now stops, names both
   targets and asks for `--reset`; the same goes for `--no-delete` when the stopped run removes
   originals.
+- **Folders typed on the page count before a run can start:** *Start* used the folders applied last,
+  so with a target typed but not applied the run converted in place. It now waits for *Use these
+  folders*.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

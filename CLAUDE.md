@@ -392,7 +392,9 @@ Breaking any of these has caused data loss or silent corruption before.
   journal line a test writes is checked against the format.
 - Each safety test was seen to fail against code broken on purpose. Repeat timing-dependent tests
   (signals) several times.
-- The page is tested without a browser. Clicking through is a manual check: Playwright in a venv
+- The page's server is tested without a browser; what the script itself decides, in a headless
+  Chrome (`tests/test_page.py`, skipped without one; `tests/browser.py` is keepbest's, unchanged).
+  Looks are a manual check: Playwright in a venv
   outside the repo, `chromium.launch(channel="chrome")`, both `color_scheme`s, 390 px wide with
   `scrollWidth` against `innerWidth`, on generated files.
 
