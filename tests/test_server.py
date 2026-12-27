@@ -187,6 +187,31 @@ def test_server_mode_keeps_folders_inside_the_root(proxied, share):
     assert response.status == 200 and json.loads(data)["folder"]["source"] == str(share / "2024")
 
 
+@pytest.mark.parametrize("name, outside, inside", [
+    ("log_file", "{top}/Private/diary.txt", "{root}/log.txt"), ("journal_file", "{top}/Private/x", "{root}/j"),
+    ("log_file", "relative.txt", None), ("cpu_x265_params", "csv={top}/Private/x", "aq-mode=3"),
+    ("cpu_x265_params", "aq-mode=3:stats=keep.txt", "asm=avx512:aq-mode=3:no-sao=1:psy_rd=2"),
+    ("cpu_x265_params", "pass=1", "")])
+def test_server_mode_writes_no_files_outside_the_root(proxied, share, tmp_path, name, outside, inside):
+    """The log chosen on the page may be any file, and a large one is renamed
+    and written anew: a file outside the root was lost."""
+    top, root = share.parent, share
+    before = (tmp_path / "test-config.json").read_text()
+    for path, body in (("/api/start", {}), ("/api/defaults", {})):
+        value = outside.format(top=top, root=root)
+        if path == "/api/start":
+            _net(proxied, "POST", "/api/folder", {"source": str(share / "2024"), "target": ""})
+        response, data = _net(proxied, "POST", path, {**body, "settings": {name: value}})
+        assert response.status == 400 and name in json.loads(data)["fields"], (path, data)
+    assert (tmp_path / "test-config.json").read_text() == before
+    if inside is not None:
+        response, _ = _net(proxied, "POST", "/api/defaults", {"settings": {name: inside.format(top=top, root=root)}})
+        assert response.status == 200
+    proxied.session.settings.log_file = str(top / "server.log")            # what the server was started with
+    s, errors = proxied.session._checked(proxied.session.settings, {"log_file": str(top / "server.log")})
+    assert not errors and s.log_file == str(top / "server.log")
+
+
 def test_server_mode_has_no_desktop_actions(proxied):
     for path in ("/api/update", "/api/background", "/api/quit"):
         response, _ = _net(proxied, "POST", path, {})

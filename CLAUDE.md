@@ -325,7 +325,7 @@ Breaking any of these has caused data loss or silent corruption before.
 - Every request: `Host` among the allowed names, then the proxy's key (static files included) or
   the password login's cookie, then `Origin` (`https://` behind the proxy) in `_body`. Folders
   from the page go through `Session._inside` and `list_folders(mode=…)`: source and target only
-  inside the root.
+  inside the root. The page sets only the x265 options in `web.X265_OPTIONS`: others write files.
 - `Watch` doesn't run: a run goes on without the page (rule 18's other half, the notification,
   has nobody to reach). `/api/update` and `/api/background` are refused (`_DESKTOP_ONLY`), and
   `/api/quit` is only for a page with `--return-url` (keepbest's child), which then ends.

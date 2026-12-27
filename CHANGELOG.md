@@ -39,6 +39,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Stopping the program from outside also stops its run:** a service manager or a container that
   told only the page's server to end left the run going, which was killed after two minutes
   without saving its state.
+- Server mode: the log and the file journal can't be set to a place outside `--root` from the page
+  any more. A large file named as the log there was renamed and written anew.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

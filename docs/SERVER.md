@@ -21,7 +21,7 @@ media-optimizer starts only with exactly one of these two:
 | Option | Meaning |
 |---|---|
 | `--listen ADDRESS:PORT` | Where media-optimizer answers |
-| `--root FOLDER` | The only folder the page may use, for the source and the target. The folder picker starts there and doesn't go above it |
+| `--root FOLDER` | The only folder the page may use, for the source and the target. The log and the file journal can only be set to a place inside it, and x265 parameters that read or write files are refused. The folder picker starts there and doesn't go above it |
 | `--allow-host NAME[:PORT]` | A name your browsers use for the server (the proxy's). Can be given more than once |
 | `--behind-https` | With the password: a proxy in front speaks HTTPS |
 | `--allow-return URL` | A page outside this computer that `--return-url` may lead to, such as keepbest's on the same NAS |

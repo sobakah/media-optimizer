@@ -147,6 +147,28 @@ class Log:
         return {"from": start, "lines": self.lines[start - self.dropped:], "partial": self.partial}
 
 
+# --- x265 parameters on a server -------------------------------------------------------
+# What the page may set in cpu_x265_params on a server: how the picture is
+# encoded. The options left out read or write files, some without a name given
+# (pass=1), relative to the server's folder.
+X265_OPTIONS = frozenset("""
+    amp aq-mode aq-motion aq-strength asm aud b-adapt b-intra b-pyramid bframe-bias bframes chromaloc colormatrix
+    colorprim crf-max crf-min ctu cutree deblock dynamic-rd early-skip fades fast-intra frame-threads gop-lookahead
+    hdr-opt hdr10 hdr10-opt hevc-aq high-tier hist-scenecut hme hrd info ipratio keyint level-idc limit-modes
+    limit-refs limit-sao limit-tu lookahead-slices master-display max-cll max-merge max-tu-size mcstf me merange
+    min-cu-size min-keyint nr-inter nr-intra open-gop pbratio pme pmode pools psy-rd psy-rdoq qcomp qg-size qpmax
+    qpmin qpstep radl range rc-grain rc-lookahead rd rd-refine rdoq-level rect ref repeat-headers rskip
+    rskip-edge-threshold sao sao-non-deblock scenecut selective-sao signhide ssim-rd strong-intra-smoothing subme
+    temporal-mvp transfer tskip tskip-fast tu-inter-depth tu-intra-depth vbv-bufsize vbv-init vbv-maxrate
+    videoformat weightb weightp wpp""".split())
+
+
+def x265_refused(params: str) -> list[str]:
+    """The options in x265 parameters that a server's page may not set."""
+    names = [item.split("=")[0] for item in params.split(":") if item]
+    return [n for n in names if n.replace("_", "-").removeprefix("no-") not in X265_OPTIONS]
+
+
 # --- the events, folded into what the page draws ---------------------------------------
 RECENT_FILES = 50                 # per stage; a problem's message stays in view anyway
 GROUPED = ("dry", "skipped", "cached", "discarded")      # kept whole, to list them on request
@@ -476,7 +498,7 @@ class Session:
                 raise ApiError(409, "A run is going on.")
         values = {k: v for k, v in values.items() if k not in FOLDER_CHOICE}
         saved, _ = self._saved_settings()
-        settings, errors = _settings_from(saved, values)
+        settings, errors = self._checked(saved, values)
         if errors:
             raise ApiError(400, "Some settings are not valid.", {"fields": errors})
         changed = {n: getattr(settings, n) for n in values if getattr(settings, n) != getattr(saved, n)}
@@ -496,6 +518,21 @@ class Session:
                     self.origins[name] = "config"
         self.bump()
         return {"path": str(path), "changed": sorted(changed)}
+
+    def _checked(self, base: Settings, values: dict) -> tuple[Settings, dict[str, str]]:
+        """_settings_from, and in server mode no file outside the root: the
+        log is renamed and written anew, x265 writes what its options name.
+        What the server was started with stays allowed."""
+        settings, errors = _settings_from(base, values)
+        if self.mode is not None:
+            for name in ("log_file", "journal_file"):
+                value = getattr(settings, name)
+                if isinstance(value, str) and value != getattr(base, name) and not self.mode.is_inside(Path(value)):
+                    errors[name] = f"must be inside {self.mode.root}"
+            if settings.cpu_x265_params != base.cpu_x265_params:
+                if refused := x265_refused(settings.cpu_x265_params):
+                    errors["cpu_x265_params"] = f"not allowed on a server: {', '.join(refused)}"
+        return settings, errors
 
     # running
     def start(self, body: dict) -> None:
@@ -520,7 +557,7 @@ class Session:
         mode = body.get("mode", "new")
         if state is not None and mode not in ("resume", "reset"):
             raise ApiError(409, "This folder has an interrupted run: resume it or start over.")
-        s, errors = _settings_from(self.settings, body.get("settings") or {})
+        s, errors = self._checked(self.settings, body.get("settings") or {})
         if errors:
             raise ApiError(400, "Some settings are not valid.", {"fields": errors})
         self._tmp = tempfile.TemporaryDirectory(prefix="mo_web_")
