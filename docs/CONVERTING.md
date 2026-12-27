@@ -18,6 +18,8 @@ A file that fails a check keeps its original. A result is always written under t
 - **WebP** for everything (`--target webp`) re-encodes JPEGs with a loss, at **WebP quality**.
 - **Misnamed files** (a PNG called `.jpg`) are converted by what they are. A WebP, JPEG XL or GIF with a picture's extension is only renamed. With a target folder it's copied there under the right name, and the source stays as it is.
 
+A motion photo (a JPEG with a short video behind it, as phones take them) keeps its video as a JPEG XL. It's reported as `[UNSUPPORTED]` and kept when the video is larger than about 4 MB, which `cjxl` can't store, or with WebP as the target.
+
 An animated PNG becomes an animated JPEG XL. With WebP as the target it's reported as `[UNSUPPORTED]` and kept, because `cwebp` takes only its first frame.
 
 A larger result is kept unless `img_discard_if_larger` is on (`--discard-larger`).

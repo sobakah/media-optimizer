@@ -60,6 +60,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Two different pictures with one name and one time are both converted:** of `photo.jpg` and
   `photo.png` saved at the same moment, the second counted as converted already and was missing in
   the target folder without a word.
+- **Motion photos keep their video:** with WebP as the target it was lost. They are left alone there,
+  and with JPEG XL when the video is too large for `cjxl`, instead of failing on every run.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

@@ -152,6 +152,23 @@ def test_the_full_decode_takes_every_kind_of_picture(tmp_path, run_cli):
     assert out.rc == 0 and len(list(d.glob("*.jxl"))) == 6, out
 
 
+def test_the_video_of_a_motion_photo_is_kept(folder, media, tmp_path, run_cli):
+    """A phone's moment around the picture: a WebP of it had no video."""
+    d = folder("r4m", "plain.jpg=photo.jpg", "motion.jpg=photo.jpg", "large.jpg=photo.jpg")
+    video = (media / "clip.mp4").read_bytes()
+    for name, extra in (("motion.jpg", b""), ("large.jpg", os.urandom(6_000_000))):
+        with open(d / name, "ab") as fh:
+            fh.write(video + extra)
+    motion = (d / "motion.jpg").read_bytes()
+    out = run_cli("images", d, tmp_path / "webp", "--target", "webp")
+    assert out.rc == 0 and out.text.count("motion photo") == 2, out
+    assert [p.name for p in (tmp_path / "webp").glob("*.webp")] == ["plain.webp"]
+    out = run_cli("images", d, "--delete", "--force-delete")
+    assert out.rc == 0 and "'large.jpg': motion photo" in out and (d / "large.jpg").exists(), out
+    subprocess.run(["djxl", d / "motion.jxl", tmp_path / "back.jpg"], check=True, capture_output=True)
+    assert (tmp_path / "back.jpg").read_bytes() == motion
+
+
 def test_an_animated_png_never_becomes_a_still(folder, tmp_path, run_cli, stub):
     """cwebp takes the first frame of an APNG without a word."""
     d = folder("r4b", "still.png=other.png")

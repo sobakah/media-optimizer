@@ -172,6 +172,8 @@ class ImageStage(BatchStage):
         if s.img_target == "webp":
             if real == "png" and files.animated_png(src):
                 return self._unsupported(src, "animated PNG, which cwebp would turn into a still")
+            if real == "jpg" and files.motion_photo(src):
+                return self._unsupported(src, "motion photo, whose video a WebP can't hold")
             cmd = ["cwebp", "-quiet", "-m", str(WEBP_METHOD), "-metadata", "all"]
             if real == "png" and s.png_mode == "lossless":
                 cmd += ["-lossless", "-z", "9"]
@@ -215,6 +217,9 @@ class ImageStage(BatchStage):
                 return self._unsupported(src, f"CMYK JPEG, {cmd[0]} cannot convert it")
             if info is not None and info.arithmetic and cmd[0] == "cjxl":
                 return self._unsupported(src, "arithmetic-coded JPEG, cjxl cannot convert it")
+            # cjxl keeps what follows the picture, up to about 4 MB (0.11).
+            if files.motion_photo(src):
+                return self._unsupported(src, "motion photo with a video too large for cjxl")
             # A sound JPEG can still be refused: cjxl's lossless mode turned down
             # progressive files that send DC in three steps, which read fine elsewhere.
             if files.decodes(src):

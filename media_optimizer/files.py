@@ -291,6 +291,19 @@ def animated_png(path: Path) -> bool:
     return False
 
 
+# A video's first box: its size (small), "ftyp" and a brand.
+_VIDEO_START = re.compile(rb"\0\0\0[\x08-\x80]ftyp[0-9A-Za-z]{3}")
+
+
+def motion_photo(path: Path) -> bool:
+    """Whether a JPEG has a video behind the picture, as phones store the
+    moment around it (Motion Photo)."""
+    try:
+        return _VIDEO_START.search(path.read_bytes()) is not None
+    except OSError:
+        return False
+
+
 WEBP_ANIMATION = 0x02            # in the VP8X chunk's flags
 
 
