@@ -106,15 +106,6 @@ def subfolder_entries(counts: dict[str, tuple[int, int]]) -> list[str]:
     return sorted(rels, key=lambda r: PurePosixPath(r).parts)
 
 
-def media_text(images: int, videos: int) -> str:
-    out = []
-    if images:
-        out.append(f"{images} image{'s' if images != 1 else ''}")
-    if videos:
-        out.append(f"{videos} video{'s' if videos != 1 else ''}")
-    return " · ".join(out)
-
-
 def resolve(settings) -> None:
     """Settle subfolders="ask" before a run: the page asks with its tree, any
     other run takes the subfolders along."""
