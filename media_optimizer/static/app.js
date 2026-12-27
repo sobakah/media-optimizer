@@ -505,6 +505,7 @@ const WHY = { existing: 'a file with the same picture is already there', small: 
               'clip-long': 'too long for a short clip (clip_max_seconds)', 'clip-sound': 'has sound, which AVIF and WebP can\'t store',
               'clip-long+sound': 'too long, and has sound', 'clip-codec': 'a codec the clip stage doesn\'t take',
               'clip-codec+long': 'too long, and a codec it doesn\'t take', 'clip-codec+sound': 'has sound, and a codec it doesn\'t take',
+              tracks: 'more than one video track, of which only one would be kept', 'clip-tracks': 'more than one video track',
               'clip-codec+long+sound': 'too long, has sound, and a codec it doesn\'t take' };
 
 function whyText(which) {

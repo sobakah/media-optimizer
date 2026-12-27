@@ -825,7 +825,7 @@ def test_the_page_can_name_every_reason():
     known = set(regex.findall(r"'?([a-z+-]+)'?: '", table))
     assert {"existing", "small", "codec", "probe", "discarded", "not-a-gif", "unsupported", "taken-over", "jxl-failed",
             "salvaged", "done", "output", "not-selected", "clip-long", "clip-sound", "clip-long+sound", "clip-codec",
-            "clip-codec+long", "clip-codec+sound", "clip-codec+long+sound"} <= known
+            "clip-codec+long", "clip-codec+sound", "clip-codec+long+sound", "tracks", "clip-tracks"} <= known
 
 
 # --- the defaults ----------------------------------------------------------------------

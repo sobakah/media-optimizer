@@ -281,6 +281,8 @@ Breaking any of these has caused data loss or silent corruption before.
 - Probe slices are spread over the runtime: a single slice from the middle predicted "74 % larger"
   for a file that shrank by 53 %.
 - HEVC, VP9 and AV1 sources are skipped: re-encoding them costs quality without saving space.
+- Videos with several video tracks are left alone and named (`MediaInfo.video_tracks`; the owner's
+  choice): the encode maps `0:v:0`, so the others went with the original.
 - `container auto`: MP4 for MP4/MOV/M4V, MKV otherwise (MP4 holds neither Opus nor SRT); one retry
   with AAC and without subtitles.
 - `gpu_workers` 2 plus exactly one CPU encode: a second GPU encode is clearly faster, a third barely;

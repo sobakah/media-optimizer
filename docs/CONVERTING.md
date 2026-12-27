@@ -71,6 +71,7 @@ Videos become HEVC. Already efficient sources (HEVC, VP9, AV1) and files under 5
 - **A test first**: a few short slices spread over the video are encoded first. A video that wouldn't shrink enough is left alone.
 - **Container**: *auto* writes MP4 for MP4, MOV and M4V sources and MKV for the rest, because MP4 can't hold Opus sound or SRT subtitles. If a stream still can't be copied, one more try uses AAC sound and drops the subtitles.
 - **Checks**: the runtime must match, and samples of the picture are compared with the original. A video whose picture looks wrong is kept, and so is its original. `--strict-visual` throws it away instead.
+- **Several video tracks**: the result could hold only one of them, so such a video is reported as `[UNSUPPORTED]` and stays.
 - **Damaged sources**: the intact part is saved, and the original is always kept.
 - **A failing graphics card**: the file goes to the CPU, and so does everything still waiting.
 - **In place**, the result is called `name_h265.mp4`. `rename_inplace` (`--rename-inplace`) gives it the original's name once the original is gone, if the extension stays the same.

@@ -38,6 +38,14 @@ class MediaInfo:
         return self.width * self.height
 
     @property
+    def video_tracks(self) -> int:
+        """Video streams to watch; cover art and a camera's still don't count."""
+        def still(s: dict) -> bool:
+            return bool((s.get("disposition") or {}).get("attached_pic")) or (
+                s.get("codec_name") in ("mjpeg", "png") and str(s.get("nb_frames")) == "1")
+        return sum(1 for s in self.streams if s.get("codec_type") == "video" and not still(s))
+
+    @property
     def main_video(self) -> int:
         """Index among the video streams of the one that carries the motion.
         An animated AVIF has two: a single still (the primary image) first,

@@ -489,6 +489,18 @@ class VideoStage:
             events.done(self.tag, src, "skipped", "codec")
             return None
 
+        if info.video_tracks > 1:
+            # Only the first one would be encoded, and the original goes.
+            ui.progress_done()
+            ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': {info.video_tracks} video tracks, of which only one "
+                                            "would be kept. Left as it is.", err=True)
+            log.file(self.tag, "UNSUPPORTED", src)
+            self._count(skipped=1)
+            self.cache.add(src, "tracks")
+            self._tick()
+            events.done(self.tag, src, "skipped", "tracks")
+            return None
+
         stem = files.stem(src.name)
         ext = target_extension(src, s)
         if ctx.output is not None:

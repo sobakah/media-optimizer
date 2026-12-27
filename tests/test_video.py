@@ -86,6 +86,23 @@ def test_a_phones_own_tags_are_kept(tmp_path, run_cli, faststart):
         assert found["title"] == "Trip" and found["creation_time"].startswith("2024-05-06T07:08:09")
 
 
+def test_a_video_with_two_video_tracks_is_left_alone(folder, media, tmp_path, run_cli):
+    """Two camera angles: only the first was encoded, and the original went.
+    Cover art is no second track."""
+    d = folder("ht")
+    two = ["-i", media / "clip.mp4", "-i", media / "long.mp4", "-map", "0:v", "-map", "1:v", "-c", "copy", "-t", "3"]
+    subprocess.run(["ffmpeg", "-v", "error", *two, d / "two.mp4"], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-i", media / "clip.mp4", "-i", media / "photo.jpg", "-map", "0", "-map",
+                    "1", "-c", "copy", "-disposition:v:1", "attached_pic", d / "cover.mp4"], check=True)
+    for command in ("clips", "video"):
+        o = tmp_path / command
+        args = [*FAST, "--keep-larger"] if command == "video" else ["--keep-larger"]
+        out = run_cli(command, d, o, *args)
+        assert out.rc == 0 and [p.stem for p in o.glob("[!.]*")] == ["cover"], out
+        assert ("2 video tracks" in out) == (command == "video"), out
+    assert "2 video tracks" not in run_cli("video", d, tmp_path / "video", *FAST, "--keep-larger"), "remembered"
+
+
 def test_in_place_rename_and_delete(folder, run_cli):
     d = folder("h1b", "l.mp4=long.mp4")
     out = run_cli("video", d, *FAST, "--delete", "--force-delete", "--rename-inplace")

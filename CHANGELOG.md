@@ -30,6 +30,8 @@ All notable changes to media-optimizer are documented here. The format follows
   sound.
 - **Videos from an iPhone keep their place, model and local time:** an MP4 made from a MOV lost
   them, because ffmpeg leaves out tags under Apple's own names.
+- **Videos with several video tracks are left alone:** only the first track was converted, and the
+  original with the others was removed. They are named instead.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

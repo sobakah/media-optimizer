@@ -44,12 +44,16 @@ def selected(info: media.MediaInfo, s) -> bool:
         return False
     if info.duration is None or not info.duration < s.clip_max_seconds:
         return False
+    if info.video_tracks > 1:              # the result could hold only one of them
+        return False
     return not (s.clip_require_silent and info.has_audio)
 
 
 def why_not(info: media.MediaInfo, s) -> str:
-    """Why selected() said no, for the page: "codec", "long", "sound", or
-    "long+sound"."""
+    """Why selected() said no, for the page: "tracks", "codec", "long",
+    "sound", or "long+sound"."""
+    if info.video_tracks > 1:
+        return "clip-tracks"
     reasons = []
     if info.video_codec not in s.clip_source_codecs:
         reasons.append("codec")

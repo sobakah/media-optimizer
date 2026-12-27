@@ -134,6 +134,7 @@ media-optimizer can run on a NAS that holds your pictures, so you can open its p
 - The picture comparison of videos is an estimate. A suspicious video is kept, and so is its original.
 - Videos with long gaps between keyframes are predicted to shrink more than they do.
 - Cover art and MKV attachments of videos are not carried over.
+- A video with more than one video track, such as two camera angles, stays as it is and is named.
 - A GIF converted to AVIF loses its transparency.
 - A short clip loses its title and place. As an AVIF it keeps its date, as a WebP only the file's own date stays.
 - GNOME's image viewer and thumbnails show animated AVIF as a still before glycin 2.2, and animated JPEG XL always. Choose WebP for short clips if that matters.
