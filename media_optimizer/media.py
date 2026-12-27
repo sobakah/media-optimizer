@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import proc
+from . import files, proc
 
 
 @dataclass
@@ -215,6 +215,77 @@ def verify_video(src: Path, dst: Path, tolerance_pct: float) -> DurationCheck:
     if source is None or source <= 0:
         return DurationCheck(True, source, out)
     return DurationCheck(abs(out - source) / source * 100 <= tolerance_pct, source, out)
+
+
+# What ffmpeg says (-v error) about a source it can't read to its end; it still
+# exits with 0 and writes what it got.
+_DAMAGE_SIGNS = re.compile(r"corrupt|partial file|ended prematurely|decoding error|error while decoding|"
+                           r"error submitting packet|invalid nal unit|error splitting|invalid data found", re.I)
+
+
+def damaged(stderr: str) -> bool:
+    return bool(_DAMAGE_SIGNS.search(stderr))
+
+
+def _clock(text) -> float | None:
+    """The seconds of Matroska's "00:00:03.000000000"."""
+    parts = [_num(p) for p in str(text).split(":")]
+    if len(parts) != 3 or None in parts:
+        return None
+    return parts[0] * 3600 + parts[1] * 60 + parts[2]
+
+
+def picture_runtime(path: Path, info: MediaInfo) -> float | None:
+    """How long the picture runs. MKV and WebM give no duration per stream,
+    and the file's is that of the longest one, which can be the sound: there
+    the stream's tag counts, or its packets."""
+    videos = [v for v in info.streams if v.get("codec_type") == "video"]
+    video = videos[info.main_video] if videos else {}
+    stated = _num(video.get("duration"))
+    if stated or len(info.streams) < 2:
+        return stated or info.duration
+    start = max(0.0, _num(video.get("start_time")) or 0.0)
+    for key, value in (video.get("tags") or {}).items():
+        end = _clock(value) if key.upper().startswith("DURATION") else None
+        if end is not None and end > start:
+            return end - start
+    res = proc.run(["ffprobe", "-v", "error", "-select_streams", f"v:{info.main_video}", "-show_entries",
+                    "packet=pts_time,duration_time", "-of", "json", str(path)])
+    try:
+        packets = json.loads(res.stdout or "{}").get("packets") or []
+    except json.JSONDecodeError:
+        return None
+    ends = [_num(p.get("pts_time", 0)) + (_num(p.get("duration_time")) or 0) for p in packets
+            if _num(p.get("pts_time")) is not None]
+    return max(ends) - start if ends else None
+
+
+def verify_animation(src: Path, source: MediaInfo, dst: Path, tolerance_pct: float) -> str:
+    """What is wrong with a clip's AVIF or WebP, or "": it has the runtime of
+    the source's video or its number of frames. Only a shorter one lacks
+    something: uneven frames are filled up to a fixed rate, and a last frame
+    that stays is stored differently."""
+    def figures(path: Path, info: MediaInfo) -> tuple[float | None, float | None]:
+        videos = [v for v in info.streams if v.get("codec_type") == "video"]
+        video = videos[info.main_video] if videos else {}
+        return picture_runtime(path, info), _num(video.get("nb_frames"))
+
+    runtime, frames = figures(src, source)
+    if dst.suffix.lower() == ".webp":
+        webp = files.read_webp(dst)
+        if webp is None or webp.damaged:
+            return "the result is damaged"
+        out_frames = len(webp.frames)
+        out_runtime = sum(f.duration for f in webp.frames) / 1000 if webp.frames else None
+    else:
+        out_runtime, out_frames = figures(dst, probe(dst))
+    if frames and out_frames and frames - out_frames <= 1 + frames * tolerance_pct / 100:
+        return ""
+    if runtime and out_runtime is not None:
+        frame = runtime / frames if frames else 0
+        if runtime - out_runtime <= max(frame, 0.05) + runtime * tolerance_pct / 100:
+            return ""
+    return f"the result runs {out_runtime or 0:.4g} s, the source {runtime or 0:.4g} s"
 
 
 # --- picture comparison ------------------------------------------------------------------

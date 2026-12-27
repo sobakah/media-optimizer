@@ -321,6 +321,41 @@ def gif_width(path: Path) -> int | None:
     return size[0] if size else None
 
 
+def gif_complete(path: Path) -> bool:
+    """Whether a GIF's blocks reach its end mark. ffmpeg takes one cut off
+    between two frames for a shorter GIF, without a word."""
+    def skip_blocks(fh) -> bool:
+        while size := fh.read(1):
+            if size == b"\0":
+                return True
+            fh.seek(size[0], 1)
+        return False
+
+    def colours(flags: int) -> int:
+        return 3 << (flags & 7) + 1 if flags & 0x80 else 0
+
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(13)
+            if len(head) < 13:
+                return False
+            fh.seek(colours(head[10]), 1)
+            while True:
+                kind = fh.read(1)
+                if kind == b";":
+                    return True
+                if kind == b"!":
+                    fh.seek(1, 1)
+                elif kind == b"," and len(image := fh.read(9)) == 9:
+                    fh.seek(colours(image[8]) + 1, 1)
+                else:
+                    return False
+                if not skip_blocks(fh):
+                    return False
+    except OSError:
+        return False
+
+
 def describe(path: Path) -> str:
     """A short description of unknown content for messages."""
     kind = real_type(path)

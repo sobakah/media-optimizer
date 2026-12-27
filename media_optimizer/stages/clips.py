@@ -19,6 +19,8 @@ INVARIANTS
   - A result larger than the original gets at most one more attempt (AVIF:
     CRF + avif_crf_retry, off by default, WebP: quality - clip_webp_quality_retry)
     before it is discarded.
+  - A damaged source is never replaced: ffmpeg exits with 0 for one and
+    writes what it could read, so its messages and the runtime are checked.
   - The picture is compared with the source before the original is touched.
     A suspicious result is kept, but its original is never deleted.
 """
@@ -129,8 +131,19 @@ class ClipStage(BatchStage):
             cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(src), "-c:v", encoder,
                    "-crf", str(level), *speed, "-pix_fmt", self.s.avif_pix_fmt, "-an",
                    "-map_metadata", "0", "-f", "avif", "-loop", "0", str(tmp)]
-            return media.run_av1(cmd, info.pixels).ok and nonempty(tmp)
-        return proc.run(cmd).ok and nonempty(tmp)
+            return self._sound(media.run_av1(cmd, info.pixels), src, tmp, info)
+        return self._sound(proc.run(cmd), src, tmp, info)
+
+    def _sound(self, res: proc.Result, src: Path, tmp: Path, info: media.MediaInfo) -> bool:
+        """Whether there is a result; Failed for one that lacks a part of the
+        clip. The video stage can still save the intact part of such a file."""
+        if not res.ok or not nonempty(tmp):
+            return False
+        if media.damaged(res.stderr):
+            raise safety.Failed("the video is damaged, original kept")
+        if problem := media.verify_animation(src, info, tmp, self.s.duration_tolerance_pct):
+            raise safety.Failed(f"{problem}, original kept")
+        return True
 
     def _retry_level(self, level: int) -> int:
         """The next attempt's level; the same one when there is none to make."""

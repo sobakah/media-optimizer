@@ -46,6 +46,32 @@ def test_photo_named_gif_is_not_converted(folder, run_cli, target):
     assert (d / "p.gif").exists() and not (d / f"p.{target}").exists()
 
 
+def _cut(path, share=0.5):
+    data = path.read_bytes()
+    path.write_bytes(data[:int(len(data) * share)])
+
+
+@pytest.mark.parametrize("target", ["avif", "webp"])
+@pytest.mark.parametrize("where", ["in a frame", "between frames"])
+def test_a_damaged_gif_is_kept(folder, run_cli, target, where):
+    d = folder("g1d", "a.gif=anim.gif")
+    data = (d / "a.gif").read_bytes()
+    third = data.index(b"\x21\xf9", data.index(b"\x21\xf9", data.index(b"\x21\xf9") + 1) + 1)
+    (d / "a.gif").write_bytes(data[:third + (200 if where == "in a frame" else 0)])
+    out = run_cli("gifs", d, "--target", target, "--delete", "--force-delete", "--keep-larger")
+    assert out.rc == 3 and [p.name for p in d.glob("[!.]*")] == ["a.gif"], out
+
+
+def test_gif_complete(media, tmp_path):
+    from media_optimizer import files
+    data = (media / "anim.gif").read_bytes()
+    gif = tmp_path / "x.gif"
+    for content, complete in ((data, True), (data + b"\0\0junk", True), (data[:-1], False), (data[:12], False),
+                              ((media / "isgif.png").read_bytes(), True)):
+        gif.write_bytes(content)
+        assert files.gif_complete(gif) is complete
+
+
 def test_gif_bad_method(folder, run_cli):
     d = folder("g1c", "a.gif=anim.gif")
     assert run_cli("gifs", d, "-m", "9").rc == 2
@@ -104,6 +130,60 @@ def test_avif_picture_is_really_compared(folder, tmp_path, run_cli):
     out = run_cli("clips", d, tmp_path / "o")
     assert "picture n/a dB" not in out, out
     assert " dB)" in out
+
+
+@pytest.mark.parametrize("fmt", ["avif", "webp"])
+@pytest.mark.parametrize("source", ["cut.mp4", "cut.mkv", "damaged.mp4"])
+def test_a_damaged_clip_is_kept(tmp_path, media, run_cli, fmt, source):
+    """ffmpeg exits with 0 and writes what it could read: half of the frames
+    replaced the clip."""
+    d = tmp_path / "d"
+    d.mkdir()
+    clip = d / source
+    subprocess.run(["ffmpeg", "-v", "error", "-i", media / "clip.mp4", "-c", "copy", "-movflags", "+faststart",
+                    clip], check=True)
+    if source.startswith("cut"):
+        _cut(clip)
+    else:
+        data = bytearray(clip.read_bytes())
+        middle = len(data) // 2
+        data[middle:middle + 2000] = bytes(range(250)) * 8
+        clip.write_bytes(data)
+    out = run_cli("clips", d, "--format", fmt, "--delete", "--force-delete", "--keep-larger")
+    assert out.rc == 3 and "original kept" in out, out
+    assert [p.name for p in d.glob("[!.]*")] == [source], out
+
+
+@pytest.mark.parametrize("fmt", ["avif", "webp"])
+def test_a_clip_with_uneven_frames_passes_the_runtime_check(tmp_path, run_cli, fmt):
+    """A screen recording: few frames, the last one stays for two seconds."""
+    d = tmp_path / "d"
+    d.mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=10:duration=4", "-vf",
+                    r"select=lt(n\,20)+eq(n\,39),setpts=PTS", "-fps_mode", "vfr", "-c:v", "libx264", "-pix_fmt",
+                    "yuv420p", d / "v.mp4"], check=True)
+    out = run_cli("clips", d, "--format", fmt, "--no-delete", "--keep-larger")
+    assert out.rc == 0 and (d / f"v.{fmt}").exists(), out
+
+
+@pytest.mark.parametrize("fmt", ["avif", "webp"])
+@pytest.mark.parametrize("tags", [True, False])
+def test_sound_longer_than_the_picture_is_no_missing_part(tmp_path, run_cli, fmt, tags):
+    """MKV states one runtime, the longest stream's: the result seemed to lack
+    the seconds in which only the sound goes on."""
+    d = tmp_path / "d"
+    d.mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=25:duration=2",
+                    "-f", "lavfi", "-i", "sine=duration=4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                    *([] if tags else ["-fflags", "+bitexact", "-live", "1"]), d / "v.mkv"], check=True)
+    info = mo_media.probe(d / "v.mkv")
+    if not tags:                       # a live file states no runtime at all; give it the sound's
+        info.duration = 4.0
+        assert not any("DURATION" in k for s in info.streams for k in s.get("tags") or {})
+    assert abs(mo_media.picture_runtime(d / "v.mkv", info) - 2) < 0.1
+    if tags:
+        out = run_cli("clips", d, "--format", fmt, "--allow-audio", "--no-delete", "--keep-larger")
+        assert out.rc == 0 and (d / f"v.{fmt}").exists(), out
 
 
 def test_avif_wrong_picture_is_detected(media, tmp_path):

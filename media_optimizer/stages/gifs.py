@@ -4,7 +4,8 @@ INVARIANTS
   - gif2webp encodes losslessly by default. A "-lossless" flag does NOT
     exist; passing it made every call fail for months.
   - With gif_target avif ffmpeg encodes with an AV1 encoder; that path is
-    lossy, unlike the WebP one.
+    lossy, unlike the WebP one. It also exits with 0 for a damaged GIF and
+    writes the frames it could read, which gif2webp refuses.
   - Results larger than the original are discarded (discard_if_larger).
 """
 
@@ -66,7 +67,10 @@ class GifStage(BatchStage):
             cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(src), "-c:v", encoder,
                    "-crf", str(s.gif_avif_crf), *speed, "-pix_fmt", "yuv420p",
                    "-an", "-f", "avif", "-loop", "0", str(tmp)]
-            return media.run_av1(cmd, (width or 0) * height).ok
+            res = media.run_av1(cmd, (width or 0) * height)
+            if res.ok and (media.damaged(res.stderr) or not files.gif_complete(src)):
+                raise safety.Failed("the GIF is damaged or cut off, original kept")
+            return res.ok
         cmd = ["gif2webp", "-m", str(s.gif_method), "-kmin", str(s.gif_kmin), "-metadata", "all",
                "-quiet", str(src), "-o", str(tmp)]
         return proc.run(cmd).ok

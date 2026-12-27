@@ -23,6 +23,9 @@ All notable changes to media-optimizer are documented here. The format follows
 - **A file that changes while it's converted is kept:** a picture saved again or a video still being
   copied was removed although its result had the old content. It now counts as failed and is
   converted on the next run.
+- **Damaged clips and GIFs are kept:** of a clip or a GIF that was cut off, the AVIF or WebP held
+  only the readable part, and the original was removed. The result's runtime is checked now, and
+  what ffmpeg reports about the source.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

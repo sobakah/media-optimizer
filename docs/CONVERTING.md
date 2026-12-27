@@ -27,6 +27,7 @@ CMYK and arithmetic-coded JPEGs are reported as `[UNSUPPORTED]` and kept, becaus
 - A GIF becomes a lossless animated WebP.
 - With `--target avif` it becomes an AVIF of about half the size, but with a loss and without transparency.
 - A result that isn't smaller is thrown away, and the GIF stays.
+- A GIF that is damaged or cut off counts as failed and stays.
 - A photo called `.gif` is reported as `[UNSUPPORTED]` and kept. **Correct wrong file extensions** (`--preflight`) renames it first, in place.
 
 ## Short clips
@@ -39,6 +40,8 @@ The clip stage turns short, silent videos into animations that loop like a GIF. 
 | WebP (`--format webp`) | plays | often larger than the source |
 
 Browsers play both. A result that isn't smaller gets one more try at a lower quality (WebP only, unless `avif_crf_retry` is set), and is then thrown away unless `--keep-larger` keeps it.
+
+A clip that is damaged or cut off counts as failed and stays. In a full run the video stage then saves its intact part and keeps the original too.
 
 AV1 encodes take a lot of memory, so only one runs per four cores, and fewer when memory is short. An AV1 encode of a GIF or a clip stops after 10 minutes. Frames narrower than 32 pixels are encoded with `libaom-av1`, because `libsvtav1` hangs on them.
 
