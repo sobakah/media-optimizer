@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 
 from conftest import check_journal, leftovers, snapshot
 from media_optimizer import animated_webp as tool
+from media_optimizer import files
 
 
 def _frames(count=12, mode="RGB", size=(121, 91), noise=False):
@@ -73,7 +74,7 @@ def run(monkeypatch, capsys):
 
 # --- reading the container ---------------------------------------------------------
 def test_the_container_of_a_gif_webp(d):
-    info = tool.read_container(from_gif(d, "a"))
+    info = files.read_webp(from_gif(d, "a"))
     assert info.flagged and len(info.frames) == 12 and not info.metadata and not info.damaged
     assert all(f.lossless for f in info.frames)
     assert [f.duration for f in info.frames[:3]] == [70, 70, 130]
@@ -81,7 +82,7 @@ def test_the_container_of_a_gif_webp(d):
 
 def test_the_container_of_a_lossy_clip(d):
     lossy_clip(d / "clip.webp")
-    info = tool.read_container(d / "clip.webp")
+    info = files.read_webp(d / "clip.webp")
     assert info.flagged and len(info.frames) == 10 and not any(f.lossless for f in info.frames)
 
 
@@ -89,16 +90,16 @@ def test_a_lossless_frame_behind_an_alpha_chunk_counts_as_lossy_only_when_it_is(
     """An ALPH chunk comes before a lossy frame's VP8; its size has to be skipped right."""
     frames = _frames(4, "RGBA", noise=False)
     frames[0].save(d / "x.webp", save_all=True, append_images=frames[1:], duration=100, lossless=False, quality=60)
-    info = tool.read_container(d / "x.webp")
+    info = files.read_webp(d / "x.webp")
     assert len(info.frames) == 4 and not any(f.lossless for f in info.frames)
 
 
 def test_not_a_webp_and_a_cut_webp(d):
     (d / "no.webp").write_bytes(b"not a webp at all")
-    assert tool.read_container(d / "no.webp") is None
+    assert files.read_webp(d / "no.webp") is None
     good = from_gif(d, "a").read_bytes()
     (d / "cut.webp").write_bytes(good[:len(good) // 2])
-    assert tool.read_container(d / "cut.webp").damaged
+    assert files.read_webp(d / "cut.webp").damaged
 
 
 # --- the report --------------------------------------------------------------------
@@ -166,7 +167,7 @@ def labelled_animated(path, frames: int, size=(40, 30)):
     still.unlink()
     w, h = (size[0] - 1).to_bytes(3, "little"), (size[1] - 1).to_bytes(3, "little")
     frame = _chunk(b"ANMF", b"\0" * 6 + w + h + (100).to_bytes(3, "little") + b"\0" + coded)
-    body = b"WEBP" + _chunk(b"VP8X", bytes([tool.ANIMATION_FLAG, 0, 0, 0]) + w + h) \
+    body = b"WEBP" + _chunk(b"VP8X", bytes([files.WEBP_ANIMATION, 0, 0, 0]) + w + h) \
         + _chunk(b"ANIM", b"\0" * 6) + frame * frames
     path.write_bytes(b"RIFF" + len(body).to_bytes(4, "little") + body)
 
@@ -174,7 +175,7 @@ def labelled_animated(path, frames: int, size=(40, 30)):
 @pytest.mark.parametrize("frames, why", [(0, "no frames"), (1, "one frame"), (5, "5 frames, all the same picture")])
 def test_labelled_animated_but_not(d, run, frames, why):
     labelled_animated(d / "fake.webp", frames)
-    info = tool.read_container(d / "fake.webp")
+    info = files.read_webp(d / "fake.webp")
     assert info.flagged and len(info.frames) == frames
     before = snapshot(d)
     rc, out = run(d, "--convert")
@@ -213,7 +214,7 @@ def test_convert_replaces_the_webp_and_journals_it(d, tmp_path, run):
 def test_the_animation_survives_with_its_timing(d, run):
     from media_optimizer import media
     webp = from_gif(d, "a")
-    total = sum(f.duration for f in tool.read_container(webp).frames) / 1000
+    total = sum(f.duration for f in files.read_webp(webp).frames) / 1000
     rc, out = run(d, "--convert", "--keep-larger", "--keep-webp")
     assert rc == 0 and webp.exists() and (d / "a.avif").exists(), out
     info = media.probe(d / "a.avif")
@@ -268,7 +269,7 @@ def test_metadata_stays_a_webp(d, run):
     xmp = d.parent / "x.xmp"
     xmp.write_text("<x:xmpmeta xmlns:x='adobe:ns:meta/'/>")
     subprocess.run(["webpmux", "-set", "xmp", str(xmp), str(webp), "-o", str(webp)], check=True)
-    assert tool.read_container(webp).metadata
+    assert files.read_webp(webp).metadata
     rc, out = run(d, "--convert", "--keep-larger")
     assert rc == 0 and webp.exists() and "has EXIF or XMP" in out, out
 

@@ -41,9 +41,8 @@ from __future__ import annotations
 import argparse
 import json
 import shlex
-import struct
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
@@ -51,69 +50,17 @@ from . import files, folders, media, proc, safety, ui
 from .cli import install_signal_handlers
 from .config import (NAME, RC_BAD_SETTING, RC_CANNOT_START, Settings, SettingsError, __version__,
                      default_journal_file, load_settings)
+from .files import WebpContainer, read_webp
 from .journal import journal
 from .runlog import log
 from .stages.base import BatchStage, Context, FileResult, Kind, nonempty
 from .ui import StyleUI as S
 
-ANIMATION_FLAG = 0x02            # in the VP8X chunk's flags
 MAX_GIF_COLOURS = 256
 SHOWN = 30                       # of a list in the report, without --verbose
 
 
 # --- reading a file --------------------------------------------------------------------
-@dataclass
-class Frame:
-    duration: int                # milliseconds
-    lossless: bool
-
-
-@dataclass
-class Container:
-    """What the RIFF chunks say, without decoding a picture."""
-    flagged: bool = False        # labelled animated
-    frames: list[Frame] = field(default_factory=list)
-    metadata: bool = False       # EXIF or XMP
-    damaged: bool = False        # a chunk runs past the end of the file
-
-
-def read_container(path: Path) -> Container | None:
-    """None for a file that isn't a WebP."""
-    with open(path, "rb") as fh:
-        head = fh.read(12)
-        if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WEBP":
-            return None
-        end = struct.unpack("<I", head[4:8])[0] + 8
-        info = Container()
-        pos = 12
-        while pos + 8 <= end:
-            fh.seek(pos)
-            chunk = fh.read(8)
-            if len(chunk) < 8:
-                info.damaged = True
-                break
-            size = struct.unpack("<I", chunk[4:8])[0]
-            if pos + 8 + size > end:
-                info.damaged = True
-                break
-            kind = chunk[:4]
-            if kind == b"VP8X":
-                info.flagged = bool(fh.read(1)[0] & ANIMATION_FLAG) if size else False
-            elif kind == b"ANMF":
-                # 16 bytes of header, then VP8 or VP8L, in lossy frames maybe after an ALPH chunk.
-                start = fh.read(min(size, 24))
-                coded = start[16:20]
-                if coded == b"ALPH":
-                    alpha = int.from_bytes(start[20:24], "little")
-                    fh.seek(pos + 8 + 24 + alpha + (alpha & 1))
-                    coded = fh.read(4)
-                info.frames.append(Frame(int.from_bytes(start[12:15], "little"), coded == b"VP8L"))
-            elif kind in (b"EXIF", b"XMP "):
-                info.metadata = True
-            pos += 8 + size + (size & 1)
-        return info
-
-
 @dataclass
 class Look:
     """What the decoded frames show."""
@@ -143,7 +90,7 @@ def look_at(path: Path) -> Look:
     return Look(identical, transparent, gif_pixels)
 
 
-def not_really_animated(info: Container, picture: Look | None) -> str:
+def not_really_animated(info: WebpContainer, picture: Look | None) -> str:
     """Why a file labelled animated isn't; empty when it is."""
     if not info.flagged:
         return ""
@@ -156,7 +103,7 @@ def not_really_animated(info: Container, picture: Look | None) -> str:
     return ""
 
 
-def looks_like_a_gif(info: Container, picture: Look) -> bool:
+def looks_like_a_gif(info: WebpContainer, picture: Look) -> bool:
     return (all(f.lossless for f in info.frames) and all(f.duration % 10 == 0 for f in info.frames)
             and picture.gif_pixels)
 
@@ -224,7 +171,7 @@ class AnimatedWebpStage(BatchStage):
         return files.source_files(self.ctx.source, files.extension_matcher(["webp"], exclude_parts=True), self.s)
 
     def handle(self, src: Path) -> FileResult:
-        info = read_container(src)
+        info = read_webp(src)
         if info is None:
             return FileResult(Kind.SKIP)
         if info.damaged:
@@ -280,7 +227,7 @@ class AnimatedWebpStage(BatchStage):
                               "-c:v", encoder, "-crf", str(self.s.gif_avif_crf), *speed, "-pix_fmt", "yuv420p",
                               "-an", "-f", "avif", "-loop", "0", str(tmp)], size[0] * size[1]).ok
 
-    def _check(self, src: Path, tmp: Path, info: Container) -> tuple[str, str]:
+    def _check(self, src: Path, tmp: Path, info: WebpContainer) -> tuple[str, str]:
         """(what is wrong, the picture's dB). The frames and the runtime first:
         an AVIF of one still would compare well with the first frame."""
         result = media.probe(tmp)
@@ -297,7 +244,7 @@ class AnimatedWebpStage(BatchStage):
             return f"picture check: {visual.samples or 'nothing compared'}", ""
         return "", visual.best_text
 
-    def _convert(self, src: Path, dest: Path, info: Container) -> FileResult:
+    def _convert(self, src: Path, dest: Path, info: WebpContainer) -> FileResult:
         s = self.s
         orig = src.stat().st_size
         size = _canvas(src)

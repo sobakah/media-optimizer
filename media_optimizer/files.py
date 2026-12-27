@@ -27,7 +27,7 @@ import os
 import re
 import struct
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -247,6 +247,61 @@ def png_bit_depth(path: Path) -> int | None:
     if len(head) < 25 or not head.startswith(b"\x89PNG\r\n\x1a\n") or head[12:16] != b"IHDR":
         return None
     return head[24]
+
+
+WEBP_ANIMATION = 0x02            # in the VP8X chunk's flags
+
+
+@dataclass
+class WebpFrame:
+    duration: int                # milliseconds
+    lossless: bool
+
+
+@dataclass
+class WebpContainer:
+    """What the RIFF chunks say, without decoding a picture."""
+    flagged: bool = False        # labelled animated
+    frames: list[WebpFrame] = field(default_factory=list)
+    metadata: bool = False       # EXIF or XMP
+    damaged: bool = False        # a chunk runs past the end of the file
+
+
+def read_webp(path: Path) -> WebpContainer | None:
+    """None for a file that isn't a WebP."""
+    with open(path, "rb") as fh:
+        head = fh.read(12)
+        if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WEBP":
+            return None
+        end = struct.unpack("<I", head[4:8])[0] + 8
+        info = WebpContainer()
+        pos = 12
+        while pos + 8 <= end:
+            fh.seek(pos)
+            chunk = fh.read(8)
+            if len(chunk) < 8:
+                info.damaged = True
+                break
+            size = struct.unpack("<I", chunk[4:8])[0]
+            if pos + 8 + size > end:
+                info.damaged = True
+                break
+            kind = chunk[:4]
+            if kind == b"VP8X":
+                info.flagged = bool(fh.read(1)[0] & WEBP_ANIMATION) if size else False
+            elif kind == b"ANMF":
+                # 16 bytes of header, then VP8 or VP8L, in lossy frames maybe after an ALPH chunk.
+                start = fh.read(min(size, 24))
+                coded = start[16:20]
+                if coded == b"ALPH":
+                    alpha = int.from_bytes(start[20:24], "little")
+                    fh.seek(pos + 8 + 24 + alpha + (alpha & 1))
+                    coded = fh.read(4)
+                info.frames.append(WebpFrame(int.from_bytes(start[12:15], "little"), coded == b"VP8L"))
+            elif kind in (b"EXIF", b"XMP "):
+                info.metadata = True
+            pos += 8 + size + (size & 1)
+        return info
 
 
 def gif_size(path: Path) -> tuple[int, int] | None:
