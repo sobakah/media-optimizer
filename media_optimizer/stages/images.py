@@ -169,6 +169,8 @@ class ImageStage(BatchStage):
         s = self.s
         tmp = claim.temp()
         if s.img_target == "webp":
+            if real == "png" and files.animated_png(src):
+                return self._unsupported(src, "animated PNG, which cwebp would turn into a still")
             cmd = ["cwebp", "-quiet", "-m", str(WEBP_METHOD), "-metadata", "all"]
             if real == "png" and s.png_mode == "lossless":
                 cmd += ["-lossless", "-z", "9"]
@@ -221,6 +223,8 @@ class ImageStage(BatchStage):
 
         # A PNG cjxl cannot handle: lossless WebP including metadata.
         if s.img_target == "jxl":
+            if files.animated_png(src):
+                raise safety.Failed("conversion failed (an animated PNG, so not tried as WebP)")
             wdest = dest.with_suffix(".webp")
             if wdest.exists():
                 # Most likely this fallback's own output from an earlier run

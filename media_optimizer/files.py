@@ -249,6 +249,23 @@ def png_bit_depth(path: Path) -> int | None:
     return head[24]
 
 
+def animated_png(path: Path) -> bool:
+    """Whether a PNG has more than one frame (APNG): an acTL chunk before the
+    picture's data says how many."""
+    try:
+        with open(path, "rb") as fh:
+            if fh.read(8) != b"\x89PNG\r\n\x1a\n":
+                return False
+            while len(head := fh.read(8)) == 8 and head[4:] not in (b"IDAT", b"IEND"):
+                size = int.from_bytes(head[:4], "big")
+                if head[4:] == b"acTL":
+                    return int.from_bytes(fh.read(4), "big") > 1
+                fh.seek(size + 4, 1)
+    except OSError:
+        pass
+    return False
+
+
 WEBP_ANIMATION = 0x02            # in the VP8X chunk's flags
 
 

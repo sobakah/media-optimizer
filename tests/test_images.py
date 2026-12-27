@@ -95,6 +95,24 @@ def test_cmyk_unsupported_truncated_failed(folder, run_cli):
     assert run_cli("images", d).rc == 0, "a known limitation alone is not a failure"
 
 
+def test_an_animated_png_never_becomes_a_still(folder, tmp_path, run_cli, stub):
+    """cwebp takes the first frame of an APNG without a word."""
+    d = folder("r4b", "still.png=other.png")
+    frames = [Image.new("RGB", (64, 48), (40 * i, 90, 200)) for i in range(5)]
+    frames[0].save(d / "a.png", save_all=True, append_images=frames[1:], duration=100)
+    Image.open(d / "still.png").save(d / "one.png", save_all=True)
+    out = run_cli("images", d, "--target", "webp", "--delete", "--force-delete")
+    assert out.rc == 0 and "[UNSUPPORTED] 'a.png': animated PNG" in out, out
+    assert sorted(p.name for p in d.glob("[!.]*")) == ["a.png", "one.webp", "still.webp"]
+    path = stub("cjxl", '[[ "$*" == *a.png* ]] && exit 1; PATH="${PATH#*:}" exec cjxl "$@"\n')
+    out = run_cli("images", d, "--delete", "--force-delete", path=path)       # the fallback for PNGs cjxl refuses
+    assert out.rc == 3 and (d / "a.png").exists() and not (d / "a.webp").exists(), out
+    out = run_cli("images", d, "--delete", "--force-delete", path=os.environ["PATH"].split(":", 1)[1])
+    assert out.rc == 0 and (d / "a.jxl").exists(), out
+    res = subprocess.run(["djxl", d / "a.jxl", tmp_path / "back.png"], capture_output=True, text=True)
+    assert Image.open(tmp_path / "back.png").n_frames == 5, res.stderr
+
+
 def test_arithmetic_jpeg_unsupported(folder, media, run_cli):
     if not (media / "arith.jpg").exists():
         pytest.skip("magick could not write an arithmetic-coded JPEG")
