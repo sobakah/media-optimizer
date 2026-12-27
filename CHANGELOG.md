@@ -47,6 +47,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - A run on a folder no longer removes the unfinished files of another run on one of its subfolders,
   or on a folder above it.
 - A run that was killed no longer blocks its folder when another program got its process number.
+- A run whose output is no longer read (`| head`) stops as with Ctrl+C. Until now it went on, counted
+  every file as failed and left the originals beside their results.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

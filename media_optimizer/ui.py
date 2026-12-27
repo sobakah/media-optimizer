@@ -8,9 +8,11 @@ standing on the terminal.
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import shutil
+import signal
 import sys
 import threading
 import unicodedata
@@ -85,21 +87,34 @@ def pad_width(text: str, width: int) -> str:
     return text + " " * max(0, width - visible_width(text))
 
 
+def _write(stream, text: str) -> None:
+    """Nobody reads on (`| head`, a closed terminal): the run stops as with
+    Ctrl+C. An error raised here instead ended a worker between moving its
+    result into place and removing the original."""
+    try:
+        stream.write(text)
+        stream.flush()
+    except OSError as exc:
+        if exc.errno not in (errno.EPIPE, errno.EIO):
+            raise
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, stream.fileno())            # what still comes goes nowhere
+        os.close(null)
+        os.kill(os.getpid(), signal.SIGINT)
+
+
 def _clear_progress() -> None:
     global _progress_open
     if _progress_open:
-        sys.stdout.write("\r\033[K")
-        sys.stdout.flush()
         _progress_open = False
+        _write(sys.stdout, "\r\033[K")
 
 
 def out(text: str = "", *, err: bool = False) -> None:
     """Print one line (or a block) without interleaving with other threads."""
     with _lock:
         _clear_progress()
-        stream = sys.stderr if err else sys.stdout
-        stream.write(text + "\n")
-        stream.flush()
+        _write(sys.stderr if err else sys.stdout, text + "\n")
 
 
 def badge(text: str, color: str) -> str:
@@ -127,8 +142,7 @@ def progress(text: str) -> None:
         return
     width = shutil.get_terminal_size((80, 24)).columns
     with _lock:
-        sys.stdout.write("\r" + fit_width(_ANSI_RE.sub("", text), max(10, width - 1)) + "\033[K")
-        sys.stdout.flush()
+        _write(sys.stdout, "\r" + fit_width(_ANSI_RE.sub("", text), max(10, width - 1)) + "\033[K")
         _progress_open = True
 
 

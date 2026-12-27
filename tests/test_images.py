@@ -5,13 +5,14 @@ from __future__ import annotations
 import fcntl
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageChops
 
-from conftest import leftovers, running, snapshot, wait_running
+from conftest import _env, leftovers, running, snapshot, wait_running
 from media_optimizer import files, safety
 
 BASIC = ("photo.jpg", "meta.png", "fake.jpg", "isgif.png", "garbage.png", "other.png", "other.webp")
@@ -93,6 +94,23 @@ def test_cmyk_unsupported_truncated_failed(folder, run_cli):
     assert (d / "c.jpg").exists() and (d / "t.jpg").exists()
     d = folder("r4b", "c.jpg=cmyk.jpg")
     assert run_cli("images", d).rc == 0, "a known limitation alone is not a failure"
+
+
+def test_a_reader_that_stops_reading_stops_the_run(folder):
+    """`| head`: every message after it failed, and the pictures converted
+    from then on stayed beside their results."""
+    d = folder("pipe", *(f"p{i:02}.png=other.png" for i in range(40)))
+    p = subprocess.Popen([sys.executable, "-m", "media_optimizer", "images", d, "--delete", "--force-delete", "-j", "2",
+                          "-e", "9"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, env=_env(None, None))
+    next(line for line in p.stdout if ".png" in line)
+    p.stdout.close()
+    err = p.stderr.read()
+    p.stderr.close()
+    assert p.wait(60) == 130 and "Traceback" not in err and "unexpected error" not in err, err
+    done = {f.stem for f in d.glob("*.jxl")}
+    left = {f.stem for f in d.glob("*.png")}
+    assert done and left and not done & left and not leftovers(d)
 
 
 def test_the_full_decode_takes_every_kind_of_picture(tmp_path, run_cli):
