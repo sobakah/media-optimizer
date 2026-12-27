@@ -414,6 +414,28 @@ def test_different_pictures_with_one_name_both_get_converted(tmp_path, run_cli):
     assert not (d / "foo.jpg").exists() and not (d / "foo.png").exists()
 
 
+@pytest.mark.parametrize("delete", [True, False])
+def test_different_pictures_of_the_same_moment(tmp_path, run_cli, delete):
+    """An export writes foo.jpg and foo.png with one time. The second counted
+    as converted: in a target folder it was missing, without a word."""
+    from PIL import Image
+
+    d = tmp_path / "n3"
+    d.mkdir()
+    _picture(d / "foo.jpg", (200, 30, 30))
+    _picture(d / "foo.png", (10, 200, 90))
+    _picture(d / "same.jpg", (30, 30, 200))
+    Image.open(d / "same.jpg").save(d / "same.png")
+    for path in d.iterdir():
+        os.utime(path, ns=(10**18, 10**18))
+    o = d if delete else tmp_path / "n3out"
+    for _ in range(2):
+        r = run_cli("images", d, *(["--delete", "--force-delete"] if delete else [o]), "--no-cache")
+        assert r.rc == 0, r
+        assert sorted(p.name for p in o.glob("*.jxl")) == ["foo.jxl", "foo_1.jxl", "same.jxl"], r
+    assert len(list(d.glob("foo.[jp]*g"))) == (0 if delete else 2)
+
+
 def test_a_kept_original_is_not_converted_again_and_again(tmp_path, run_cli):
     """foo.png's result under a numbered name is found again, by its time."""
     d = tmp_path / "n2"

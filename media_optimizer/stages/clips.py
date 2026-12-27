@@ -77,6 +77,10 @@ class ClipStage(BatchStage):
                       "avif_preset", "avif_pix_fmt", "discard_if_larger")
 
     @property
+    def inputs(self) -> tuple[str, ...]:          # type: ignore[override]
+        return tuple(self.s.video_extensions)
+
+    @property
     def ext(self) -> str:
         return self.s.clip_format
 
@@ -161,7 +165,7 @@ class ClipStage(BatchStage):
         stem = files.stem(src.name)
         folder = ctx.target_folder(src)
         dest = folder / f"{stem}.{self.ext}"
-        if nonempty(dest) and media.same_time(src, dest):
+        if nonempty(dest) and media.same_time(src, dest) and not self._shares_time(src, dest):
             return FileResult(Kind.SKIP, why="existing")
 
         # Not selected: remembered, so long videos are not probed on every run.

@@ -381,11 +381,12 @@ def same_time(a: Path, b: Path) -> bool:
         return False
 
 
-def same_picture(src: Path, other: Path, min_psnr: float) -> bool:
+def same_picture(src: Path, other: Path, min_psnr: float, by_time: bool = True) -> bool:
     """Whether *other* is *src*'s output, or shows the same in another format
     or size: the average over the first frames, scaled to one size. What
-    can't be compared counts as the same, so the file stays as it is."""
-    if same_time(src, other):
+    can't be compared counts as the same, so the file stays as it is.
+    *by_time*: the modification time is enough to tell src's output."""
+    if by_time and same_time(src, other):
         return True
     a, b = probe(src), probe(other)
     lavfi = (f"[0:v:{a.main_video}]setpts=PTS-STARTPTS[x];[1:v:{b.main_video}]setpts=PTS-STARTPTS[y];"

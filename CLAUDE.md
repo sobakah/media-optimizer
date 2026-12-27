@@ -360,8 +360,8 @@ Breaking any of these has caused data loss or silent corruption before.
   about the folder, not the file, goes into `cache.PLACE_BOUND`. A subfolder cache's entry whose
   file still exists was left out on purpose (another target) and is never offered.
 - **An output name that is taken** (`BatchStage.output_name`): a stage never asks `nonempty(dest)`
-  itself. `media.same_picture` says whether the file there is src's output (same modification time)
-  or shows the same; else the next `stem_N.ext` is tried. A new way of writing outputs must keep
+  itself. `media.same_picture` says whether the file there is src's output (same modification time,
+  unless another source of that name shares it: `_shares_time`) or shows the same; else the next `stem_N.ext` is tried. A new way of writing outputs must keep
   the time (`safety.commit`), or a kept original gets a new number on every run. The video stage
   doesn't do this. Workers with one stem run one at a time (`_one_per_name`).
 - **The page's look** is lyrembed's, cdport's and keepbest's (libadwaita): `static/base.css`,

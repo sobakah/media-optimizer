@@ -210,6 +210,7 @@ class BatchStage:
     stats_name = ""
     pending_name = ""
     leftovers: list[str] = []      # output extensions whose temp files a hard abort left
+    inputs: tuple[str, ...] = ()   # source extensions
     dry_noun = "file(s)"
     cache_name = ""
     cache_settings: tuple[str, ...] = ()      # the settings a cached outcome depends on
@@ -225,6 +226,7 @@ class BatchStage:
         self.started = time.monotonic()
         self.names: dict[tuple[Path, str], threading.Lock] = {}
         self.names_lock = threading.Lock()
+        self.made: dict[Path, Path] = {}          # this run's outputs and what they were made from
 
     def _outputs(self, src: Path) -> list[Path]:
         try:
@@ -266,6 +268,16 @@ class BatchStage:
         with self.names_lock:
             return self.names.setdefault((src.parent, files.stem(src.name)), threading.Lock())
 
+    def _shares_time(self, src: Path, dest: Path) -> bool:
+        """foo.jpg and foo.png saved at the same moment: dest's time doesn't
+        tell whose output it is."""
+        maker = self.made.get(dest)
+        if maker is not None:
+            return maker != src
+        stem = files.stem(src.name)
+        others = {src.with_name(f"{stem}.{e}") for ext in self.inputs for e in (ext, ext.upper())} - {src}
+        return any(media.same_time(src, p) and not p.samefile(src) for p in others)
+
     def output_name(self, src: Path, folder: Path, stem: str, ext: str) -> Path | None:
         """Where src's output goes: its own name, or the next numbered one
         when a different picture has that name. None when one of them is src's
@@ -273,7 +285,7 @@ class BatchStage:
         first = dest = folder / f"{stem}.{ext}"
         number = 0
         while nonempty(dest):
-            if media.same_picture(src, dest, self.s.visual_psnr_min):
+            if media.same_picture(src, dest, self.s.visual_psnr_min, by_time=not self._shares_time(src, dest)):
                 return None
             number += 1
             dest = folder / f"{stem}_{number}.{ext}"
@@ -293,6 +305,7 @@ class BatchStage:
 
     def remove_original(self, src: Path, kept: Path) -> None:
         """Only ever called after the output kept is verified and in place."""
+        self.made[kept] = src
         if self.ctx.delete:
             self.trash.remove(src, kept)
 

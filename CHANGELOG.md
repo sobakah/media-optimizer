@@ -57,6 +57,9 @@ All notable changes to media-optimizer are documented here. The format follows
 - `clips --help` names the right default for `--crf-retry`: 0, no second attempt.
 - Files whose names the terminal's encoding can't show are converted like others. They counted as
   failed, and the original stayed beside its result.
+- **Two different pictures with one name and one time are both converted:** of `photo.jpg` and
+  `photo.png` saved at the same moment, the second counted as converted already and was missing in
+  the target folder without a word.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

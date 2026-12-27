@@ -43,6 +43,7 @@ class ImageStage(BatchStage):
     stats_name = ".img_stats.json"
     pending_name = ".img_pending_deletes.txt"
     leftovers = ["jxl", "webp"]
+    inputs = ("jpg", "jpeg", "png")
     cache_name = ".img_cache.txt"
     cache_settings = ("img_target", "img_webp_quality", "img_discard_if_larger", "png_mode", "png_quality",
                       "jxl_effort", "img_copy_metadata")
@@ -71,7 +72,7 @@ class ImageStage(BatchStage):
         return None
 
     def files(self) -> Iterator[Path]:
-        return files.source_files(self.ctx.source, files.extension_matcher(["jpg", "jpeg", "png"]), self.s)
+        return files.source_files(self.ctx.source, files.extension_matcher(self.inputs), self.s)
 
     # --- one file ---------------------------------------------------------------
     def handle(self, src: Path) -> FileResult:
