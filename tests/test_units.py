@@ -254,6 +254,22 @@ def test_only_our_temp_files_are_leftovers(tmp_path):
         assert files.is_temp_name(claim.temp().name)
 
 
+@pytest.mark.parametrize("other", ["a", ".", "a/b", "c"])
+def test_the_files_of_another_run_are_no_leftovers(tmp_path, other):
+    """A run on ~/Pictures removed the unfinished files and locks of a run on
+    ~/Pictures/2024, whose conversion then failed; and the other way round."""
+    from media_optimizer import safety
+    top = tmp_path / "top"
+    (top / "a" / "b").mkdir(parents=True)
+    (top / "c").mkdir()
+    (top / "a" / "b" / "x.jxl.part.1.ab12.jxl").write_bytes(b"x")
+    (top / "a" / "b" / ".x.molock").mkdir()
+    start = top if other != "." else top / "a"
+    with safety.RunLock(top / other), safety.RunLock(start):
+        safety.cleanup_leftovers(start, ["jxl"])
+    assert (len(list((top / "a" / "b").iterdir())) == 0) == (other == "c")
+
+
 def test_tool_started_during_a_stop_is_stopped(monkeypatch):
     """stop_all took its list of running tools while one was being started:
     that one was never signalled and the stop waited for it to finish."""

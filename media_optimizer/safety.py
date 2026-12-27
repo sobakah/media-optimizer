@@ -86,26 +86,59 @@ class RunLock:
         self.release()
 
 
+def _locked(folder: Path) -> bool:
+    """Whether a run holds this folder's lock (never asked for our own)."""
+    try:
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:                       # no locks on this filesystem
+        return False
+    finally:
+        os.close(fd)
+    return False
+
+
 def cleanup_leftovers(folder: Path, extensions: list[str] | None = None) -> int:
     """Remove temp files and lock directories left by a hard abort (SIGKILL,
     power loss). Only call it while holding the RunLock.
 
     Only names of the exact temp form (files.is_temp_name) count, limited to
     the stage's output extensions (None: any). Trash and NAS system folders
-    are not entered: a file there is not ours to delete."""
+    are not entered: a file there is not ours to delete. A run on a folder
+    above or below this one has a lock of its own, and its files stay."""
+    folder = Path(folder)
+    above = Path(os.path.realpath(folder)).parent
+    known: dict[Path, bool] = {folder: False}
+
+    def in_use(where: Path) -> bool:
+        """A run works on *where*: a lock on it or on any folder above it."""
+        if where not in known:
+            known[where] = _locked(where) or (where != where.parent and in_use(where.parent))
+        return known[where]
+
+    def another_run(where: Path) -> bool:
+        return in_use(where) or in_use(above)
+
     wanted = None if extensions is None else {e.lower() for e in extensions}
     removed = 0
     for root, dirs, names in os.walk(folder):
         dirs[:] = [d for d in dirs if not any(fnmatch.fnmatchcase(d, p) for p in files.SYSTEM_DIRS)]
         for name in names:
             if files.is_temp_name(name) and (wanted is None or name.rsplit(".", 1)[-1].lower() in wanted):
+                if another_run(Path(root)):
+                    break
                 try:
                     os.unlink(os.path.join(root, name))
                     removed += 1
                 except OSError:
                     pass
         for name in list(dirs):
-            if name.endswith(".molock"):
+            if name.endswith(".molock") and not another_run(Path(root)):
                 try:
                     os.rmdir(os.path.join(root, name))
                     removed += 1

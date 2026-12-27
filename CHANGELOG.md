@@ -44,6 +44,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - `--verify-deep` no longer fails grey pictures.
 - **Recordings without a stated runtime are checked too:** the picture of a video from an unfinished
   recording was not compared, and that counted as passed.
+- A run on a folder no longer removes the unfinished files of another run on one of its subfolders,
+  or on a folder above it.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.
