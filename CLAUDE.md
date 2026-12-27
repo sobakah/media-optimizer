@@ -129,7 +129,8 @@ safety.py        RunLock, Claim, temp names, commit (no overwrite), Trash
 proc.py          running tools in their own process group, stop_all, Stopped/ToolMissing
 media.py         ffprobe JSON, verify_video, verify_visual (PSNR; WebP via Pillow), AV1 slots
 gpu.py           gpu_args (the only place), device detection, self-test
-files.py         find_files, source_files (folder choice), real_type, jpeg_info, gif_width, names
+files.py         find_files, source_files (folder choice), real_type, names; what a picture holds
+                 (jpeg_info, read_webp, animated_png, motion_photo, gif_complete)
 folders.py       which folders a run covers (keepbest's model): counts, cached files for the page
 cache.py         per-stage caches (v2 format), old-format detection, conversion, pruning
 ui.py            StyleUI, say/badge, boxes, progress line
@@ -160,7 +161,7 @@ docs/            CONVERTING, CONFIGURATION, INTERFACES, SERVER (for users), DOCU
 pipx install .                                   # or: python3 -m pip install --user send2trash Pillow
 ./run.py DIR                                     # the page on DIR, from the checkout
 ./run.py -y -n SRC DST                           # a dry run without the page
-python3 -m pytest                                # all, about 460 tests, 3 minutes
+python3 -m pytest                                # all, about 530 tests, several minutes
 python3 -m pytest -m "not slow"                  # without the encodes and signal tests
 python3 -m pytest tests/test_video.py -k cache
 python3 -m pyflakes media_optimizer tests run.py # the linter (dev extra)
@@ -361,9 +362,10 @@ Breaking any of these has caused data loss or silent corruption before.
   file still exists was left out on purpose (another target) and is never offered.
 - **An output name that is taken** (`BatchStage.output_name`): a stage never asks `nonempty(dest)`
   itself. `media.same_picture` says whether the file there is src's output (same modification time,
-  unless another source of that name shares it: `_shares_time`) or shows the same; else the next `stem_N.ext` is tried. A new way of writing outputs must keep
-  the time (`safety.commit`), or a kept original gets a new number on every run. The video stage
-  doesn't do this. Workers with one stem run one at a time (`_one_per_name`).
+  unless another source of that name shares it: `_shares_time`) or shows the same; else the next
+  `stem_N.ext` is tried. A new way of writing outputs must keep the time (`safety.commit`), or a
+  kept original gets a new number on every run. The video stage doesn't do this. Workers with one
+  stem run one at a time (`_one_per_name`).
 - **The page's look** is lyrembed's, cdport's and keepbest's (libadwaita): `static/base.css`,
   `static/icons.js` and `vendor/` are lyrembed's copies (compare with `diff`); only the purple
   accent and what only this page has live in `style.css`. Header bar: program (the folder under
@@ -402,9 +404,9 @@ Breaking any of these has caused data loss or silent corruption before.
   (signals) several times.
 - The page's server is tested without a browser; what the script itself decides, in a headless
   Chrome (`tests/test_page.py`, skipped without one; `tests/browser.py` is keepbest's, unchanged).
-  Looks are a manual check: Playwright in a venv
-  outside the repo, `chromium.launch(channel="chrome")`, both `color_scheme`s, 390 px wide with
-  `scrollWidth` against `innerWidth`, on generated files.
+  Looks are a manual check: Playwright in a venv outside the repo,
+  `chromium.launch(channel="chrome")`, both `color_scheme`s, 390 px wide with `scrollWidth` against
+  `innerWidth`, on generated files.
 
 ## Releasing
 
