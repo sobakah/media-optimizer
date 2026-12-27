@@ -242,7 +242,8 @@ Breaking any of these has caused data loss or silent corruption before.
 18. **No silent process left behind.** When the page goes away during a run, the run gets Ctrl+C
     (130, state saved) unless "Keep running in the background" was chosen; a background run ends
     with a notification and the program waits `BACKGROUND_WAIT` for the page (`web.Watch`). The
-    owner wants both halves.
+    owner wants both halves. The run has a session of its own, so no Ctrl+C reaches it by itself:
+    `Session.stop` and `end_run` pass it on, once.
 19. **A saved state needs an explicit choice on the page** (resume or `--reset`): with `-y` the
     child would resume on its own.
 20. **Updates** (`selfupdate.py`): only a person's page checks (not with `MO_CALLER` or

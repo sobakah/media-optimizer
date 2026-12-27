@@ -9,6 +9,7 @@ import http.client
 import json
 import os
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from urllib.parse import quote
 
 import pytest
 
-from conftest import PYDIR, _env
+from conftest import PYDIR, _env, running, wait_running
 from media_optimizer import web
 from media_optimizer.config import Settings
 
@@ -221,6 +222,41 @@ def test_address_line_is_found_like_cdimport_finds_lyrembed(tmp_path):
             "Cookie": f"{web.cookie_name(port)}={token}"})
         assert conn.getresponse().status == 200
         assert p.wait(timeout=10) == 0
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+        p.stdout.close()
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("whole_group", [True, False])
+def test_stopping_the_program_stops_the_run(folder, tmp_path, whole_group):
+    """A service manager or a container's init tells only the server to stop:
+    the run went on, and was killed after two minutes without its state."""
+    d = folder("ws", "s.mp4=slow.mp4")
+    env = _env({"DISPLAY": ":99", "MO_MIN_SIZE_MB": "0", "MO_ENCODER_MODE": "cpu", "MO_CPU_PRESET": "slow",
+                "MO_ENABLE_PROBE": "false"}, None)
+    p = subprocess.Popen([sys.executable, "-m", "media_optimizer", d, tmp_path / "wsout", "--no-browser"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         env=env, start_new_session=True)
+    try:
+        address = HANDOFF.search(p.stdout.readline()).group(1)
+        port, token = int(re.search(r":(\d+)/", address).group(1)), address.split("token=")[1]
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        conn.request("POST", "/api/start", body=b"{}", headers={
+            "Origin": f"http://127.0.0.1:{port}", "Content-Type": "application/json",
+            "Cookie": f"{web.cookie_name(port)}={token}"})
+        assert conn.getresponse().status == 200
+        assert wait_running("ffmpeg", str(d))
+        if whole_group:                                  # Ctrl+C in a terminal
+            os.killpg(p.pid, signal.SIGINT)
+        else:
+            p.terminate()
+        assert p.wait(timeout=30) == 130
+        assert not running("ffmpeg", str(d))
+        state = json.loads(next((tmp_path / "state").glob("state-*.json")).read_text())
+        assert state["status"] == "INTERRUPTED"
     finally:
         if p.poll() is None:
             p.kill()

@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import container, files, folders, questions, selfupdate, servermode, trashview
+from . import container, files, folders, proc, questions, selfupdate, servermode, trashview
 from .results import Tally
 from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_OK, RULES, Settings, SettingsError, __version__,
                      check_value, config_file, load_settings, save_config, state_dir, to_env)
@@ -541,7 +541,7 @@ class Session:
             pass
         try:
             child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=slave, stderr=slave, env=env,
-                                     close_fds=True)
+                                     close_fds=True, start_new_session=True)      # stop() alone reaches it
         except OSError as exc:
             os.close(master)
             os.close(slave)
@@ -701,6 +701,23 @@ class Session:
             return False
         self.bump()
         return True
+
+    def end_run(self) -> None:
+        """This program is told to end: stop the run, which saves its state,
+        and take over its exit code. The signal may have come for us alone (a
+        service manager, a container's init), so the run isn't left to notice."""
+        with proc.shielded():
+            child = self.child
+            if child is None or child.poll() is not None:
+                self.code = 130 if self.code is None else self.code
+                return
+            self.stop()
+            try:
+                child.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+            self.code = child.returncode
 
     def again(self) -> None:
         """Back to the form for another folder."""
@@ -1199,17 +1216,7 @@ def serve_network(session: Session, mode: servermode.ServerMode) -> int:
         while not server.stop.wait(1.0):
             pass
     except KeyboardInterrupt:
-        # As serve(): the run is in our process group and got the Ctrl+C too.
-        child = session.child
-        if child is not None and child.poll() is None:
-            try:
-                child.wait(timeout=120)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-            session.code = child.returncode
-        elif session.code is None:
-            session.code = 130
+        session.end_run()
     finally:
         server.shutdown()
         server.server_close()
@@ -1247,18 +1254,7 @@ def serve(session: Session, open_browser: bool = True, port: int = 0, check_upda
             if watch.tick():
                 break
     except KeyboardInterrupt:
-        # The run is in our process group and got the Ctrl+C too: it saves
-        # its state and ends with 130. Wait for it.
-        child = session.child
-        if child is not None and child.poll() is None:
-            try:
-                child.wait(timeout=120)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-            session.code = child.returncode
-        elif session.code is None:
-            session.code = 130
+        session.end_run()
     finally:
         server.shutdown()
         server.server_close()
