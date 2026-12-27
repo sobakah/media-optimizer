@@ -205,7 +205,9 @@ Breaking any of these has caused data loss or silent corruption before.
     question has a safe answer there (a failed trash lists the originals, a saved state resumes).
     The terminal output stays: the page's log shows it, and `-y` runs have nothing else.
 12. **The resume state is per source folder** (`orchestrator.state_file`); a source on the command
-    line only resumes its own. A dry run never removes it; declining to resume keeps it.
+    line only resumes its own, and only with the same target and no `--no-delete` against it
+    (`_another_run`: otherwise it stops and names `--reset`, the owner's choice). A dry run never
+    removes it; declining to resume keeps it.
 13. **Scans of the source only through `files.source_files`** (same skip rules and folder choice
     for stages, counts and preflight). The folder choice (`subfolders`, `exclude_folders`) is
     settled by `folders.resolve` before the run state is saved; an excluded folder loses only its

@@ -181,12 +181,40 @@ def test_other_source_does_not_resume_a_stopped_run(folder, tmp_path, run_cli):
     assert _state(tmp_path) is None
 
 
-def test_same_source_given_resumes(folder, tmp_path, run_cli):
+def test_same_folders_given_resume(folder, tmp_path, run_cli):
     a = folder("o13", "photo.jpg")
     _interrupted(tmp_path, a, tmp_path / "o13out", settings={"img_target": "webp"})
-    out = run_cli("-y", a, tmp_path / "elsewhere")
+    (tmp_path / "link").symlink_to(a)
+    out = run_cli("-y", tmp_path / "link", tmp_path / "o13out")
     assert "resuming" in out and (tmp_path / "o13out" / "photo.webp").exists(), out
-    assert not (tmp_path / "elsewhere").exists()
+
+
+@pytest.mark.parametrize("dry", [[], ["-n"]])
+@pytest.mark.parametrize("before, now", [(None, "new"), ("old", None), ("old", "new")])
+def test_another_target_does_not_resume(folder, tmp_path, run_cli, before, now, dry):
+    """A run stopped in place went on in place although a target was given,
+    and the originals were gone."""
+    a = folder("o13b", "photo.jpg")
+    _interrupted(tmp_path, a, None)
+    state = json.loads((tmp_path / "state" / "state.json").read_text())
+    state["output"] = str(tmp_path / before) if before else None
+    (tmp_path / "state" / "state.json").write_text(json.dumps(state))
+    given = [a] + ([tmp_path / now] if now else [])
+    files = snapshot(a)
+    out = run_cli("-y", "--force-delete", *dry, *given)
+    assert out.rc == 1 and "another target" in out and "--reset" in out, out
+    assert snapshot(a) == files and not (tmp_path / "old").exists() and not (tmp_path / "new").exists()
+    assert _state(tmp_path)["source"] == str(a), "still there to resume"
+    if not dry:
+        assert run_cli("-y", "--reset", *given).rc == 0
+        assert ((tmp_path / now if now else a) / "photo.jxl").exists()
+
+
+def test_a_run_that_removes_originals_does_not_resume_with_no_delete(folder, tmp_path, run_cli):
+    a = folder("o13c", "photo.jpg")
+    _interrupted(tmp_path, a, a, settings={"delete_original": True})
+    out = run_cli("-y", "--no-delete", "--force-delete", a)
+    assert out.rc == 1 and "--reset" in out and (a / "photo.jpg").exists(), out
 
 
 def test_run_still_going_on_the_folder_is_not_taken_over(folder, tmp_path, run_cli):

@@ -8,6 +8,10 @@ All notable changes to media-optimizer are documented here. The format follows
 
 ### Fixed
 
+- **A stopped run no longer goes on with another target than the one given:** `-y SOURCE TARGET`
+  after a run stopped in place went on in place and removed the originals. It now stops, names both
+  targets and asks for `--reset`; the same goes for `--no-delete` when the stopped run removes
+  originals.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

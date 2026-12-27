@@ -348,6 +348,18 @@ def test_start_over_passes_reset(folder, tmp_path):
     assert not any("resuming" in line for line in session.log.lines)
 
 
+def test_resume_from_the_page_keeps_the_saved_target(folder, tmp_path):
+    """The run refuses to resume with another target; choosing Resume on the
+    page is about the saved one, whatever the form shows."""
+    d = folder("w4b", "photo.jpg")
+    _interrupted_state(tmp_path, d, tmp_path / "saved", settings={"img_target": "webp", "delete_original": True})
+    session = _session(d, tmp_path / "form")
+    session.start({"mode": "resume", "settings": {"delete_original": False}})
+    _wait_finished(session)
+    assert session.code == 0 and (tmp_path / "saved" / "photo.webp").exists(), session.log.lines[-10:]
+    assert not (tmp_path / "form").exists()
+
+
 def test_quit_and_again_follow_the_phase(folder, tmp_path):
     session = _session(folder("w5", "photo.jpg"))
     with pytest.raises(web.ApiError):
@@ -594,7 +606,8 @@ def fake_run(tmp_path):
     script.write_text(_FAKE_RUN)
     release = tmp_path / "release"
     session = web.Session(Settings(), {}, tmp_path, None)
-    session.command = lambda mode, dry_run, events_file: [sys.executable, str(script), str(events_file), str(release)]
+    session.command = lambda mode, dry_run, events_file, target: [
+        sys.executable, str(script), str(events_file), str(release)]
     session.start({})
     end = time.monotonic() + 10
     while not any("working" in line for line in session.log.lines) and time.monotonic() < end:

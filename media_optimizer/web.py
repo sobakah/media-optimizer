@@ -526,10 +526,13 @@ class Session:
         self._tmp = tempfile.TemporaryDirectory(prefix="mo_web_")
         events_file = Path(self._tmp.name) / "events.jsonl"
         events_file.touch()
-        cmd = self.command(mode, bool(body.get("dry_run")), events_file)
-        # A resumed run keeps its own target and settings, whatever the form says.
-        target = (state.output or "") if mode == "resume" and state is not None else str(self.target or "")
-        delete = state.settings.get("delete_original") if mode == "resume" and state is not None else s.delete_original
+        # A resumed run keeps its own target and settings, whatever the form says;
+        # the child refuses to resume when it is asked for others.
+        target, delete = str(self.target or ""), s.delete_original
+        if mode == "resume" and state is not None:
+            target, delete = state.output or "", state.settings.get("delete_original")
+            s.delete_original = delete
+        cmd = self.command(mode, bool(body.get("dry_run")), events_file, target)
         env = {**os.environ, **to_env(s), "COLUMNS": str(LOG_COLUMNS)}
         master, slave = os.openpty()
         try:
@@ -558,11 +561,11 @@ class Session:
         tail.start()
         threading.Thread(target=self._wait, args=(child, reader, tail), name="mo-web-wait", daemon=True).start()
 
-    def command(self, mode: str, dry_run: bool, events_file: Path) -> list[str]:
+    def command(self, mode: str, dry_run: bool, events_file: Path, target: str) -> list[str]:
         """The run the page starts: the real program, asking nothing."""
         cmd = [sys.executable, "-m", "media_optimizer", "run", "-y", str(self.source)]
-        if self.target is not None:
-            cmd.append(str(self.target))
+        if target:
+            cmd.append(target)
         if mode == "reset":
             cmd.append("--reset")
         if dry_run:

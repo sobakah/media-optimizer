@@ -64,6 +64,7 @@ In the state folder, `~/.local/state/media-optimizer/`:
 | `update.log` | pipx's output from the last update |
 
 - Saved progress belongs to its source folder: a run on another folder neither resumes nor replaces it. A dry run never removes it.
+- With `-y`, saved progress goes on only as the run it belongs to. Given another target, or `--no-delete` while the saved run removes originals, media-optimizer stops with exit code 1 and changes nothing: `media-optimizer -y` without folders resumes the most recent stopped run, `--reset` with the folders starts over.
 - `XDG_CONFIG_HOME` and `XDG_STATE_HOME` are respected.
 - Only one run at a time can work on a folder. A second one stops with `[BUSY]`.
 

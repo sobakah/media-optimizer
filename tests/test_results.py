@@ -104,6 +104,6 @@ def test_unwritable_results_change_nothing(folder, tmp_path, run_cli):
 
 def test_the_page_passes_results_on(tmp_path):
     session = web.Session(web.Settings(), {}, tmp_path, None, results=tmp_path / "r.json")
-    cmd = session.command("new", False, tmp_path / "ev.jsonl")
+    cmd = session.command("new", False, tmp_path / "ev.jsonl", "")
     assert cmd[cmd.index("--results") + 1] == str(tmp_path / "r.json")
-    assert "--results" not in web.Session(web.Settings(), {}, tmp_path, None).command("new", False, tmp_path / "e")
+    assert "--results" not in web.Session(web.Settings(), {}, tmp_path, None).command("new", False, tmp_path / "e", "")

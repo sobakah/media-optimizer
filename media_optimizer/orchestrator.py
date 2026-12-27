@@ -145,6 +145,29 @@ def _pick_state(req: Request) -> tuple[RunState | None, str | None]:
     return (states[0] if states else None), None
 
 
+def _another_run(req: Request, state: RunState) -> str | None:
+    """Why the interrupted run is not the one asked for now, or None. A
+    resumed run keeps its own target and settings: given another target, a
+    run stopped in place went on in place and removed the originals. Without
+    a source ("go on where you stopped") there is nothing to compare."""
+    if not req.source:
+        return None
+    output = Path(req.output).expanduser().absolute() if req.output else None
+    if output is not None and _same_folder(output, state.source):
+        output = None
+    if output is None or not state.output:
+        same = output is None and not state.output
+    else:
+        same = _same_folder(output, state.output)
+    if not same:
+        return (f"The interrupted run of '{state.source}' has another target.\n"
+                f"  Interrupted run: {state.output or 'in place'}\n"
+                f"  Asked for now:   {output or 'in place'}")
+    if req.settings.delete_original is False and state.settings.get("delete_original"):
+        return f"The interrupted run of '{state.source}' removes the originals; this one is to keep them."
+    return None
+
+
 @dataclass
 class Request:
     """What the command line asked for."""
@@ -226,6 +249,10 @@ def run(req: Request) -> int:
         return RC_CANNOT_START
     if req.reset and req.dry_run:
         state = None                    # kept for later, but the preview starts over
+    if state is not None and (why := _another_run(req, state)):
+        ui.out(f"{S.RED}{why}{S.RESET}\nNothing was changed. Resume it with 'media-optimizer -y', or start over "
+               "with --reset.", err=True)
+        return RC_CANNOT_START
     if state is not None:
         ui.box("INCOMPLETE PREVIOUS RUN DETECTED", [], S.YELLOW)
         done = state.done
