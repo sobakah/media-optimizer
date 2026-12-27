@@ -233,6 +233,23 @@ def test_trash_failure_queues_instead_of_deleting(folder, main):
     assert "photo.jpg" in (d / ".img_pending_deletes.txt").read_text()
 
 
+def test_a_queued_original_is_deleted_only_while_its_result_is_there(folder, run_cli):
+    """The list of an earlier run was deleted from unchecked: a picture whose
+    result had been deleted meanwhile was gone altogether."""
+    d = folder("r5h", "gone.png=other.png", "edited.png=other.png", "fine.png=other.png", "sub/fine.png=other.png")
+    out = run_cli("images", d, "--delete")
+    pending = d / ".img_pending_deletes.txt"
+    assert len(pending.read_text().splitlines()) == 4, out
+    (d / "gone.jxl").unlink()
+    later = d.stat().st_mtime + 60
+    os.utime(d / "edited.png", (later, later))
+    # The folder's own pictures aren't converted again, so only the list is worked on.
+    out = run_cli("images", d, "--delete", "--force-delete", "--exclude-folder", ".")
+    assert (d / "gone.png").exists() and (d / "edited.png").exists() and not (d / "fine.png").exists(), out
+    assert not (d / "sub" / "fine.png").exists() and "2 original(s) whose result is gone" in out, out
+    assert sorted(pending.read_text().splitlines()) == [f"{d}/edited.png", f"{d}/gone.png"]
+
+
 # --- settings ----------------------------------------------------------------------------
 @pytest.mark.parametrize("args", [["--copy-metadata", "false"], ["-j", "0"], ["-e", "11"],
                                   ["--png-quality", "abc"], ["--output"]])

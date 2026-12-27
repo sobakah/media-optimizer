@@ -208,7 +208,7 @@ class VideoStage:
             except OSError:
                 pass
         self.trash = safety.Trash(None if ctx.dry_run else work / ".video_pending_deletes.txt",
-                                  force=s.force_delete)
+                                  force=s.force_delete, outputs=self._outputs)
 
         lock = safety.RunLock(work)
         if not ctx.dry_run:
@@ -880,6 +880,14 @@ class VideoStage:
         journal.renamed(dest, src, "rename_inplace")
         ui.say("RENAME", S.CYAN, f"'{dest.name}' -> '{src.name}'")
         return src
+
+    def _outputs(self, src: Path) -> list[Path]:
+        """What a queued original may have become (safety.Trash)."""
+        try:
+            return files.outputs_of(src, self.ctx.target_folder(src), {"mp4", "mkv", files.extension(src)},
+                                    "" if self.ctx.output is not None else "_h265")
+        except ValueError:                        # not below this source
+            return []
 
     # --- finish ----------------------------------------------------------------------
     def _resolve_trash(self) -> None:

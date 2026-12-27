@@ -50,7 +50,7 @@ In the working folder (the target folder, or the source when in place), hidden:
 |---|---|
 | `.img_cache.txt`, `.gif_cache.txt`, `.clip_cache.txt`, `.video_conversion_cache.txt` | What each stage remembers |
 | `.img_stats.json` and the like | The counts of a run that was stopped |
-| `.<stage>_pending_deletes.txt` | Originals the trash refused. They stay until a run of that stage with `--force-delete` deletes them |
+| `.<stage>_pending_deletes.txt` | Originals the trash refused. They stay until a run of that stage with `--force-delete` deletes them, each only while its result is there and the original is unchanged |
 | `.broken_videos.txt` | The originals of results `verify` found broken. `video --from-list auto` converts just these |
 | `.video_suspect.txt` | Videos whose picture looked wrong |
 

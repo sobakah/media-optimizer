@@ -32,7 +32,6 @@ from ..ui import StyleUI as S
 from .base import Context
 from .video import BROKEN_LIST, CACHE_NAME, VideoStage, migrate_name, target_extension
 
-MTIME_TOLERANCE_NS = 2_000_000_000      # FAT keeps even seconds
 RC_FINDINGS = 1                         # so a caller can react; not an error
 BAD = ("UNREADABLE", "DURATION", "VISUAL")
 
@@ -67,10 +66,9 @@ class VerifyStage:
         try:
             candidates = [p for p in folder.iterdir()
                           if p.is_file() and files.stem(p.name) == stem and is_video(p.name)]
-            mtime = out.stat().st_mtime_ns
-            timed = [p for p in candidates if abs(p.stat().st_mtime_ns - mtime) <= MTIME_TOLERANCE_NS]
         except OSError:
             return None, False
+        timed = [p for p in candidates if files.about_same_time(p, out)]
         extension = files.extension(out)
         # Without the time (a target copied without it, a damaged output), one
         # that would get this name: a.webm is no original of a.mp4.

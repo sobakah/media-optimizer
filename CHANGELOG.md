@@ -34,6 +34,8 @@ All notable changes to media-optimizer are documented here. The format follows
   original with the others was removed. They are named instead.
 - **Animated PNGs stay animated:** with WebP as the target, only their first frame was kept. They are
   left alone now; JPEG XL keeps every frame.
+- **`--force-delete` checks the list of originals the trash refused:** it deleted every file an
+  earlier run had listed, even when its result was gone or the original had been edited since.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

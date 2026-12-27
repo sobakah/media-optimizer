@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import threading
 from pathlib import Path
+from typing import Callable
 
 from . import files, ui
 from .journal import journal
@@ -306,10 +307,12 @@ def trash_available() -> bool:
 class Trash:
     """Moves originals to the trash. A file that cannot go there is not
     deleted but queued in ``pending`` (a text file in the working directory)
-    and reported once by ``resolve``."""
+    and reported once by ``resolve``. ``outputs`` finds what an original may
+    have become, for those an earlier run queued."""
 
-    def __init__(self, pending: Path | None, *, force: bool):
+    def __init__(self, pending: Path | None, *, force: bool, outputs: Callable[[Path], list[Path]]):
         self.pending = pending
+        self.outputs = outputs
         self.force = force
         self.backend = os.environ.get("MO_TRASH", "auto")   # tests: "none" = always fail
         self._lock = threading.Lock()                       # video jobs run in parallel
@@ -350,6 +353,15 @@ class Trash:
         ui.say("TRASH", S.YELLOW, f"failed, original kept for now: {path.name}")
         return False
 
+    def _replaced(self, path: Path) -> bool:
+        """Whether the output of a queued original is still there and the
+        original unchanged: the list may be old, and the result deleted or
+        the original edited since."""
+        kept = self.kept.get(str(path))
+        if kept is not None and kept.is_file() and files.about_same_time(path, kept):
+            return True
+        return bool(self.outputs(path))
+
     def resolve(self) -> list[Path]:
         """At the end of a run: one question for everything that could not
         go to the trash. Returns the originals deleted now."""
@@ -361,31 +373,36 @@ class Trash:
             return []
         # Once each: a file queued by two runs failed its second unlink, and
         # the list stayed.
-        files = list(dict.fromkeys(Path(line) for line in lines if line and Path(line).exists()))
-        if not files:
+        queued = list(dict.fromkeys(Path(line) for line in lines if line and Path(line).exists()))
+        if not queued:
             self.pending.unlink(missing_ok=True)
             return []
         ui.card(S.YELLOW, [f"{S.BOLD}TRASH NOT AVAILABLE{S.RESET}",
-                           f"{len(files)} original(s) could not be moved to the trash.",
+                           f"{len(queued)} original(s) could not be moved to the trash.",
                            "They were deliberately NOT deleted."])
-        for f in files[:15]:
+        for f in queued[:15]:
             ui.out(f"    {f}")
-        if len(files) > 15:
-            ui.out(f"    ... and {len(files) - 15} more (see {self.pending})")
+        if len(queued) > 15:
+            ui.out(f"    ... and {len(queued) - 15} more (see {self.pending})")
         if self.force:
             ui.out("  --force-delete given: deleting permanently.")
         else:
             ui.out(f"  Originals are kept. List: {self.pending}")
             return []
         deleted = []
+        left = []
         ok = err = 0
-        for f in files:
+        for f in queued:
+            if not self._replaced(f):
+                left.append(f)
+                continue
             before = journal.snapshot(f)
             try:
                 f.unlink()
                 ok += 1
             except OSError:
                 err += 1
+                left.append(f)
             else:
                 deleted.append(f)
                 journal.removed(f, before, how="permanent", reason="converted", kept=self.kept.get(str(f)))
@@ -393,6 +410,19 @@ class Trash:
         if err:
             line += f", {S.RED}{err} failed{S.RESET}"
         ui.out(line)
-        if err == 0:
+        if len(left) > err:
+            ui.say("KEPT", S.YELLOW, f"{len(left) - err} original(s) whose result is gone or older than the original. "
+                                     f"They stay in {self.pending}")
+        if left:
+            self._rewrite(left)
+        else:
             self.pending.unlink(missing_ok=True)
         return deleted
+
+    def _rewrite(self, paths: list[Path]) -> None:
+        tmp = self.pending.with_name(self.pending.name + ".tmp")
+        try:
+            tmp.write_text("".join(f"{p}\n" for p in paths), encoding="utf-8", errors="surrogateescape")
+            os.replace(tmp, self.pending)
+        except OSError:
+            pass                                  # the old list stays; it is checked again next time

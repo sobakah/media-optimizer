@@ -345,6 +345,20 @@ def test_protected_folders_are_not_suggested(tmp_path, monkeypatch):
     assert files.suggested_source() == str(home / "Pictures")
 
 
+def test_outputs_of_an_original(tmp_path):
+    from media_optimizer import files
+    src = tmp_path / "a.b.png"
+    names = ("a.b.jxl", "a.b_1.jxl", "a.b_h265.mp4", "a.b.jpg", "a.jxl", "a.b_x.jxl")
+    for path in (src, *(tmp_path / n for n in names)):
+        path.write_bytes(b"x")
+        os.utime(path, ns=(10**18, 10**18))
+    found = lambda *args: [p.name for p in files.outputs_of(src, tmp_path, *args)]
+    assert found(["jxl", "webp"]) == ["a.b.jxl", "a.b_1.jxl"] and found(["mp4", "png"], "_h265") == ["a.b_h265.mp4"]
+    (tmp_path / "a.b.jxl").write_bytes(b"")
+    os.utime(src, ns=(10**18, 10**18 + 3 * 10**9))
+    assert found(["jxl"]) == []
+
+
 def test_a_path_queued_twice_is_deleted_once(tmp_path):
     """Queued by two runs: the second unlink failed, the run reported a
     failure and the list stayed."""
@@ -353,7 +367,7 @@ def test_a_path_queued_twice_is_deleted_once(tmp_path):
     f.write_bytes(b"x")
     pending = tmp_path / ".img_pending_deletes.txt"
     pending.write_text(f"{f}\n{f}\n")
-    assert safety.Trash(pending, force=True).resolve() == [f]
+    assert safety.Trash(pending, force=True, outputs=lambda src: [src]).resolve() == [f]
     assert not f.exists() and not pending.exists()
 
 

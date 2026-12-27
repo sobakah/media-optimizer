@@ -221,10 +221,16 @@ class BatchStage:
         self.cache = cache.StageCache(ctx.work_dir / self.cache_name, enabled=False, dry_run=True,
                                       fingerprint="")
         self.trash = safety.Trash(None if ctx.dry_run else ctx.work_dir / self.pending_name,
-                                  force=self.s.force_delete)
+                                  force=self.s.force_delete, outputs=self._outputs)
         self.started = time.monotonic()
         self.names: dict[tuple[Path, str], threading.Lock] = {}
         self.names_lock = threading.Lock()
+
+    def _outputs(self, src: Path) -> list[Path]:
+        try:
+            return files.outputs_of(src, self.ctx.target_folder(src), self.leftovers)
+        except ValueError:                        # not below this source
+            return []
 
     # subclass hooks
     def prepare(self) -> int | None:

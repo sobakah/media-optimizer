@@ -29,7 +29,7 @@ import struct
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator
 
 SYSTEM_DIRS = (".Trash", ".Trash-*", "$RECYCLE.BIN", "@eaDir", "#recycle", "#snapshot",
                "System Volume Information", "lost+found")
@@ -247,6 +247,31 @@ def png_bit_depth(path: Path) -> int | None:
     if len(head) < 25 or not head.startswith(b"\x89PNG\r\n\x1a\n") or head[12:16] != b"IHDR":
         return None
     return head[24]
+
+
+MTIME_TOLERANCE_NS = 2_000_000_000      # FAT keeps even seconds
+
+
+def about_same_time(a: Path, b: Path) -> bool:
+    """An output takes its original's modification time (safety.commit), so
+    with the name it tells the two belong together, and that the original
+    hasn't changed since."""
+    try:
+        return abs(a.stat().st_mtime_ns - b.stat().st_mtime_ns) <= MTIME_TOLERANCE_NS
+    except OSError:
+        return False
+
+
+def outputs_of(src: Path, folder: Path, extensions: Iterable[str], suffix: str = "") -> list[Path]:
+    """The files in *folder* that can be *src*'s output by name, number
+    ("photo_1.jxl"), modification time and one of *extensions*."""
+    named = re.compile(re.escape(stem(src.name) + suffix) + r"(_\d+)?")
+    try:
+        return sorted(p for p in folder.iterdir()
+                      if named.fullmatch(stem(p.name)) and extension(p) in extensions and p != src
+                      and p.is_file() and p.stat().st_size > 0 and about_same_time(src, p))
+    except OSError:
+        return []
 
 
 def animated_png(path: Path) -> bool:
