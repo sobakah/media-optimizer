@@ -96,6 +96,9 @@ class GifStage(BatchStage):
             ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}' is not a GIF but {real.upper()}, original kept "
                                             "(--preflight corrects the name).", err=True)
             return FileResult(Kind.SKIP, cache="not-a-gif")
+        if not real:
+            # As the image stage; a WebM named .gif lost its sound.
+            raise safety.Failed(f"not a GIF ({files.describe(src)})")
         orig = src.stat().st_size
         if s.gif_target == "avif" and media.av1_encoder(files.gif_width(src)) is None:
             ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': narrower than {media.SVT_MIN_WIDTH} px, which "

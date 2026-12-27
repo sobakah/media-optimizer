@@ -28,7 +28,7 @@ CMYK and arithmetic-coded JPEGs are reported as `[UNSUPPORTED]` and kept, becaus
 - With `--target avif` it becomes an AVIF of about half the size, but with a loss and without transparency.
 - A result that isn't smaller is thrown away, and the GIF stays.
 - A GIF that is damaged or cut off counts as failed and stays.
-- A photo called `.gif` is reported as `[UNSUPPORTED]` and kept. **Correct wrong file extensions** (`--preflight`) renames it first, in place.
+- A photo called `.gif` is reported as `[UNSUPPORTED]` and kept. **Correct wrong file extensions** (`--preflight`) renames it first, in place. Unknown content counts as failed.
 
 ## Short clips
 

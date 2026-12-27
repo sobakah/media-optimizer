@@ -26,6 +26,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Damaged clips and GIFs are kept:** of a clip or a GIF that was cut off, the AVIF or WebP held
   only the readable part, and the original was removed. The result's runtime is checked now, and
   what ffmpeg reports about the source.
+- A video named `.gif` is left alone. With AVIF as the target for GIFs it was converted without its
+  sound.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

@@ -51,6 +51,16 @@ def _cut(path, share=0.5):
     path.write_bytes(data[:int(len(data) * share)])
 
 
+def test_a_video_named_gif_is_not_converted(folder, media, tmp_path, run_cli):
+    """Content without a known type went to ffmpeg: a WebM lost its sound."""
+    d = folder("g1v")
+    subprocess.run(["ffmpeg", "-v", "error", "-i", media / "withaudio.mp4", "-c:v", "libvpx", "-c:a", "libopus",
+                    "-f", "webm", d / "v.gif"], check=True)
+    out = run_cli("gifs", d, "--target", "avif", "--delete", "--force-delete", "--keep-larger")
+    assert out.rc == 3 and "not a GIF (unknown content)" in out, out
+    assert [p.name for p in d.glob("[!.]*")] == ["v.gif"]
+
+
 @pytest.mark.parametrize("target", ["avif", "webp"])
 @pytest.mark.parametrize("where", ["in a frame", "between frames"])
 def test_a_damaged_gif_is_kept(folder, run_cli, target, where):
