@@ -62,6 +62,8 @@ All notable changes to media-optimizer are documented here. The format follows
   the target folder without a word.
 - **Motion photos keep their video:** with WebP as the target it was lost. They are left alone there,
   and with JPEG XL when the video is too large for `cjxl`, instead of failing on every run.
+- A clip in which nothing moves is left alone when clips become WebPs: it was replaced by a still
+  picture without a runtime.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

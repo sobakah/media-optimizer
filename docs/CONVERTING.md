@@ -45,6 +45,8 @@ The clip stage turns short, silent videos into animations that loop like a GIF. 
 
 Browsers play both. A result that isn't smaller gets one more try at a lower quality (WebP only, unless `avif_crf_retry` is set), and is then thrown away unless `--keep-larger` keeps it.
 
+With WebP as the format, a clip in which nothing moves stays as it is: the WebP would be a still picture.
+
 A clip that is damaged or cut off counts as failed and stays. In a full run the video stage then saves its intact part and keeps the original too.
 
 AV1 encodes take a lot of memory, so only one runs per four cores, and fewer when memory is short. An AV1 encode of a GIF or a clip stops after 10 minutes. Frames narrower than 32 pixels are encoded with `libaom-av1`, because `libsvtav1` hangs on them.

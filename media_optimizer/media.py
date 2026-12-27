@@ -270,6 +270,13 @@ def picture_runtime(path: Path, info: MediaInfo) -> float | None:
     return max(ends) - start if ends else None
 
 
+def still_webp(path: Path) -> bool:
+    """Whether a WebP is sound but holds no animation: libwebp makes one
+    picture of frames that are all the same."""
+    webp = files.read_webp(path)
+    return webp is not None and not webp.damaged and not webp.frames
+
+
 def verify_animation(src: Path, source: MediaInfo, dst: Path, tolerance_pct: float) -> str:
     """What is wrong with a clip's AVIF or WebP, or "": it has the runtime of
     the source's video or its number of frames. Only a shorter one lacks

@@ -149,6 +149,8 @@ class ClipStage(BatchStage):
             return False
         if media.damaged(res.stderr):
             raise safety.Failed("the video is damaged, original kept")
+        if self.ext == "webp" and media.still_webp(tmp):
+            return True                    # handle() leaves the clip alone
         if problem := media.verify_animation(src, info, tmp, self.s.duration_tolerance_pct):
             raise safety.Failed(f"{problem}, original kept")
         return True
@@ -189,6 +191,10 @@ class ClipStage(BatchStage):
             level = s.clip_webp_quality if self.ext == "webp" else s.avif_crf
             if not self._encode(src, tmp, level, info):
                 raise safety.Failed("conversion failed")
+            if self.ext == "webp" and media.still_webp(tmp):
+                ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': nothing moves in it, so the WebP would be a still; "
+                                                "original kept.", err=True)
+                return FileResult(Kind.SKIP, cache="still")
             new = tmp.stat().st_size
             retry = self._retry_level(level)
             if s.discard_if_larger and new >= orig and retry != level:

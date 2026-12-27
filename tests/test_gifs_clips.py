@@ -196,6 +196,23 @@ def test_sound_longer_than_the_picture_is_no_missing_part(tmp_path, run_cli, fmt
         assert out.rc == 0 and (d / f"v.{fmt}").exists(), out
 
 
+def test_a_clip_without_movement_is_left_alone_as_webp(tmp_path, run_cli):
+    """libwebp makes one picture of equal frames, without a runtime: the clip
+    failed on every run."""
+    d = tmp_path / "d"
+    d.mkdir()
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:size=160x120:rate=25:duration=2",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", d / "v.mp4"], check=True)
+    args = ("clips", d, "--format", "webp", "--delete", "--force-delete", "--keep-larger")
+    out = run_cli(*args)
+    assert out.rc == 0 and "nothing moves" in out, out
+    out = run_cli(*args)
+    assert out.rc == 0 and "nothing moves" not in out, out             # remembered
+    assert [p.name for p in d.glob("[!.]*")] == ["v.mp4"]
+    out = run_cli("clips", d, "--format", "avif", "--no-delete", "--keep-larger")
+    assert out.rc == 0 and (d / "v.avif").exists(), out
+
+
 def test_avif_wrong_picture_is_detected(media, tmp_path):
     """The other direction: an AVIF with different content scores far below
     the threshold (measured 7 dB against 42-45 dB for the real one)."""
