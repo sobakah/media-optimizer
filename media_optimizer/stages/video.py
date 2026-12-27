@@ -653,8 +653,15 @@ class VideoStage:
         else:
             cmd += ["-map", "0:v:0", "-map", "0:a?", "-map", "0:s?", "-map_metadata", "0",
                     "-c:a", "copy", "-c:s", "copy"]
-        if s.faststart and tmp.suffix.lower() in (".mp4", ".m4v", ".mov"):
-            cmd += ["-movflags", "+faststart"]
+        if tmp.suffix.lower() in (".mp4", ".m4v", ".mov"):
+            flags = "+faststart" if s.faststart else ""
+            # What phones write under names of their own (place, date with its time
+            # zone, model) is dropped without a word otherwise. Only for those: the
+            # flag moves the title and such to where fewer players look for it.
+            if any(name.startswith("com.") for name in job.info.tags):
+                flags += "+use_metadata_tags"
+            if flags:
+                cmd += ["-movflags", flags]
         cmd.append(str(tmp))
 
         started = time.monotonic()

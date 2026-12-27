@@ -28,6 +28,8 @@ All notable changes to media-optimizer are documented here. The format follows
   what ffmpeg reports about the source.
 - A video named `.gif` is left alone. With AVIF as the target for GIFs it was converted without its
   sound.
+- **Videos from an iPhone keep their place, model and local time:** an MP4 made from a MOV lost
+  them, because ffmpeg leaves out tags under Apple's own names.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

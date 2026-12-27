@@ -31,6 +31,7 @@ class MediaInfo:
     bit_rate: int = 0             # bits per second, video stream or container
     has_audio: bool = False
     streams: list = field(default_factory=list)
+    tags: dict = field(default_factory=dict)      # the container's
 
     @property
     def pixels(self) -> int:
@@ -71,6 +72,7 @@ def probe(path: Path) -> MediaInfo:
     fmt = data.get("format") or {}
     info = MediaInfo(readable=True, streams=streams)
     info.duration = _num(fmt.get("duration"))
+    info.tags = fmt.get("tags") or {}
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     if video is not None:
         info.video_codec = video.get("codec_name")

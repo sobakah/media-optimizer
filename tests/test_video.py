@@ -61,6 +61,31 @@ def test_target_mode(folder, tmp_path, run_cli):
     assert out.rc == 0 and "checking 1 file" in out, out
 
 
+@pytest.mark.parametrize("faststart", ["true", "false"])
+def test_a_phones_own_tags_are_kept(tmp_path, run_cli, faststart):
+    """An iPhone's place, model and local date have names of their own, which
+    ffmpeg leaves out of an MP4 unless told otherwise."""
+    d = tmp_path / "hp"
+    d.mkdir()
+    own = {"com.apple.quicktime.location.ISO6709": "+48.1000+011.5000/", "com.apple.quicktime.model": "iPhone",
+           "com.apple.quicktime.creationdate": "2024-05-06T09:08:09+0200"}
+    for name, tags, flags in (("phone.mov", own, ["-movflags", "use_metadata_tags"]),
+                              ("android.mp4", {"location": "+48.1000+011.5000/"}, [])):
+        given = [x for k, v in {**tags, "title": "Trip", "creation_time": "2024-05-06T07:08:09Z"}.items()
+                 for x in ("-metadata", f"{k}={v}")]
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25", "-t", "1",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", *given, *flags, d / name], check=True)
+    o = tmp_path / "hpout"
+    out = run_cli("video", d, o, *FAST, "--keep-larger", env={"MO_FASTSTART": faststart})
+    tags = {n: json.loads(subprocess.run(["ffprobe", "-v", "error", "-of", "json", "-show_format", o / n],
+                                         capture_output=True, check=True).stdout)["format"]["tags"]
+            for n in ("phone.mp4", "android.mp4")}
+    assert {k: tags["phone.mp4"].get(k) for k in own} == own, out
+    assert tags["android.mp4"]["location"] == "+48.1000+011.5000/"
+    for found in tags.values():
+        assert found["title"] == "Trip" and found["creation_time"].startswith("2024-05-06T07:08:09")
+
+
 def test_in_place_rename_and_delete(folder, run_cli):
     d = folder("h1b", "l.mp4=long.mp4")
     out = run_cli("video", d, *FAST, "--delete", "--force-delete", "--rename-inplace")
