@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -31,7 +32,7 @@ def page(tmp_path):
         browser = Browser(tmp_path / "chrome")
         started[-1] = (proc, browser)
         browser.open(address)
-        browser.wait(f"document.querySelector({START!r})")
+        browser.wait(f"!!document.querySelector({START!r})")
         return browser
     yield start
     for proc, browser in started:
@@ -63,6 +64,18 @@ def test_start_waits_until_typed_folders_are_applied(folder, tmp_path, page):
     p.click(START)
     p.wait("document.body.innerText.includes('The run has finished')", 60)
     assert (tmp_path / "out" / "photo.jxl").exists() and snapshot(d) == before
+
+
+def test_an_error_stays_long_enough_to_read(folder, page):
+    """Every answer to "what is new?" took the message away, at the latest
+    after five seconds and often at once."""
+    p = page(folder("b3", "photo.jpg"))
+    p.js("""(() => { const field = document.querySelector('input[type=number]'); field.value = '999999';
+         field.dispatchEvent(new Event('change', { bubbles: true })); })()""")
+    p.click(START)
+    p.wait("!!document.querySelector('.toast-error')")
+    time.sleep(7)
+    assert p.js("!!document.querySelector('.toast-error')")
 
 
 def test_start_is_possible_after_the_same_folders_were_applied(folder, page):

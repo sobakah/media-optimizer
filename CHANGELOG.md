@@ -52,6 +52,8 @@ All notable changes to media-optimizer are documented here. The format follows
 - A folder in an unknown home (`~name`), a target that can't be created and a config file that isn't
   UTF-8 get a message instead of a Python traceback.
 - The result of a file only you can read is no longer readable for others.
+- The page's error messages stay for 20 seconds or until the next action works. They went away after
+  a few seconds at most.
 - A request the page's server refused (for example one too large) now gets its answer instead of
   a network error while the client is still sending it, and a request with an invalid length is
   refused instead of keeping the server waiting.

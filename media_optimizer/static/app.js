@@ -803,6 +803,7 @@ function App() {
       let rev = 0;
       let boot = null;
       let restarting = false;
+      let lost = false;               // the message shown is this loop's own
       while (alive) {
         try {
           const known = logRef.current;
@@ -822,11 +823,12 @@ function App() {
             setLog(fresh);
           }
           setState(next);
-          setError('');
+          if (lost) { lost = false; setError(''); }
           if (restarting) await sleep(300);
           else if (next.phase === 'finished') await sleep(2000);
         } catch (err) {
           if (restarting) { await sleep(300); continue; }
+          lost = true;
           setError(err.message);
           await sleep(2000);
         }
@@ -840,6 +842,12 @@ function App() {
 
   // The form, fresh whenever the page is back at the start.
   const phase = state && state.phase;
+  // The next action that works takes a message away, or time does.
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = setTimeout(() => setError(''), 20000);
+    return () => clearTimeout(timer);
+  }, [error]);
   const loadSetup = () => api('/setup').then(setSetup).catch((err) => setError(err.message));
   useEffect(() => {
     if (phase === 'setup') loadSetup();
