@@ -1,0 +1,7 @@
+# Only what the image needs, so no settings or notes from the checkout get into it.
+*
+!media_optimizer/
+!pyproject.toml
+!README.md
+!LICENSE
+**/__pycache__

@@ -4,6 +4,13 @@ All notable changes to media-optimizer are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **A `Dockerfile` for server mode**: build media-optimizer's container image yourself, with ffmpeg 9 and
+  the driver for AMD graphics. See *In a container* in `docs/SERVER.md`.
+
 ## [1.2.1] — 2026-12-27
 
 ### Fixed

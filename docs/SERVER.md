@@ -46,6 +46,45 @@ keepbest in server mode starts media-optimizer in server mode too, on a port of 
 
 ## In a container
 
-- Stop it with SIGINT (`STOPSIGNAL SIGINT`). A run in progress saves its state first.
-- Update media-optimizer with a new image.
-- Keep the config folder (`~/.config/media-optimizer`) and the state folder (`~/.local/state/media-optimizer`) on a volume.
+The repository has a `Dockerfile`. Build the image with podman or docker (`docker build` takes the same options):
+
+```bash
+git clone https://github.com/sobakah/media-optimizer.git
+cd media-optimizer
+podman build -t media-optimizer .
+```
+
+The image is for x86-64. It brings its own ffmpeg and the driver for AMD graphics.
+
+Then start it, here with a `compose.yaml` and media-optimizer's own password:
+
+```yaml
+services:
+  media-optimizer:
+    image: media-optimizer
+    user: "1000:1000"                 # who the pictures belong to
+    command: ["run", "--listen", "0.0.0.0:8081", "--root", "/photos", "--allow-host", "nas.local:8081"]
+    environment:
+      MEDIA_OPTIMIZER_PASSWORD_FILE: /run/secrets/password
+    secrets: [password]
+    volumes:
+      - /path/to/photos:/photos
+      - config:/config                # settings, state and the file journal
+    ports: ["8081:8081"]
+    init: true
+    stop_grace_period: 5m
+    restart: unless-stopped
+
+volumes:
+  config:
+
+secrets:
+  password:
+    file: ./password                  # readable for the user above
+```
+
+- With podman as a normal user, add `userns_mode: keep-id` to the service, so that it is you in the container too.
+- `podman stop` and `docker stop` let a run save its state first. In an image of your own, set `STOPSIGNAL SIGINT`.
+- To convert videos on the graphics card, add `devices: ["/dev/dri:/dev/dri"]`, and `group_add` with the number of the group that owns `/dev/dri/renderD128` (`stat -c %g /dev/dri/renderD128`).
+- Update media-optimizer with a new image: `git pull`, then build it again.
+- Keep `/config` on a volume, as above. In an image of your own these are `~/.config/media-optimizer` and `~/.local/state/media-optimizer`.
