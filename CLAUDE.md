@@ -14,8 +14,8 @@ called done.
 
 <!-- This section is the same in all seven repositories. Change it in all of them or none. -->
 
-Seven programs by the same owner, each in its own private repository `sobakah/<name>` with its own
-CLAUDE.md. Other sessions work in the other repositories: change one only when the owner asks.
+Seven programs by the same owner, each in its own repository `sobakah/<name>` with its own CLAUDE.md:
+picktag's is private, the others are public. Other sessions work in the other repositories: change one only when the owner asks.
 
 | Program | What it does | Works with |
 |---|---|---|
@@ -443,8 +443,9 @@ images/push.sh media-tools    # to the NAS's registry
 Then tell the owner that the project `nas-services` needs a *Redeploy* in the NAS's Docker app:
 that step is the owner's. If the push fails (NAS off, login expired), say so; don't work around
 it. Never push an image built from an unreleased `main`, and never to a public registry: it holds
-the source. A release that changes server mode's options, environment variables, ports or
-volumes also needs a change in `nas-services` (`deploy/compose.yaml`): name it to the owner instead of changing that repository.
+ffmpeg, whose licence asks for its source with it. A release that changes server mode's options, environment variables, ports or
+volumes also needs a change in `nas-services` (`deploy/compose.yaml`): name it to the owner instead
+of changing that repository.
 
 ## Gotchas
 
