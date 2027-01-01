@@ -39,6 +39,7 @@ keepbest in server mode starts media-optimizer in server mode too, on a port of 
 - Every device sees the same form and the same run.
 - A run goes on when the page is closed, whoever closes it. There is no **Close**, except **Back to …** on a page keepbest opened.
 - There is no update check and no desktop notification.
+- The page speaks the language of the browser that opens it, English or German, unless the setting `language` names one.
 
 **Trash**: without `--recycle-bin`, a NAS's own recycle bin doesn't show what a container moved to the trash. **Trash** on the page lists what media-optimizer and keepbest moved there from inside `--root`.
 

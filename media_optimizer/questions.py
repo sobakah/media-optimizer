@@ -17,10 +17,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import i18n
 from .config import DOCS, PRESETS, RULES, Settings, groups
+from .i18n import mark, tr
 
-DELETE_TEXT = "Move originals to the trash after a successful conversion?"
-RESCAN_TEXT = "Scan all files again, ignoring the caches of earlier runs (slower)?"
+DELETE_TEXT = mark("Move originals to the trash after a successful conversion?")
+RESCAN_TEXT = mark("Scan all files again, ignoring the caches of earlier runs (slower)?")
 
 
 @dataclass(frozen=True)
@@ -90,11 +92,14 @@ def _field(name: str, s: Settings, origins: dict[str, str]) -> dict:
     rule = RULES[name]
     nullable = rule[0] == "opt"
     base = rule[1] if nullable else rule
-    field = {"name": name, "kind": base[0], "nullable": nullable, "doc": DOCS[name],
+    field = {"name": name, "kind": base[0], "nullable": nullable, "doc": tr(DOCS[name]),
              "default": getattr(Settings(), name), "value": getattr(s, name),
              "origin": origins.get(name, "default")}
     if base[0] == "choice":
         field["choices"] = list(base[1:])
+        if name == "language":
+            # Each in its own language, so it is found by whoever looks for it.
+            field["labels"] = {i18n.SYSTEM: tr("System language"), **i18n.languages()}
     elif base[0] in ("int", "num"):
         field["min"], field["max"] = base[1], base[2]
     return field
@@ -107,12 +112,13 @@ def schema(s: Settings, origins: dict[str, str] | None = None, sections=FULL_RUN
     cli). JSON-serialisable."""
     origins = origins or {}
     return {
-        "presets": [{"kind": kind, "items": [{"name": p.name, "label": p.label, "hint": p.hint, "values": p.values}
+        "presets": [{"kind": kind, "items": [{"name": p.name, "label": tr(p.label), "hint": tr(p.hint),
+                                                                          "values": p.values}
                                              for p in presets]} for kind, presets in PRESETS.items()],
-        "questionnaire": [{"title": sec.label, "hint": sec.hint,
-                           "questions": [{"setting": q.setting, "text": q.text, "when": list(q.when),
+        "questionnaire": [{"title": tr(sec.label), "hint": tr(sec.hint) if sec.hint else "",
+                           "questions": [{"setting": q.setting, "text": tr(q.text), "when": list(q.when),
                                           "special": q.special or None} for q in sec.questions]}
                           for sec in sections],
-        "groups": [{"title": title, "fields": [_field(n, s, origins) for n in names]}
+        "groups": [{"title": tr(title), "fields": [_field(n, s, origins) for n in names]}
                    for title, names in groups()],
     }

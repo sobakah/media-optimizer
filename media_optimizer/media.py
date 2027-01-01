@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import files, proc
+from .i18n import tr
 
 
 @dataclass
@@ -291,7 +292,7 @@ def verify_animation(src: Path, source: MediaInfo, dst: Path, tolerance_pct: flo
     if dst.suffix.lower() == ".webp":
         webp = files.read_webp(dst)
         if webp is None or webp.damaged:
-            return "the result is damaged"
+            return tr("the result is damaged")
         out_frames = len(webp.frames)
         out_runtime = sum(f.duration for f in webp.frames) / 1000 if webp.frames else None
     else:
@@ -302,7 +303,8 @@ def verify_animation(src: Path, source: MediaInfo, dst: Path, tolerance_pct: flo
         frame = runtime / frames if frames else 0
         if runtime - out_runtime <= max(frame, 0.05) + runtime * tolerance_pct / 100:
             return ""
-    return f"the result runs {out_runtime or 0:.4g} s, the source {runtime or 0:.4g} s"
+    return tr("the result runs {output} s, the source {source} s",
+              output=f"{out_runtime or 0:.4g}", source=f"{runtime or 0:.4g}")
 
 
 # --- picture comparison ------------------------------------------------------------------
@@ -348,7 +350,7 @@ def verify_visual(src: Path, dst: Path, min_psnr: float, samples: int,
     src_info = probe(src)
     duration = src_info.duration or probe(dst).duration
     if not duration:
-        return Visual(False, None, "no runtime known")
+        return Visual(False, None, tr("no runtime known"))
     if dst.suffix.lower() == ".webp":
         return _verify_webp(src, dst, duration, min_psnr, samples, keep_dir)
     dst_stream = probe(dst).main_video
@@ -371,7 +373,7 @@ def verify_visual(src: Path, dst: Path, min_psnr: float, samples: int,
         if keep_dir is not None:
             _keep_stills(((src, src_info.main_video, "source"), (dst, dst_stream, "target")), t, keep_dir)
     if best is None:
-        return Visual(False, None, "no sample could be compared")
+        return Visual(False, None, tr("no sample could be compared"))
     return Visual(best >= min_psnr, best, ", ".join(parts))
 
 
@@ -476,7 +478,7 @@ def _verify_webp(src: Path, dst: Path, duration: float, min_psnr: float, samples
                 except OSError:
                     pass
     if best is None:
-        return Visual(False, None, "no sample could be compared")
+        return Visual(False, None, tr("no sample could be compared"))
     return Visual(best >= min_psnr, best, ", ".join(parts))
 
 
@@ -514,7 +516,7 @@ def verify_from_webp(src: Path, dst: Path, frames: int, min_psnr: float, samples
             parts.append(f"frame {n}={'inf' if value == float('inf') else int(value)} dB")
             best = value if best is None or value > best else best
     if best is None:
-        return Visual(False, None, "no sample could be compared")
+        return Visual(False, None, tr("no sample could be compared"))
     return Visual(best >= min_psnr, best, ", ".join(parts))
 
 

@@ -31,6 +31,7 @@ import codecs
 import copy
 import fcntl
 import hmac
+import html
 import json
 import logging
 import os
@@ -50,11 +51,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import container, files, folders, proc, questions, safety, selfupdate, servermode, trashview
+from . import container, files, folders, i18n, proc, questions, safety, selfupdate, servermode, trashview
 from .results import Tally
 from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_OK, RULES, Settings, SettingsError, __version__,
                      check_value, config_file, load_settings, save_config, state_dir, to_env, user_path)
 from .config import _describe as describe
+from .i18n import tr, trn
 
 log = logging.getLogger(__name__)
 
@@ -226,7 +228,8 @@ class Progress(Tally):
                 del self.encodes[idx]
 
     def snapshot(self) -> dict:
-        return {"stages": [{**self.stages[n], "files": list(self.stages[n]["files"])} for n in self.order],
+        return {"stages": [{**self.stages[n], "title": tr(self.stages[n]["title"]),
+                            "files": list(self.stages[n]["files"])} for n in self.order],
                 "current": self.current, "messages": self.messages, "encodes": list(self.encodes.values()),
                 "dryRun": self.dry_run, "totals": self.totals()}
 
@@ -295,7 +298,7 @@ class Session:
             data = {"rev": self._rev, "version": __version__, "phase": self.phase, "code": self.code,
                     "source": str(self.source) if self.source else "",
                     "target": str(self.target) if self.target else "",
-                    "returnUrl": self.back_url, "returnName": self.back_name or "the previous page",
+                    "returnUrl": self.back_url, "returnName": self.back_name or tr("the previous page"),
                     "stopping": self.stopping, "background": self.background, "run": self.run_number,
                     "boot": self.boot, "realRun": self._real_run(),
                     "server": {"logout": self.mode.login == "password"} if self.mode else None,
@@ -329,15 +332,16 @@ class Session:
         with self._cond:
             update = self.update
             if update is None or not self._update_commands:
-                raise ApiError(409, "There is no update to install here.")
+                raise ApiError(409, tr("There is no update to install here."))
             if update["state"] not in ("available", "failed"):
-                raise ApiError(409, "The update is already being installed.")
+                raise ApiError(409, tr("The update is already being installed."))
             if not self._update_ready():
-                raise ApiError(409, "A run is going on: update when it has finished.")
+                raise ApiError(409, tr("A run is going on: update when it has finished."))
             update.update(state="installing", output="")
         self.bump()
         commands = self._update_commands
-        _say(f"Updating {NAME} to {update['version']}: {' ; '.join(update['command'].splitlines())}")
+        _say(tr("Updating media-optimizer to {version}: {command}", version=update["version"],
+                command=" ; ".join(update["command"].splitlines())))
 
         def run() -> None:
             code, tail = selfupdate.install(commands, state_dir() / "update.log")
@@ -348,10 +352,10 @@ class Session:
                     update["state"] = "restarting"
                     self.restart = True
             self.bump()
-            _say(f"{NAME} {update['version']} is installed." if code == 0 else
-                 f"The update failed (exit code {code}):\n{tail}")
+            _say(tr("media-optimizer {version} is installed.", version=update["version"]) if code == 0 else
+                 tr("The update failed (exit code {code}):\n{tail}", code=code, tail=tail))
 
-        threading.Thread(target=run, name="mo-update", daemon=True).start()
+        threading.Thread(target=i18n.bound(run), name="mo-update", daemon=True).start()
 
     # setting up
     def folder_info(self) -> dict:
@@ -370,7 +374,7 @@ class Session:
             info["resume"] = {"output": state.output, "done": state.done,
                               "files": None if state.files is None else len(state.files),
                               "changed": {k: v for k, v in state.settings.items()
-                                          if k in RULES and getattr(Settings(), k) != v}}
+                                          if k in RULES and k != "language" and getattr(Settings(), k) != v}}
         info["picked"] = self._picked
         found: list = []
         counts = folders.media_counts(self.source, self.settings, found)
@@ -383,11 +387,11 @@ class Session:
         self._cache_view = folders.CacheView(self.source, work, found, self.settings.include_hidden)
         info["cached"] = self.cached(self.settings)
         if work.is_dir() and cache.find_legacy(work, self.settings.include_hidden):
-            info["notes"].append("Video caches of an older version were found; this run converts them to the "
-                                 "new format (the old file is kept as .v1.bak).")
+            info["notes"].append(tr("Video caches of an older version were found; this run converts them to the "
+                                    "new format (the old file is kept as .v1.bak)."))
         if not safety.trash_available():
-            info["notes"].append("No trash is available (send2trash, gio, trash-put). Originals are kept and "
-                                 "listed instead of being deleted.")
+            info["notes"].append(tr("No trash is available (send2trash, gio, trash-put). Originals are kept and "
+                                    "listed instead of being deleted."))
         return info
 
     def _check(self) -> tuple[str | None, str | None, object]:
@@ -396,9 +400,9 @@ class Session:
         from . import orchestrator
 
         if self.source is None:
-            return "Choose the folder to convert.", None, None
+            return tr("Choose the folder to convert."), None, None
         if not self.source.is_dir():
-            return f"Folder not found: {self.source}", None, None
+            return tr("Folder not found: {path}", path=self.source), None, None
         if self.target is not None and self.target == self.source:
             self.target = None
         state, busy = orchestrator._pick_state(orchestrator.Request(self.settings, str(self.source), None))
@@ -448,7 +452,7 @@ class Session:
     def set_folder(self, source: str, target: str) -> dict:
         with self._cond:
             if self.phase != "setup":
-                raise ApiError(409, "A run is going on.")
+                raise ApiError(409, tr("A run is going on."))
         self.source = self._inside(source) if source.strip() else None
         self.target = self._inside(target) if target.strip() else None
         self._folder_choice()
@@ -463,7 +467,7 @@ class Session:
             try:
                 self.mode.inside(path)
             except servermode.OutsideRoot as exc:
-                raise ApiError(403, str(exc)) from exc
+                raise _outside(path, self.mode) from exc
         return path
 
     # the trash (server mode)
@@ -478,18 +482,18 @@ class Session:
         working on those very files' folders)."""
         assert self.mode is not None
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids) or not ids:
-            raise ApiError(400, "Choose at least one file.")
+            raise ApiError(400, tr("Choose at least one file."))
         with self._cond:
             if self.phase == "running" or self._starting:
-                raise ApiError(409, "A run is going on: change the trash when it has finished.")
+                raise ApiError(409, tr("A run is going on: change the trash when it has finished."))
         if action == "restore":
             done, problems = trashview.restore(self.mode.root, ids)
             for path in done:
-                _say(f"Restored from the trash: {path}")
+                _say(tr("Restored from the trash: {path}", path=path))
             count = len(done)
         else:
             count, problems = trashview.delete(self.mode.root, ids)
-            _say(f"Deleted {count} file(s) from the trash for good.")
+            _say(tr("Deleted {n} file(s) from the trash for good.", n=count))
         return {"count": count, "problems": problems, **self.trash()}
 
     def _folder_choice(self) -> None:
@@ -525,17 +529,17 @@ class Session:
         with its folder."""
         with self._cond:
             if self.phase != "setup":
-                raise ApiError(409, "A run is going on.")
+                raise ApiError(409, tr("A run is going on."))
         values = {k: v for k, v in values.items() if k not in FOLDER_CHOICE}
         saved, _ = self._saved_settings()
         settings, errors = self._checked(saved, values)
         if errors:
-            raise ApiError(400, "Some settings are not valid.", {"fields": errors})
+            raise ApiError(400, tr("Some settings are not valid."), {"fields": errors})
         changed = {n: getattr(settings, n) for n in values if getattr(settings, n) != getattr(saved, n)}
         try:
             path = save_config(changed, self.config)
         except (OSError, ValueError) as exc:
-            raise ApiError(500, f"Could not save the settings: {exc}") from exc
+            raise ApiError(500, tr("Could not save the settings: {error}", error=exc)) from exc
         defaults = Settings()
         with self._cond:
             for name, value in changed.items():
@@ -546,6 +550,8 @@ class Session:
                     self.origins.pop(name, None)
                 else:
                     self.origins[name] = "config"
+        if "language" in changed:
+            i18n.set_default(i18n.choose(self.settings.language, i18n.environment()))
         self.bump()
         return {"path": str(path), "changed": sorted(changed)}
 
@@ -558,19 +564,19 @@ class Session:
             for name in ("log_file", "journal_file"):
                 value = getattr(settings, name)
                 if isinstance(value, str) and value != getattr(base, name) and not self.mode.is_inside(Path(value)):
-                    errors[name] = f"must be inside {self.mode.root}"
+                    errors[name] = tr("must be inside {root}", root=self.mode.root)
             if settings.cpu_x265_params != base.cpu_x265_params:
                 if refused := x265_refused(settings.cpu_x265_params):
-                    errors["cpu_x265_params"] = f"not allowed on a server: {', '.join(refused)}"
+                    errors["cpu_x265_params"] = tr("not allowed on a server: {names}", names=', '.join(refused))
         return settings, errors
 
     # running
     def start(self, body: dict) -> None:
         with self._cond:
             if self.phase == "running" or self._starting:
-                raise ApiError(409, "A run is going on.")
+                raise ApiError(409, tr("A run is going on."))
             if self._updating():
-                raise ApiError(409, f"{NAME} is being updated; it starts again in a moment.")
+                raise ApiError(409, tr("media-optimizer is being updated; it starts again in a moment."))
             self._starting = True
         try:
             self._start(body)
@@ -586,16 +592,16 @@ class Session:
             raise ApiError(409, busy)
         mode = body.get("mode", "new")
         if state is not None and mode not in ("resume", "reset"):
-            raise ApiError(409, "This folder has an interrupted run: resume it or start over.")
+            raise ApiError(409, tr("This folder has an interrupted run: resume it or start over."))
         s, errors = self._checked(self.settings, body.get("settings") or {})
         if errors:
-            raise ApiError(400, "Some settings are not valid.", {"fields": errors})
+            raise ApiError(400, tr("Some settings are not valid."), {"fields": errors})
         picked = _picked(body.get("files"))
         chosen = None
         if picked and not (mode == "resume" and state is not None):       # a resumed run has its own
             chosen = folders.chosen_paths(self.source, s, picked)
             if not chosen:
-                raise ApiError(400, "No files are chosen.")
+                raise ApiError(400, tr("No files are chosen."))
         self._tmp = tempfile.TemporaryDirectory(prefix="mo_web_")
         events_file = Path(self._tmp.name) / "events.jsonl"
         events_file.touch()
@@ -611,6 +617,8 @@ class Session:
             list_file.write_bytes(b"".join(os.fsencode(p) + b"\0" for p in chosen))
             cmd += ["--files-from", str(list_file)]
         env = {**os.environ, **to_env(s), "COLUMNS": str(LOG_COLUMNS)}
+        if s.language == i18n.SYSTEM:
+            env["MO_LANGUAGE"] = i18n.language()     # the page's: on a server, this browser's
         env.pop(safety.RECYCLE_ENV, None)
         if trashview.use_recycle_bin:
             env[safety.RECYCLE_ENV] = "1"
@@ -625,7 +633,7 @@ class Session:
         except OSError as exc:
             os.close(master)
             os.close(slave)
-            raise ApiError(500, f"Could not start the run: {exc}") from exc
+            raise ApiError(500, tr("Could not start the run: {error}", error=exc)) from exc
         os.close(slave)
         with self._cond:
             self.child, self.phase, self.code, self.stopping, self.background = child, "running", None, False, False
@@ -665,7 +673,7 @@ class Session:
         """The preview again as a real run: the form's values exist only in the run."""
         with self._cond:
             if self._real_run() is None:
-                raise ApiError(409, "There is no finished preview to run for real.")
+                raise ApiError(409, tr("There is no finished preview to run for real."))
             last = self._last
         self.start({"settings": last["settings"], "files": last.get("files"), "mode": last["mode"], "dry_run": False})
 
@@ -674,7 +682,7 @@ class Session:
         with self._cond:
             last = self._last
             if self.phase != "finished" or last is None:
-                raise ApiError(409, "The run has not finished.")
+                raise ApiError(409, tr("The run has not finished."))
             settings, _ = _settings_from(self.settings, last["settings"])
             for name in last["settings"]:
                 if getattr(settings, name, None) != getattr(self.settings, name, None):
@@ -696,7 +704,7 @@ class Session:
     def keep_in_background(self) -> None:
         with self._cond:
             if self.phase != "running":
-                raise ApiError(409, "No run is going on.")
+                raise ApiError(409, tr("No run is going on."))
             self.background = True
         self.bump()
 
@@ -709,14 +717,14 @@ class Session:
             before += st["before"]
             after += st["after"]
         if self.code == 130:
-            return "Stopped; the next start offers to resume."
-        parts = [f"{converted} file{'s' if converted != 1 else ''} converted"]
+            return tr("Stopped; the next start offers to resume.")
+        parts = [trn("{n} file converted", "{n} files converted", converted)]
         if before > after:
-            parts.append(f"{_bytes(before - after)} saved")
+            parts.append(tr("{size} saved", size=_bytes(before - after)))
         if failed:
-            parts.append(f"{failed} failed")
+            parts.append(tr("{n} failed", n=failed))
         if self.code not in (0, 3):
-            parts.append(f"exit code {self.code}")
+            parts.append(tr("exit code {code}", code=self.code))
         return ", ".join(parts) + "."
 
     def _read_output(self, master: int) -> None:
@@ -804,7 +812,7 @@ class Session:
         """Back to the form for another folder."""
         with self._cond:
             if self.phase != "finished":
-                raise ApiError(409, "The run has not finished.")
+                raise ApiError(409, tr("The run has not finished."))
             self.phase = "setup"
             self._picked = {}
         self.bump()
@@ -813,7 +821,7 @@ class Session:
         """The page's "Close" before or after a run."""
         with self._cond:
             if self.phase == "running":
-                raise ApiError(409, "A run is going on: stop it first.")
+                raise ApiError(409, tr("A run is going on: stop it first."))
             if self.code is None:
                 self.code = RC_OK
             self.phase = "finished"
@@ -821,6 +829,11 @@ class Session:
 
 
 LOG_COLUMNS = 110
+
+
+def _outside(path: Path, mode: servermode.ServerMode) -> ApiError:
+    return ApiError(403, tr("'{path}' is outside {root}, the only folder this server shows.", path=path,
+                            root=mode.root))
 
 
 def list_folders(raw: str, settings: Settings, mode: servermode.ServerMode | None = None) -> dict:
@@ -837,11 +850,11 @@ def list_folders(raw: str, settings: Settings, mode: servermode.ServerMode | Non
         try:
             mode.inside(path)
         except servermode.OutsideRoot as exc:
-            raise ApiError(403, str(exc)) from exc
+            raise _outside(path, mode) from exc
     try:
         entries = sorted(path.iterdir(), key=lambda p: p.name.lower())
     except OSError as exc:
-        raise ApiError(400, f"Cannot open '{path}': {exc.strerror or exc}") from exc
+        raise ApiError(400, tr("Cannot open '{path}': {error}", path=path, error=exc.strerror or exc)) from exc
     images = files.extension_matcher(folders.IMAGE_EXTS)
     videos = files.extension_matcher(settings.video_extensions, exclude_parts=True)
     dirs, media = [], 0
@@ -875,14 +888,14 @@ def _settings_from(base: Settings, values: dict) -> tuple[Settings, dict[str, st
     errors: dict[str, str] = {}
     for name, value in values.items():
         if name not in RULES:
-            errors[name] = "unknown setting"
+            errors[name] = tr("unknown setting")
             continue
         rule = RULES[name]
         base_kind = rule[1][0] if rule[0] == "opt" else rule[0]
         if base_kind == "num" and isinstance(value, int) and not isinstance(value, bool):
             value = float(value)
         if not check_value(rule, value):
-            errors[name] = f"expected {describe(rule)}"
+            errors[name] = tr("expected {rule}", rule=describe(rule))
             continue
         setattr(s, name, value)
     return s, errors
@@ -897,7 +910,7 @@ def _picked(value) -> dict[str, dict]:
         and isinstance(names := next(iter(part.values())), list) and all(isinstance(n, str) for n in names)
         for part in value.values())
     if not ok:
-        raise ApiError(400, "The choice of files is not valid.")
+        raise ApiError(400, tr("The choice of files is not valid."))
     return {rel: {kind: sorted(set(names)) for kind, names in part.items()} for rel, part in value.items()}
 
 
@@ -906,7 +919,18 @@ def _picked(value) -> dict[str, dict]:
 # Quit stays for a page another program (keepbest) opened: its "Back to" ends it.
 _DESKTOP_ONLY = {"/api/update", "/api/background"}
 # What the login page needs before anyone has logged in (server mode, own password).
-_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg", "icon.svg"}
+_LOGIN_FILES = {"login.html", "login.js", "i18n.js", "base.css", "style.css", "logo.svg", "icon.svg"}
+_IN_HTML = re.compile(r"\{\{(.+?)\}\}")
+
+
+def _translated(page: str) -> str:
+    """An HTML file of static/ in the request's language: {{texts}} in it
+    are translated, @catalogue@ is what the page's own code translates with."""
+    page = _IN_HTML.sub(lambda match: html.escape(tr(match.group(1))), page)
+    return page.replace("@language@", i18n.language().replace("_", "-")).replace(
+        "@catalogue@", i18n.page_catalogue(i18n.language()))
+
+
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -976,13 +1000,13 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _refusal(self) -> ApiError:
         if self.server.mode is None:
-            return ApiError(403, "Open media-optimizer through the address it printed in the terminal.")
-        return ApiError(403, "Log in first.")
+            return ApiError(403, tr("Open media-optimizer through the address it printed in the terminal."))
+        return ApiError(403, tr("Log in first."))
 
     def _check_origin(self) -> None:
         host, origin, mode = self.headers.get("Host", ""), self.headers.get("Origin", ""), self.server.mode
         if not (mode.origin_ok(origin, host) if mode is not None else origin == f"http://{host}"):
-            raise ApiError(403, "Requests must come from media-optimizer's own page.")
+            raise ApiError(403, tr("Requests must come from media-optimizer's own page."))
 
     def _declared_length(self) -> int | None:
         """The request's Content-Length, None if it is not a number of 0 or more."""
@@ -994,22 +1018,22 @@ class _Handler(BaseHTTPRequestHandler):
         length = self._declared_length()
         if length is None:
             # rfile.read(-1) would wait until the client closes the connection.
-            raise ApiError(400, "Invalid Content-Length.")
+            raise ApiError(400, tr("Invalid Content-Length."))
         if length > MAX_BODY:
-            raise ApiError(413, "Request too large.")
+            raise ApiError(413, tr("Request too large."))
         raw = self.rfile.read(length) if length else b""
         self._body_read = True
         if not json_required:
             return {}
         # A form on another site cannot send this type without asking first.
         if not self.headers.get("Content-Type", "").startswith("application/json"):
-            raise ApiError(415, "Expected JSON.")
+            raise ApiError(415, tr("Expected JSON."))
         try:
             data = json.loads(raw or b"{}")
         except ValueError as exc:
-            raise ApiError(400, f"Invalid JSON: {exc}") from exc
+            raise ApiError(400, tr("Invalid JSON: {error}", error=exc)) from exc
         if not isinstance(data, dict):
-            raise ApiError(400, "Expected a JSON object.")
+            raise ApiError(400, tr("Expected a JSON object."))
         return data
 
     def _send(self, status: int, body: bytes, content_type: str, headers: dict | None = None) -> None:
@@ -1055,18 +1079,30 @@ class _Handler(BaseHTTPRequestHandler):
             pass  # a timeout or a gone client: the connection closes either way
         self.close_connection = True
 
+    def _language(self) -> str:
+        """The language this request is answered in (lyrembed's). On this
+        computer the system's, and the browser's where that says nothing; in
+        server mode the browser's, as the system there is the server's."""
+        setting = self.server.session.settings.language
+        browser = i18n.accepted(self.headers.get("Accept-Language", ""))
+        if self.server.mode is None:
+            return i18n.choose(setting, i18n.environment(), browser)
+        return i18n.choose(setting, browser, i18n.environment())
+
     def _dispatch(self, method: str) -> None:
         self._body_read = False
+        i18n.use(self._language())
         try:
             mode = self.server.mode
             if not self._host_ok():
                 if mode is not None:
-                    raise ApiError(400, "media-optimizer doesn't answer to this address: open it at one it "
-                                        "printed at the start (the names given with --allow-host, or localhost).")
-                raise ApiError(400, "Unexpected host.")
+                    raise ApiError(400, tr("media-optimizer doesn't answer to this address: open it at one it "
+                                           "printed at the start (the names given with --allow-host, or "
+                                           "localhost)."))
+                raise ApiError(400, tr("Unexpected host."))
             if mode is not None and mode.proxy_key and not mode.proxied(self.headers.get(servermode.PROXY_HEADER)):
                 # Every request, the static files too: nothing is served around the proxy.
-                raise ApiError(403, "Open media-optimizer through the home network's login.")
+                raise ApiError(403, tr("Open media-optimizer through the home network's login."))
             url = urlsplit(self.path)
             if method == "GET" and url.path == "/":
                 self._index(url.query)
@@ -1084,12 +1120,12 @@ class _Handler(BaseHTTPRequestHandler):
                 self._static(url.path[len("/static/"):])
                 return
             if not url.path.startswith("/api/"):
-                raise ApiError(404, "Not found.")
+                raise ApiError(404, tr("Not found."))
             if mode is not None and (url.path in _DESKTOP_ONLY or (
                     url.path == "/api/quit" and not self.server.session.back_url)):
-                raise ApiError(404, "Not available when media-optimizer runs as a server.")
+                raise ApiError(404, tr("Not available when media-optimizer runs as a server."))
             if mode is None and url.path.startswith("/api/trash"):
-                raise ApiError(404, "Not found.")
+                raise ApiError(404, tr("Not found."))
             if self.server.logins is not None and method == "POST" and url.path == "/api/logout":
                 self._body(json_required=True)
                 self._logout()
@@ -1116,7 +1152,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._discard_body()
         except Exception as exc:  # a bug must not kill the server thread silently
             log.exception("web request failed: %s %s", method, self.path)
-            self._send_json(500, {"error": f"Internal error: {exc}"})
+            self._send_json(500, {"error": tr("Internal error: {error}", error=exc)})
             self._discard_body()
 
     def _login(self, body: dict) -> None:
@@ -1125,11 +1161,12 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             token = logins.attempt(self.client_address[0], str(body.get("password", "")))
         except servermode.TooManyTries as exc:
-            self._send(429, json.dumps({"error": str(exc)}).encode(), "application/json; charset=utf-8",
+            message = tr("Too many wrong passwords; try again in {seconds} s.", seconds=f"{exc.seconds:.0f}")
+            self._send(429, json.dumps({"error": message}).encode(), "application/json; charset=utf-8",
                        {"Retry-After": str(max(1, int(exc.seconds + 0.999)))})
             return
         if token is None:
-            raise ApiError(403, "That isn't the password.")
+            raise ApiError(403, tr("That isn't the password."))
         self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
             "Set-Cookie": f"{cookie_name(self.server.port)}={token}{mode.cookie_flags()}"})
 
@@ -1153,18 +1190,21 @@ class _Handler(BaseHTTPRequestHandler):
             })
             return
         if not self._authorized():
-            raise ApiError(403, "Open media-optimizer through the address it printed in the terminal.")
+            raise ApiError(403, tr("Open media-optimizer through the address it printed in the terminal."))
         self._static("index.html")
 
     def _static(self, name: str) -> None:
         target = (STATIC_DIR / name).resolve()
         if STATIC_DIR.resolve() not in target.parents or not target.is_file():
-            raise ApiError(404, "Not found.")
+            raise ApiError(404, tr("Not found."))
         content_type = _CONTENT_TYPES.get(target.suffix)
         if content_type is None:
-            raise ApiError(404, "Not found.")
+            raise ApiError(404, tr("Not found."))
         headers = {"Content-Security-Policy": _CSP} if target.suffix == ".html" else None
-        self._send(200, target.read_bytes(), content_type, headers)
+        data = target.read_bytes()
+        if target.suffix == ".html":
+            data = _translated(data.decode("utf-8")).encode("utf-8")
+        self._send(200, data, content_type, headers)
 
     def _api(self, method: str, path: str, query: dict, body: dict):
         session = self.server.session
@@ -1226,7 +1266,7 @@ class _Handler(BaseHTTPRequestHandler):
             return {"ok": True}
         if method == "POST" and path in ("/api/ping", "/api/closing"):
             return {"ok": True}
-        raise ApiError(404, "Not found.")
+        raise ApiError(404, tr("Not found."))
 
 
 def _say(message: str) -> None:
@@ -1274,8 +1314,8 @@ class Watch:
         from . import notify
 
         send = self.notify or notify.notify
-        title = "media-optimizer finished" if self.session.code in (0, 3) else "media-optimizer stopped"
-        send(title, self.session.summary(), icon=str(STATIC_DIR / "icon.svg"), action="Open",
+        title = tr("media-optimizer finished") if self.session.code in (0, 3) else tr("media-optimizer stopped")
+        send(title, self.session.summary(), icon=str(STATIC_DIR / "icon.svg"), action=tr("Open"),
              on_action=lambda: container.open_url(self.url))
 
 
@@ -1309,22 +1349,23 @@ def serve_network(session: Session, mode: servermode.ServerMode, trash_days: int
     thread.start()
     names = mode.addresses()
     _say(ADDRESS_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
-    login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
-             else "media-optimizer's own password")
-    _say(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
-    _say(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+    _say(tr("Server mode, behind the reverse proxy's login (its key on every request).") if mode.login == "proxy"
+         else tr("Server mode, behind media-optimizer's own password."))
+    _say(tr("Open it at: {addresses}", addresses=", ".join(f"{mode.scheme}://{h}/" for h in names)))
+    _say(tr("It shows {root} and nothing outside it. Stop with Ctrl+C.", root=mode.root))
     cleaner = trashview.AutoEmpty(mode.root, trash_days, _say) if trash_days else None
     if cleaner is not None:
-        _say(f"Automatic clean-up of the trash is on: files are deleted for good after {trash_days} day(s).")
+        _say(trn("Automatic clean-up of the trash is on: files are deleted for good after {n} day.",
+                 "Automatic clean-up of the trash is on: files are deleted for good after {n} days.", trash_days))
         cleaner.start()
     else:
-        _say("Automatic clean-up of the trash is off (--trash-days DAYS switches it on).")
+        _say(tr("Automatic clean-up of the trash is off (--trash-days DAYS switches it on)."))
     if trashview.use_recycle_bin:
         bins = [str(folder) for folder, _ in trashview.recycle_bins(mode.root)]
-        _say(f"Originals are moved to the NAS's recycle bin: {', '.join(bins)}. Without one above it, "
-             "a file goes to the trash as usual." if bins else
-             f"--recycle-bin: no {trashview.RECYCLE} folder here that can be written to. "
-             "Originals go to the trash as usual.")
+        _say(tr("Originals are moved to the NAS's recycle bin: {folders}. Without one above it, a file goes to the "
+                "trash as usual.", folders=", ".join(bins)) if bins else
+             tr("--recycle-bin: no {name} folder here that can be written to. Originals go to the trash as usual.",
+                name=trashview.RECYCLE))
     try:
         while not server.stop.wait(1.0):
             pass
@@ -1352,11 +1393,12 @@ def serve(session: Session, open_browser: bool = True, port: int = 0, check_upda
     _say(ADDRESS_LINE.format(url=url))
     opened = open_browser and container.open_url(url)
     if session.back_url:
-        _say(f"When the run is done, its page leads back to {session.back_name or 'the previous page'}.")
+        _say(tr("When the run is done, its page leads back to {name}.",
+                name=session.back_name or tr("the previous page")))
     else:
         if not opened and not restarted:
-            _say("Open that address in your browser.")
-        _say("Close the page when done, or press Ctrl+C here.")
+            _say(tr("Open that address in your browser."))
+        _say(tr("Close the page when done, or press Ctrl+C here."))
     sys.stdout.flush()
     if check_updates:
         threading.Thread(target=_check_for_update, args=(session,), name="mo-update-check", daemon=True).start()
@@ -1374,7 +1416,7 @@ def serve(session: Session, open_browser: bool = True, port: int = 0, check_upda
         server.shutdown()
         server.server_close()
     if session.restart:
-        _say(f"Starting {NAME} {session.update['version']}.")
+        _say(tr("Starting media-optimizer {version}.", version=session.update["version"]))
         os.environ[RESTART_ENV] = f"{server.port} {token}"
         selfupdate.restart(selfupdate.restart_argv())
     return RC_OK if session.code is None else session.code

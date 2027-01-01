@@ -8,6 +8,9 @@ All notable changes to media-optimizer are documented here. The format follows
 
 ### Added
 
+- **media-optimizer speaks German**: the page, the login page of server mode, the messages in the terminal
+  and the app-menu entry. It follows the system's language, in server mode each browser's. The new setting
+  `language` chooses English or German instead.
 - **Convert single files:** *Choose files* beside a folder on the page lists its files with a checkbox
   each, and says which ones would be skipped and why. Without the page, `--files-from FILE` takes a list.
 - **Presets for pictures and videos**, at the top of the form and as `--image-preset` and `--video-preset`:

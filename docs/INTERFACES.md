@@ -20,6 +20,7 @@ media-optimizer run FOLDER --no-browser --return-url URL --return-name NAME
 - Settings go in as environment variables, `MO_` and the setting's name in capitals. A list is JSON: `MO_EXCLUDE_FOLDERS='["Raw", "."]'`.
 - `--files-from FILE` (with `-y`) converts only the files listed there ([format](CONFIGURATION.md#folders-and-files)).
 - `MO_CALLER=NAME` says which program started media-optimizer. The page then doesn't look for updates.
+- The messages are in the program's [language](CONFIGURATION.md#language). The address line above is always English, as are all fields of the files below but the text of a message.
 - `-y` runs without the page and never asks. So do the single stages and `verify`. Without `-y` or `--web`, a full run with neither a display nor a terminal stops with exit code 1.
 - The process ends with the run's exit code. After a run in the background it waits up to 15 minutes for the page to be opened again.
 
@@ -53,7 +54,7 @@ keepbest uses all of these: it passes its folder choice as `MO_SUBFOLDERS` and `
 | `encode` | its progress, at most once a second: `stage`, `idx`, `src`, `encoder`, `percent`, `speed`, `eta` (seconds) |
 | `file` | what the log line says: `stage`, `status` (`OK`, `ERROR`, `DISCARDED`, `SALVAGED` and others), `src`, `dest`, `before`, `after` |
 | `done` | one per finished file: `stage`, `src`, `outcome`, `reason` |
-| `message` | `level` (`error`, `warning`, `info`), `tag`, `text` |
+| `message` | `level` (`error`, `warning`, `info`), `tag`, `text` (in the program's [language](CONFIGURATION.md#language)) |
 | `stage_end` | `stage`, `code`, `counters` (the stage's summary) |
 | `run_end` | `code`, the exit code |
 

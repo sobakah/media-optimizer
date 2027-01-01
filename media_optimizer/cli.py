@@ -25,13 +25,14 @@ from pathlib import Path
 
 from . import files, folders, gpu, proc, safety, trashview, ui
 from .config import (FOLDER_CHOICE, NAME, PRESETS, RC_BAD_SETTING, RC_CANNOT_START, RC_INTERRUPTED, RULES, Settings,
-                     SettingsError, __version__, apply_preset, load_settings, parse_value, user_path)
+                     SettingsError, __version__, apply_preset, choose_language, load_settings, parse_value, user_path)
 from .events import events
 from .journal import journal
 from .results import results
 from .runlog import log
 from .stages.base import Context, apply_mode_defaults
 from .ui import StyleUI as S
+from .i18n import tr
 
 COMMANDS = ("run", "images", "gifs", "clips", "video", "verify", "gpu-selftest")
 _SET = "set__"            # namespace prefix for options that set a setting
@@ -389,24 +390,24 @@ def _run_stage(args, s: Settings) -> int:
 
     source, output = _dirs(args)
     if args.command == "verify" and (not source or not output):
-        ui.out("Both source and target directory are required.", err=True)
+        ui.out(tr("Both source and target directory are required."), err=True)
         return RC_BAD_SETTING
     if not source:
-        ui.out("No source directory given.", err=True)
+        ui.out(tr("No source directory given."), err=True)
         if Path(args.command).is_dir():       # "-n images" is the stage, not the folder
-            ui.out(f"For the folder called {args.command}: {NAME} run {args.command}", err=True)
+            ui.out(tr("For the folder called {command}: media-optimizer run {command}", command=args.command), err=True)
         return RC_CANNOT_START
     src = user_path(source).absolute()
     if not src.is_dir():
-        ui.out(f"Source directory not found: {src}", err=True)
+        ui.out(tr("Source directory not found: {source}", source=src), err=True)
         return RC_CANNOT_START
     out = user_path(output).absolute() if output else None
     if args.command == "verify":
         if not out.is_dir():
-            ui.out(f"Target directory not found: {out}", err=True)
+            ui.out(tr("Target directory not found: {target}", target=out), err=True)
             return RC_CANNOT_START
         if out == src:
-            ui.out("Source and target are identical. The check is not meant for in-place mode.", err=True)
+            ui.out(tr("Source and target are identical. The check is not meant for in-place mode."), err=True)
             return RC_BAD_SETTING
     elif out == src:
         out = None
@@ -483,7 +484,7 @@ def _run_web(args) -> int:
             ui.out(str(exc), err=True)
             return RC_CANNOT_START
         if args.return_url and not mode.return_ok(args.return_url):
-            ui.out("--return-url must be a page on this computer or one given with --allow-return.", err=True)
+            ui.out(tr("--return-url must be a page on this computer or one given with --allow-return."), err=True)
             return RC_CANNOT_START
         # The source from the command line only inside the root; without one, the picker there.
         source = source if source and mode.is_inside(Path(source)) else None
@@ -498,7 +499,7 @@ def _run_web(args) -> int:
         try:
             return web.serve_network(session, mode, trash_days=args.trash_days)
         except OSError as exc:
-            ui.out(f"Cannot listen at {args.listen}: {exc.strerror or exc}", err=True)
+            ui.out(tr("Cannot listen at {address}: {error}", address=args.listen, error=exc.strerror or exc), err=True)
             return RC_CANNOT_START
     return web.serve(session, open_browser=not args.no_browser and graphical_session(),
                      check_updates=_checks_for_updates(args, s))
@@ -510,7 +511,7 @@ def _run_full(args) -> int:
     if not args.yes:
         # A timer or a cron job would wait for a page nobody can open.
         if not (args.web or args.listen or graphical_session() or sys.stdin.isatty()):
-            ui.out("Neither a display nor a terminal for the page: -y runs without it.", err=True)
+            ui.out(tr("Neither a display nor a terminal for the page: -y runs without it."), err=True)
             return RC_CANNOT_START
         return _run_web(args)
     source, output = _dirs(args)
@@ -552,13 +553,13 @@ def _desktop_entry(install: bool) -> int:
     try:
         if install:
             entry, icon, command = desktop.install()
-            ui.say("OK", S.GREEN, f"Added {NAME} to the app menu: {entry}")
-            ui.out(f"It starts: {' '.join(command + desktop.PAGE_ARGUMENTS)}")
-            ui.out(f"Run this again after installing {NAME} elsewhere (pipx, another checkout).")
+            ui.say("OK", S.GREEN, tr("Added media-optimizer to the app menu: {entry}", entry=entry))
+            ui.out(tr("It starts: {command}", command=' '.join(command + desktop.PAGE_ARGUMENTS)))
+            ui.out(tr("Run this again after installing media-optimizer elsewhere (pipx, another checkout)."))
         else:
             removed = desktop.remove()
-            ui.say("OK", S.GREEN, "Removed: " + ", ".join(str(p) for p in removed) if removed
-                   else "There was no app-menu entry.")
+            ui.say("OK", S.GREEN, tr("Removed: {paths}", paths=", ".join(str(p) for p in removed)) if removed
+                   else tr("There was no app-menu entry."))
     except desktop.DesktopError as exc:
         ui.say("ERROR", S.RED, str(exc), err=True)
         return RC_CANNOT_START
@@ -568,14 +569,17 @@ def _desktop_entry(install: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     ui.tolerant_output()
+    choose_language()
     if argv and argv[0] == "avif" and not Path("avif").is_dir():
-        ui.out("The command 'avif' was renamed to 'clips' (it also writes WebP): "
-               "media-optimizer clips --help", err=True)
+        ui.out(tr("The command 'avif' was renamed to 'clips' (it also writes WebP): media-optimizer clips --help"),
+               err=True)
         return RC_BAD_SETTING
     parser = build_parser()
     if not argv or (argv[0] not in COMMANDS and argv[0] not in ("-h", "--help", "--version", *_ENTRY_FLAGS)):
         argv = _command_first(argv, parser)
     args = parser.parse_args(argv)
+    if getattr(args, "config", None) is not None:
+        choose_language(args.config)
     if args.command is None:                # only the app-menu options stay without one
         return _desktop_entry(install=args.install_desktop_entry)
     _check_options(parser, args)
@@ -604,7 +608,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         with proc.shielded():
             proc.stop_all()
-        ui.out("\nStopped.", err=True)
+        ui.out("\n" + tr("Stopped."), err=True)
         rc = RC_INTERRUPTED
     finally:
         log.close(rc)

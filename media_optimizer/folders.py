@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 from typing import Callable
 
 from . import files, ui
+from .i18n import tr
 
 ROOT = "."
 IMAGE_EXTS = ("jpg", "jpeg", "png", "gif")
@@ -33,7 +34,7 @@ def media_counts(source: Path, settings, found: list | None = None) -> dict[str,
     images = files.extension_matcher(IMAGE_EXTS)
     videos = files.extension_matcher(settings.video_extensions, exclude_parts=True)
     counts: dict[str, tuple[int, int]] = {}
-    ui.progress("  Looking for subfolders...")
+    ui.progress("  " + tr("Looking for subfolders..."))
     try:
         for path in files.find_files(source, lambda name: images(name) or videos(name),
                                      include_hidden=settings.include_hidden, report=False):

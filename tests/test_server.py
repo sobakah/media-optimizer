@@ -254,7 +254,7 @@ def test_automatic_clean_up_runs_at_the_start_and_again(share, monkeypatch):
         _wait(lambda: _names(trash) == [])
     finally:
         cleaner.stop()
-    assert "1 file(s)" in lines[0] and "more than 30 day(s)" in lines[0]
+    assert "1 file " in lines[0] and "more than 30 days" in lines[0]
     assert any("once" in line for line in lines)
 
 
@@ -265,7 +265,7 @@ def _wait(ready) -> None:
         time.sleep(0.02)
 
 
-@pytest.mark.parametrize("days, kept, said", [(30, ["new.png"], "is on: files are deleted for good after 30 day(s)"),
+@pytest.mark.parametrize("days, kept, said", [(30, ["new.png"], "is on: files are deleted for good after 30 days"),
                                               (None, ["new.png", "old.png"], "is off")])
 def test_server_mode_says_whether_it_cleans_up(share, monkeypatch, capsys, days, kept, said):
     made = []

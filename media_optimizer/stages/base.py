@@ -27,6 +27,7 @@ from ..config import RC_FATAL, RC_INTERRUPTED, RC_OK, RC_PARTIAL, Settings
 from ..events import events
 from ..runlog import log
 from ..ui import StyleUI as S
+from ..i18n import mark, tr
 
 
 @dataclass
@@ -144,16 +145,18 @@ def apply_mode_defaults(ctx: Context, *, with_rename: bool) -> None:
     if s.rename_inplace is None:
         s.rename_inplace = True
 
+    title = ui.pad_width(f"  {S.BOLD}" + tr("IN-PLACE MODE: originals will be modified") + S.RESET, ui.BOX_WIDTH)
     ui.out(f"\n{S.YELLOW}╔{'═' * ui.BOX_WIDTH}╗{S.RESET}\n"
-           f"{S.YELLOW}║{S.RESET}  {S.BOLD}IN-PLACE MODE: originals will be modified{S.RESET}"
-           f"{' ' * 19}{S.YELLOW}║{S.RESET}\n"
+           f"{S.YELLOW}║{S.RESET}{title}{S.YELLOW}║{S.RESET}\n"
            f"{S.YELLOW}╚{'═' * ui.BOX_WIDTH}╝{S.RESET}")
-    ui.out("  No target directory given, so:")
-    ui.out(f"    Move originals to trash  : {S.BOLD}{_tf(s.delete_original)}{S.RESET}")
+    ui.out("  " + tr("No target directory given, so:"))
+    ui.out("    " + tr("Move originals to trash  : {bold}{value}", bold=S.BOLD,
+                       value=_tf(s.delete_original)) + f"{S.RESET}")
     if with_rename:
-        ui.out(f"    Remove _h265 suffix      : {S.BOLD}{_tf(s.rename_inplace)}{S.RESET}")
+        ui.out("    " + tr("Remove _h265 suffix      : {bold}{value}", bold=S.BOLD,
+                           value=_tf(s.rename_inplace)) + f"{S.RESET}")
     if s.delete_original:
-        ui.out("  Originals go to the trash and can be restored from there.")
+        ui.out("  " + tr("Originals go to the trash and can be restored from there."))
     ui.out()
 
 
@@ -186,9 +189,10 @@ def convert_legacy_caches(ctx: Context) -> None:
         try:
             kept, dropped = cache.convert(path)
         except OSError as exc:
-            ui.say("CACHE", S.RED, f"could not convert {path}: {exc.strerror}", err=True)
+            ui.say("CACHE", S.RED, tr("could not convert {path}: {error}", path=path, error=exc.strerror), err=True)
             continue
-        ui.say("CACHE", S.CYAN, f"converted {path}: {kept} entries kept, {dropped} for missing files dropped.")
+        ui.say("CACHE", S.CYAN, tr("converted {path}: {kept} entries kept, {dropped} for missing files dropped.",
+                                   path=path, kept=kept, dropped=dropped))
     ctx.legacy_cache = "done"
 
 
@@ -213,13 +217,13 @@ class BatchStage:
     attributes and implement ``prepare``, ``files`` and ``handle``."""
 
     tag = ""                  # log tag
-    label = ""                # "image", for "image conversion stopped"
+    stopped = ""              # said when a run is stopped here
     title = ""                # summary box title
     stats_name = ""
     pending_name = ""
     leftovers: list[str] = []      # output extensions whose temp files a hard abort left
     inputs: tuple[str, ...] = ()   # source extensions
-    dry_noun = "file(s)"
+    dry_noun = mark("file(s)")
     cache_name = ""
     cache_settings: tuple[str, ...] = ()      # the settings a cached outcome depends on
 
@@ -256,18 +260,18 @@ class BatchStage:
 
     def summary_rows(self) -> list:
         c = self.counters
-        rows = [("Total runtime:", ui.format_duration(c.elapsed)),
-                ("Converted:", f"{c.processed} file(s)")]
+        rows = [(tr("Total runtime:"), ui.format_duration(c.elapsed)),
+                (tr("Converted:"), tr("{n} file(s)", n=c.processed))]
         if self.cache.hits:
-            rows.append(("Cache (this scan):", f"{self.cache.hits} file(s)"))
-        rows.append(("Skipped:", f"{c.skipped} file(s)"))
+            rows.append((tr("Cache (this scan):"), tr("{n} file(s)", n=self.cache.hits)))
+        rows.append((tr("Skipped:"), tr("{n} file(s)", n=c.skipped)))
         if c.discarded:
-            rows.append(("Discarded (larger):", f"{c.discarded} file(s)"))
+            rows.append((tr("Discarded (larger):"), tr("{n} file(s)", n=c.discarded)))
         if c.suspect:
-            rows.append(("Picture suspicious:", f"{c.suspect} file(s)"))
+            rows.append((tr("Picture suspicious:"), tr("{n} file(s)", n=c.suspect)))
         if c.collision:
-            rows.append(("Name conflict:", f"{c.collision} file(s)"))
-        rows.append(("Failed:", f"{c.failed} file(s)"))
+            rows.append((tr("Name conflict:"), tr("{n} file(s)", n=c.collision)))
+        rows.append((tr("Failed:"), tr("{n} file(s)", n=c.failed)))
         return rows
 
     # shared helpers for workers
@@ -302,17 +306,19 @@ class BatchStage:
             number += 1
             dest = folder / f"{stem}_{number}.{ext}"
         if number:
-            ui.say("NAME", S.CYAN, f"'{first.name}' is a different picture: '{src.name}' -> '{dest.name}'")
+            ui.say("NAME", S.CYAN, tr("'{name}' is a different picture: '{name2}' -> '{result}'",
+                                      name=first.name, name2=src.name, result=dest.name))
         return dest
 
     def fail(self, src: Path, reason: str) -> FileResult:
         log.file(self.tag, "ERROR", src)
-        ui.say("ERROR", S.RED, f"{reason}: '{src.name}' (original kept)", err=True)
+        ui.say("ERROR", S.RED, tr("{reason}: '{name}' (original kept)", reason=reason, name=src.name), err=True)
         return FileResult(Kind.FAIL)
 
     def conflict(self, src: Path, message: str) -> FileResult:
         log.file(self.tag, "CONFLICT", src)
-        ui.say("CONFLICT", S.YELLOW, f"'{src.name}': {message}, original kept.", err=True)
+        ui.say("CONFLICT", S.YELLOW, tr("'{name}': {message}, original kept.", name=src.name, message=message),
+                                        err=True)
         return FileResult(Kind.COLLISION)
 
     def remove_original(self, src: Path, kept: Path) -> None:
@@ -340,14 +346,15 @@ class BatchStage:
         except proc.Stopped:
             return FileResult(Kind.STOPPED), None
         except proc.ToolMissing as exc:
-            self.fail(src, "conversion failed")
+            self.fail(src, tr("conversion failed"))
             return FileResult(Kind.FAIL), exc.tool
         except safety.Failed as exc:
             return self.fail(src, str(exc)), None
         except safety.Conflict as exc:
             return self.conflict(src, str(exc)), None
         except Exception as exc:  # noqa: BLE001 - any bug ends this file, keeps the original
-            return self.fail(src, f"unexpected error ({type(exc).__name__}: {exc})"), None
+            return self.fail(src, tr("unexpected error ({kind}: {error})",
+                                     kind=type(exc).__name__, error=exc)), None
 
     def run(self) -> int:
         ctx = self.ctx
@@ -383,9 +390,9 @@ class BatchStage:
         self.cache.merge_subfolders(ctx.work_dir, ctx.source, s.include_hidden)
         self.cache.relocate(ctx.source, self.files)
         if not s.use_cache:
-            ui.say("CACHE", S.CYAN, "Ignored for this run: every file is checked again.")
+            ui.say("CACHE", S.CYAN, tr("Ignored for this run: every file is checked again."))
         elif not s.cache_write:
-            ui.say("CACHE", S.CYAN, "This run's results are not remembered.")
+            ui.say("CACHE", S.CYAN, tr("This run's results are not remembered."))
 
         interrupted = False
         fatal: str | None = None
@@ -411,12 +418,13 @@ class BatchStage:
                     self.counters.add(result)
                     if missing_tool and fatal is None:
                         fatal = missing_tool
-                        ui.say("FATAL", S.RED, f"{missing_tool} not found. Aborting the batch.", err=True)
+                        ui.say("FATAL", S.RED, tr("{tool} not found. Aborting the batch.",
+                                                  tool=missing_tool), err=True)
         except KeyboardInterrupt:
             interrupted = True
             with proc.shielded():
                 ui.out()
-                ui.say("ABORT", S.RED, f"{self.label} conversion stopped.")
+                ui.say("ABORT", S.RED, tr(self.stopped))
                 proc.stop_all()
                 for fut in pending:
                     result, _ = fut.result()
@@ -436,12 +444,12 @@ class BatchStage:
             stats.unlink(missing_ok=True)
         if ctx.dry_run:
             ui.out()
-            ui.say("DRY-RUN", S.CYAN, f"{self.counters.dry} {self.dry_noun} would be converted, "
-                                      f"{self.counters.skipped} skipped.")
+            ui.say("DRY-RUN", S.CYAN, tr("{n} {files} would be converted, {skipped} skipped.",
+                                         n=self.counters.dry, files=tr(self.dry_noun), skipped=self.counters.skipped))
             return RC_OK
         if fatal:
             ui.out()
-            ui.say("ABORT", S.RED, "Batch stopped: a required encoder is missing.", err=True)
+            ui.say("ABORT", S.RED, tr("Batch stopped: a required encoder is missing."), err=True)
         self.print_summary()
         self.trash.resolve()
         if fatal:
@@ -454,13 +462,13 @@ class BatchStage:
         if c.processed and c.orig_bytes:
             saved = c.orig_bytes - c.new_bytes
             pct = ui.pct_change(c.orig_bytes, c.new_bytes)
-            footer = [("Size before:", ui.format_bytes(c.orig_bytes)),
-                      ("Size after:", ui.format_bytes(c.new_bytes))]
+            footer = [(tr("Size before:"), ui.format_bytes(c.orig_bytes)),
+                      (tr("Size after:"), ui.format_bytes(c.new_bytes))]
             if saved > 0:
-                footer.append(("Total saved:", f"-{ui.format_bytes(saved)} ({pct}%)", S.GREEN))
+                footer.append((tr("Total saved:"), f"-{ui.format_bytes(saved)} ({pct}%)", S.GREEN))
             else:
-                footer.append(("Increase:", f"+{ui.format_bytes(-saved)} (+{pct}%)", S.YELLOW))
-        ui.box(self.title, self.summary_rows(), S.BLUE, footer=footer or None)
+                footer.append((tr("Increase:"), f"+{ui.format_bytes(-saved)} (+{pct}%)", S.YELLOW))
+        ui.box(tr(self.title), self.summary_rows(), S.BLUE, footer=footer or None)
         log.line(self.tag, f"summary: {c.processed} converted, {c.skipped} skipped, "
                            f"{c.discarded} discarded, {c.failed} failed, "
                            f"{ui.format_bytes(c.orig_bytes)} -> {ui.format_bytes(c.new_bytes)}")

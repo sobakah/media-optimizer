@@ -31,6 +31,7 @@ from ..journal import journal
 from ..runlog import log
 from ..ui import StyleUI as S
 from .base import BatchStage, FileResult, Kind, verify_image, nonempty
+from ..i18n import mark, tr
 
 WEBP_METHOD = 6
 TAKE_OVER = ("webp", "jxl", "gif")      # already efficient, only misnamed
@@ -38,8 +39,8 @@ TAKE_OVER = ("webp", "jxl", "gif")      # already efficient, only misnamed
 
 class ImageStage(BatchStage):
     tag = "img"
-    label = "image"
-    title = "IMAGE SUMMARY"
+    stopped = mark("image conversion stopped.")
+    title = mark("IMAGE SUMMARY")
     stats_name = ".img_stats.json"
     pending_name = ".img_pending_deletes.txt"
     leftovers = ["jxl", "webp"]
@@ -52,10 +53,10 @@ class ImageStage(BatchStage):
         s = self.s
         missing = proc.missing("cjxl", "cwebp")
         if missing:
-            ui.say("MISSING", S.RED, f"Required programs not found: {' '.join(missing)}", err=True)
+            ui.say("MISSING", S.RED, tr("Required programs not found: {names}", names=' '.join(missing)), err=True)
             return 1
         if s.img_copy_metadata == "always" and not proc.which("exiftool"):
-            ui.say("MISSING", S.RED, "img_copy_metadata always needs exiftool, which was not found.",
+            ui.say("MISSING", S.RED, tr("img_copy_metadata always needs exiftool, which was not found."),
                    err=True)
             return 1
         self.want_metadata = s.img_copy_metadata != "never" and proc.which("exiftool") is not None
@@ -66,9 +67,10 @@ class ImageStage(BatchStage):
         help_text = proc.run(["cjxl", "-h", "-v", "-v", "-v"], merge_stderr=True).stdout
         self.cjxl_meta = ["--compress_boxes=0"] if "--compress_boxes" in help_text else []
         if s.img_target == "webp":
-            ui.say("IMAGES", S.CYAN, f"target: WebP (JPEG lossy at q{s.img_webp_quality}, PNG {s.png_mode})")
+            ui.say("IMAGES", S.CYAN, tr("target: WebP (JPEG lossy at q{quality}, PNG {png_mode})",
+                                        quality=s.img_webp_quality, png_mode=s.png_mode))
         if self.ctx.dry_run:
-            ui.say("DRY-RUN", S.CYAN, "Nothing will be written or deleted.")
+            ui.say("DRY-RUN", S.CYAN, tr("Nothing will be written or deleted."))
         return None
 
     def files(self) -> Iterator[Path]:
@@ -98,10 +100,11 @@ class ImageStage(BatchStage):
             if real in TAKE_OVER:
                 return self._take_over(src, real, folder, stem)
             if real not in ("jpg", "png"):
-                raise safety.Failed(f"not a JPEG or PNG ({files.describe(src)})")
+                raise safety.Failed(tr("not a JPEG or PNG ({kind})", kind=files.describe(src)))
             if real != ext and ctx.output is not None:
                 ui.say("CORRECTED", S.MAGENTA,
-                       f"'{src.name}' is actually {real}, converted as such, source unchanged")
+                       tr("'{name}' is actually {real}, converted as such, source unchanged",
+                          name=src.name, real=real))
             try:
                 result = self._encode(src, real, dest, orig, claim)
             except safety.Failed as exc:
@@ -151,15 +154,18 @@ class ImageStage(BatchStage):
             try:
                 shutil.copy2(src, target)
             except OSError as exc:
-                raise safety.Failed(f"could not copy to '{target}' ({exc.strerror})") from None
+                raise safety.Failed(tr("could not copy to '{target}' ({error})", target=target,
+                                       error=exc.strerror)) from None
             journal.copied(src, target, "take_over")
-            ui.say("CORRECTED", S.MAGENTA, f"'{src.name}' is {real} -> target '{target.name}', source unchanged")
+            ui.say("CORRECTED", S.MAGENTA, tr("'{name}' is {real} -> target '{result}', source unchanged",
+                                              name=src.name, real=real, result=target.name))
         else:
             target = files.unique_name(src.parent, stem, real)
             try:
                 safety.move_no_replace(src, target)
             except OSError as exc:
-                raise safety.Failed(f"could not rename to '{target.name}' ({exc.strerror})") from None
+                raise safety.Failed(tr("could not rename to '{result}' ({error})",
+                                       result=target.name, error=exc.strerror)) from None
             journal.renamed(src, target, "take_over")
             self._still_chosen(src, target)
             ui.say("CORRECTED", S.MAGENTA, f"'{src.name}' is {real} -> '{target.name}'")
@@ -170,7 +176,8 @@ class ImageStage(BatchStage):
         """A known limitation, not an error: skipped with the reason, so it
         does not fail every run again."""
         log.file(self.tag, "UNSUPPORTED", src)
-        ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': {reason}, original kept.", err=True)
+        ui.say("UNSUPPORTED", S.YELLOW, tr("'{name}': {reason}, original kept.", name=src.name, reason=reason),
+                                           err=True)
         return FileResult(Kind.SKIP, cache="unsupported")
 
     def _encode(self, src: Path, real: str, dest: Path, orig: int, claim: safety.Claim) -> FileResult:
@@ -178,9 +185,9 @@ class ImageStage(BatchStage):
         tmp = claim.temp()
         if s.img_target == "webp":
             if real == "png" and files.animated_png(src):
-                return self._unsupported(src, "animated PNG, which cwebp would turn into a still")
+                return self._unsupported(src, tr("animated PNG, which cwebp would turn into a still"))
             if real == "jpg" and files.motion_photo(src):
-                return self._unsupported(src, "motion photo, whose video a WebP can't hold")
+                return self._unsupported(src, tr("motion photo, whose video a WebP can't hold"))
             cmd = ["cwebp", "-quiet", "-m", str(WEBP_METHOD), "-metadata", "all"]
             if real == "png" and s.png_mode == "lossless":
                 cmd += ["-lossless", "-z", "9"]
@@ -221,40 +228,41 @@ class ImageStage(BatchStage):
             # Anything else (truncated, damaged) stays a failure.
             info = files.jpeg_info(src)
             if info is not None and info.components == 4:
-                return self._unsupported(src, f"CMYK JPEG, {cmd[0]} cannot convert it")
+                return self._unsupported(src, tr("CMYK JPEG, {tool} cannot convert it", tool=cmd[0]))
             if info is not None and info.arithmetic and cmd[0] == "cjxl":
-                return self._unsupported(src, "arithmetic-coded JPEG, cjxl cannot convert it")
+                return self._unsupported(src, tr("arithmetic-coded JPEG, cjxl cannot convert it"))
             # cjxl keeps what follows the picture, up to about 4 MB (0.11).
             if files.motion_photo(src):
-                return self._unsupported(src, "motion photo with a video too large for cjxl")
+                return self._unsupported(src, tr("motion photo with a video too large for cjxl"))
             # A sound JPEG can still be refused: cjxl's lossless mode turned down
             # progressive files that send DC in three steps, which read fine elsewhere.
             if files.decodes(src):
-                raise safety.Failed(f"{cmd[0]} cannot convert this JPEG, but the file reads fine: "
-                                    "an unusual variant, not damage")
-            raise safety.Failed("JPEG is damaged, it could not be read to its end")
+                raise safety.Failed(tr("{tool} cannot convert this JPEG, but the file reads fine: an unusual "
+                                       "variant, not damage",
+                                       tool=cmd[0]))
+            raise safety.Failed(tr("JPEG is damaged, it could not be read to its end"))
 
         # A PNG cjxl cannot handle: lossless WebP including metadata.
         if s.img_target == "jxl":
             if files.animated_png(src):
-                raise safety.Failed("conversion failed (an animated PNG, so not tried as WebP)")
+                raise safety.Failed(tr("conversion failed (an animated PNG, so not tried as WebP)"))
             wdest = dest.with_suffix(".webp")
             if wdest.exists():
                 # Most likely this fallback's own output from an earlier run
                 # with the original kept: a CONFLICT on every run, after
                 # another failed cjxl each time. Remembered instead.
-                ui.say("SKIPPED", S.YELLOW, f"'{src.name}': JXL failed, '{wdest.name}' already exists, "
-                                            "original kept.")
+                ui.say("SKIPPED", S.YELLOW, tr("'{name}': JXL failed, '{result}' already exists, original kept.",
+                                               name=src.name, result=wdest.name))
                 log.file(self.tag, "SKIPPED", src)
                 return FileResult(Kind.SKIP, cache="jxl-failed")
-            ui.say("FALLBACK", S.YELLOW, f"'{src.name}' failed -> trying WebP...")
+            ui.say("FALLBACK", S.YELLOW, tr("'{name}' failed -> trying WebP...", name=src.name))
             wtmp = claim.temp(wdest)
             cmd = ["cwebp", "-quiet", "-lossless", "-z", "9", "-m", str(WEBP_METHOD), "-metadata", "all",
                    str(src), "-o", str(wtmp)]
             if proc.run(cmd).ok and nonempty(wtmp):
                 return self._finish(claim, src, real, wtmp, wdest, orig, "[PNG->WEBP]",
                                     _webp_keeps_pixels(src))
-        raise safety.Failed("conversion failed")
+        raise safety.Failed(tr("conversion failed"))
 
     def _finish(self, claim: safety.Claim, src: Path, real: str, tmp: Path, dest: Path, orig: int,
                 label: str, lossless: bool) -> FileResult:
@@ -266,15 +274,15 @@ class ImageStage(BatchStage):
             res = proc.run(["exiftool", "-m", "-overwrite_original", "-quiet", "-quiet",
                             "-tagsFromFile", str(src), "-all", str(tmp)])
             if not res.ok:
-                raise safety.Failed("could not copy metadata (exiftool)")
+                raise safety.Failed(tr("could not copy metadata (exiftool)"))
 
         if not verify_image(tmp, self.s.verify_deep):
-            raise safety.Failed("output not verifiable")
+            raise safety.Failed(tr("output not verifiable"))
 
         new = tmp.stat().st_size
         if self.s.img_discard_if_larger and orig > 0 and new >= orig:
             log.file(self.tag, "DISCARDED", src, "", orig, new)
-            ui.say("DISCARDED", S.YELLOW, f"'{src.name}': result would be larger, original kept.")
+            ui.say("DISCARDED", S.YELLOW, tr("'{name}': result would be larger, original kept.", name=src.name))
             return FileResult(Kind.DISCARD, cache="discarded")
 
         before = claim.commit(tmp, dest)

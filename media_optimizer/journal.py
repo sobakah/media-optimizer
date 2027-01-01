@@ -36,6 +36,7 @@ from pathlib import Path
 from . import cache, ui
 from .config import NAME, RC_INTERRUPTED, __version__, default_journal_file, user_path
 from .ui import StyleUI as S
+from .i18n import tr
 
 VERSION = 1
 
@@ -145,8 +146,8 @@ class Journal:
             except OSError as exc:
                 if not self.warned:
                     self.warned = True
-                    ui.say("JOURNAL", S.YELLOW, f"cannot write {path} ({exc.strerror}); the run goes on "
-                                                "without it.", err=True)
+                    ui.say("JOURNAL", S.YELLOW, tr("cannot write {path} ({error}); the run goes on without it.",
+                                                   path=path, error=exc.strerror), err=True)
 
 
 def _stat(path: Path) -> Snapshot | None:

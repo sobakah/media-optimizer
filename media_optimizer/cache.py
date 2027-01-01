@@ -64,6 +64,7 @@ from urllib.parse import quote
 
 from . import files, ui
 from .ui import StyleUI as S
+from .i18n import tr
 
 HEADER = "# media-optimizer cache v2"
 ANY = "*"
@@ -218,16 +219,17 @@ def prune(path: Path, remove: set[str]) -> int:
 def announce_convert(paths: list[Path]) -> None:
     """Old caches are converted; what that means, once."""
     entries = sum(1 for p in paths for line in _read_lines(p) if line and not line.startswith("#"))
-    ui.say("CACHE", S.YELLOW, f"{len(paths)} video cache file(s) in the old format ({entries} entries, "
-                              "paths only):")
+    ui.say("CACHE", S.YELLOW, tr("{n} video cache file(s) in the old format ({entries} entries, paths only):",
+                                 n=len(paths), entries=entries))
     for p in paths[:5]:
         ui.out(f"          {p}")
     if len(paths) > 5:
-        ui.out(f"          ... and {len(paths) - 5} more")
-    ui.out("          The new format also stores size, modification time and the settings a result\n"
-           "          depends on, so a replaced file or changed settings are noticed. The old\n"
-           "          files are kept as .v1.bak; the Bash version cannot read the new format.")
-    ui.out(f"          {S.CYAN}Converting.{S.RESET}")
+        ui.out("          ... " + tr("and {n} more", n=len(paths) - 5))
+    ui.out("          " + tr("The new format also stores size, modification time and the settings a "
+                             "result\n          depends on, so a replaced file or changed settings are noticed. "
+                             "The old\n          files are kept as .v1.bak; the Bash version cannot read the new "
+                             "format."))
+    ui.out(f"          {S.CYAN}" + tr("Converting.") + f"{S.RESET}")
 
 
 @dataclass
@@ -416,8 +418,8 @@ class StageCache:
                 taken += n
                 caches += 1
         if taken and not self.read_only:
-            ui.say("CACHE", S.CYAN, f"{taken} entries taken over from {caches} {self.path.name} file(s) "
-                                    "in subfolders.")
+            ui.say("CACHE", S.CYAN, tr("{taken} entries taken over from {caches} {name} file(s) in subfolders.",
+                                       taken=taken, caches=caches, name=self.path.name))
 
     def relocate(self, source: Path, candidates: Callable[[], Iterable[Path]]) -> None:
         """Entries follow files that were moved or copied into *source*: a
@@ -452,9 +454,10 @@ class StageCache:
         if self.read_only:
             return
         if moved:
-            ui.say("CACHE", S.CYAN, f"{self.path.name}: {moved} moved file(s) recognised by name, size and time.")
+            ui.say("CACHE", S.CYAN, tr("{name}: {moved} moved file(s) recognised by name, size and time.",
+                                       name=self.path.name, moved=moved))
         if stale:
-            ui.say("CACHE", S.CYAN, f"{self.path.name}: {stale} stale entries removed.")
+            ui.say("CACHE", S.CYAN, tr("{name}: {stale} stale entries removed.", name=self.path.name, stale=stale))
 
     def _pick(self, found: list[Entry]) -> Entry | None:
         """The entry a moved file takes: one for this stage's settings if

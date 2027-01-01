@@ -32,6 +32,7 @@ from ..runlog import log
 from ..ui import StyleUI as S
 from .base import Context
 from .video import BROKEN_LIST, CACHE_NAME, VideoStage, migrate_name, target_extension
+from ..i18n import tr
 
 RC_FINDINGS = 1                         # so a caller can react; not an error
 BAD = ("UNREADABLE", "DURATION", "VISUAL")
@@ -99,16 +100,19 @@ class VerifyStage:
         if not duration.ok:
             src_d = "?" if duration.source is None else f"{duration.source:.2f}"
             out_d = "?" if duration.output is None else f"{duration.output:.2f}"
-            ui.say("DURATION", S.RED, f"   {rel}  (original {src_d}s, output {out_d}s, tolerance "
-                                      f"{s.duration_tolerance_pct:g}%)", err=True)
+            ui.say("DURATION", S.RED, "   " + tr("{rel}  (original {source}s, output {output}s, tolerance "
+                                                 "{tolerance}%)",
+                                                 rel=rel, source=src_d, output=out_d,
+                                                 tolerance=f"{s.duration_tolerance_pct:g}"), err=True)
             return Check("DURATION", out, src, sure)
         if s.check_visual:
             # Mirrored below keep_dir: a/v.mp4 and b/v.mp4 overwrote each other's stills.
             keep = self.keep_dir / rel.parent if self.keep_dir is not None else None
             visual = media.verify_visual(src, out, s.visual_psnr_min, s.visual_samples, keep)
             if not visual.ok:
-                ui.say("PICTURE?", S.YELLOW, f"    {rel}  (best {visual.best_text} dB; samples: "
-                                             f"{visual.samples or 'none'})", err=True)
+                ui.say("PICTURE?", S.YELLOW, "    " + tr("{rel}  (best {db} dB; samples: {samples})",
+                                                         rel=rel, db=visual.best_text,
+                                                         samples=visual.samples or tr("none")), err=True)
                 return Check("VISUAL", out, src, sure)
         ui.out(f"{S.GREEN}[OK]{S.RESET}       {rel}")
         return Check("OK", out, src)
@@ -116,7 +120,7 @@ class VerifyStage:
     def run(self) -> int:
         missing = proc.missing("ffmpeg", "ffprobe")
         if missing:
-            ui.say("MISSING", S.RED, f"Required programs not found: {' '.join(missing)}", err=True)
+            ui.say("MISSING", S.RED, tr("Required programs not found: {names}", names=' '.join(missing)), err=True)
             return 1
         if not self.fix or self.ctx.dry_run:
             return self._run()
@@ -137,28 +141,29 @@ class VerifyStage:
     def _run(self) -> int:
         s, ctx = self.s, self.ctx
         if not s.check_visual and self.keep_dir is not None:
-            ui.say("NOTE", S.YELLOW, "--keep-samples has no effect without the picture comparison.", err=True)
+            ui.say("NOTE", S.YELLOW, tr("--keep-samples has no effect without the picture comparison."), err=True)
             self.keep_dir = None
         migrate_name(self.output / ".defekte_videos.txt", self.output / BROKEN_LIST, ctx.dry_run)
         broken_list = self.output / BROKEN_LIST
         self.known.load()
 
-        ui.banner("OUTPUT CHECK (VIDEO)")
-        picture = "off"
+        ui.banner(tr("OUTPUT CHECK (VIDEO)"))
+        picture = tr("off")
         if s.check_visual:
-            picture = f"{s.visual_psnr_min:g} dB, {s.visual_samples} samples"
+            picture = tr("{limit} dB, {n} samples", limit=f"{s.visual_psnr_min:g}", n=s.visual_samples)
             if self.keep_dir:
-                picture += f", stills -> {self.keep_dir}"
-        ui.out(f"  Source: {ctx.source}\n  Target: {self.output}\n"
-               f"  picture check: {picture}, runtime tolerance {s.duration_tolerance_pct:g}%, "
-               f"{s.workers()} workers\n")
+                picture += tr(", stills -> {keep_dir}", keep_dir=self.keep_dir)
+        ui.out("  " + tr("Source: {source}\n  Target: {output}\n  picture check: {picture}, runtime tolerance "
+                         "{tolerance}%, {workers} workers",
+                         source=ctx.source, output=self.output, picture=picture,
+                         tolerance=f"{s.duration_tolerance_pct:g}", workers=s.workers()) + "\n")
 
         match = files.extension_matcher(s.video_extensions, exclude_parts=True)
         outputs = list(files.find_files(self.output, match, include_hidden=s.include_hidden))
         if not outputs:
-            ui.out("No matching video files found in the target directory.")
+            ui.out(tr("No matching video files found in the target directory."))
             return RC_OK
-        ui.out(f"  checking {len(outputs)} file(s)...\n")
+        ui.out("  " + tr("checking {n} file(s)...", n=len(outputs)) + "\n")
 
         results: list[Check] = []
         pool = ThreadPoolExecutor(max_workers=s.workers(), thread_name_prefix="verify")
@@ -172,7 +177,7 @@ class VerifyStage:
         except KeyboardInterrupt:
             with proc.shielded():
                 ui.out()
-                ui.say("ABORT", S.RED, "check stopped, nothing was changed.")
+                ui.say("ABORT", S.RED, tr("check stopped, nothing was changed."))
                 for fut in futures:
                     fut.cancel()
                 proc.stop_all()
@@ -182,20 +187,20 @@ class VerifyStage:
 
         count = {k: sum(1 for r in results if r.status == k) for k in ("OK", "VISUAL", "DURATION",
                                                                      "UNREADABLE", "NOSRC")}
-        ui.box("RESULT", [("Fine:", f"{count['OK']} file(s)"),
-                          ("Picture suspicious:", f"{count['VISUAL']} file(s)"),
-                          ("Runtime mismatch:", f"{count['DURATION']} file(s)"),
-                          ("Unreadable:", f"{count['UNREADABLE']} file(s)"),
-                          ("No original:", f"{count['NOSRC']} file(s)")], S.BLUE)
+        ui.box(tr("RESULT"), [(tr("Fine:"), tr("{n} file(s)", n=count['OK'])),
+                          (tr("Picture suspicious:"), tr("{n} file(s)", n=count['VISUAL'])),
+                          (tr("Runtime mismatch:"), tr("{n} file(s)", n=count['DURATION'])),
+                          (tr("Unreadable:"), tr("{n} file(s)", n=count['UNREADABLE'])),
+                          (tr("No original:"), tr("{n} file(s)", n=count['NOSRC']))], S.BLUE)
         if count["NOSRC"]:
             ui.out()
-            ui.say("NOTE", S.YELLOW, f"{count['NOSRC']} output(s) without a matching original. They are left")
-            ui.out("          untouched, since there is nothing to compare or regenerate.")
+            ui.say("NOTE", S.YELLOW, tr("{n} output(s) without a matching original. They are left\n          untouched, "
+                                        "since there is nothing to compare or regenerate.", n=count['NOSRC']))
 
         bad = [r for r in results if r.status in BAD]
         if not bad:
             ui.out()
-            ui.say("DONE", S.GREEN, "No broken files found.")
+            ui.say("DONE", S.GREEN, tr("No broken files found."))
             if not ctx.dry_run:
                 broken_list.unlink(missing_ok=True)
             return RC_OK
@@ -203,8 +208,9 @@ class VerifyStage:
         unsure = [r for r in bad if not r.sure]
         if self.fix and unsure:
             ui.out()
-            ui.say("NOTE", S.YELLOW, f"{len(unsure)} file(s) stay: their modification time is not their original's,")
-            ui.out("          so they may come from another video. Delete them yourself if they are broken:")
+            ui.say("NOTE", S.YELLOW, tr("{n} file(s) stay: their modification time is not their original's,\n          so "
+                                        "they may come from another video. Delete them yourself if they are broken:",
+                                        n=len(unsure)))
             for r in unsure:
                 ui.out(f"            {r.out}")
             bad = [r for r in bad if r.sure]
@@ -212,22 +218,24 @@ class VerifyStage:
                 return RC_FINDINGS
         originals = sorted({str(r.src) for r in bad})
         if ctx.dry_run:
-            ui.out(f"\n{S.BOLD}{len(bad)} broken file(s).{S.RESET} Dry run: nothing was written or deleted.")
+            ui.out(f"\n{S.BOLD}" + tr("{n} broken file(s).{reset} Dry run: nothing was written or deleted.",
+                                      n=len(bad), reset=S.RESET))
             if self.fix:
                 for r in bad:
-                    ui.say("DRY-RUN", S.CYAN, f"would delete {r.out.relative_to(self.output)}")
+                    ui.say("DRY-RUN", S.CYAN, tr("would delete {path}", path=r.out.relative_to(self.output)))
             return RC_FINDINGS
         broken_list.write_text("".join(f"{p}\n" for p in originals), encoding="utf-8",
                                errors="surrogateescape")
-        ui.out(f"\n{S.BOLD}{len(bad)} broken file(s).{S.RESET} List of affected originals: {broken_list}")
+        ui.out(f"\n{S.BOLD}" + tr("{n} broken file(s).{reset} List of affected originals: {broken_list}",
+                                  n=len(bad), reset=S.RESET, broken_list=broken_list))
 
         if not self.fix:
             ui.out()
-            ui.say("IMPORTANT", S.YELLOW, "A low PSNR is a suspicion, not proof. First play back a few")
-            ui.out("          of the reported files yourself. Store the compared stills\n"
-                   "          with: --keep-samples /tmp/samples\n\n"
-                   "Nothing changed. Repair only after checking yourself:\n"
-                   f"  media-optimizer verify {_q(ctx.source)} {_q(self.output)} --fix --run")
+            ui.say("IMPORTANT", S.YELLOW, tr("A low PSNR is a suspicion, not proof. First play back a few\n          of the "
+                                             "reported files yourself. Store the compared stills\n          with: "
+                                             "--keep-samples /tmp/samples"))
+            ui.out("\n" + tr("Nothing changed. Repair only after checking yourself:\n  media-optimizer verify "
+                             "{source} {target} --fix --run", source=_q(ctx.source), target=_q(self.output)))
             return RC_FINDINGS
 
         return self._repair(bad, set(originals), broken_list)
@@ -265,21 +273,23 @@ class VerifyStage:
         for path in caches:
             pruned += cache.prune(path, originals)       # either format, keeps a .bak
         if caches:
-            ui.out(f"\n  {removed} output(s) deleted, {pruned} cache entry/entries removed.")
+            ui.out("\n  " + tr("{removed} output(s) deleted, {pruned} cache entry/entries removed.",
+                               removed=removed, pruned=pruned))
             if len(caches) == 1:
-                ui.out(f"  Cache backup: {caches[0]}.bak")
+                ui.out("  " + tr("Cache backup: {path}.bak", path=caches[0]))
             else:
-                ui.out(f"  Cache backups: {caches[0]}.bak (and {len(caches) - 1} more next to each cache)")
+                ui.out("  " + tr("Cache backups: {path}.bak (and {n} more next to each cache)",
+                                 path=caches[0], n=len(caches) - 1))
         else:
-            ui.out(f"\n  {removed} output(s) deleted. No cache present.")
+            ui.out("\n  " + tr("{n} output(s) deleted. No cache present.", n=removed))
         log.line("verify", f"fix: {removed} output(s) deleted, {pruned} cache entries removed")
 
         if not self.run_repair:
-            ui.out("\nRegenerate now with:\n"
-                   f"  media-optimizer video {_q(ctx.source)} {_q(self.output)} --from-list {_q(broken_list)}")
+            ui.out("\n" + tr("Regenerate now with:\n  media-optimizer video {source} {target} --from-list {list}",
+                             source=_q(ctx.source), target=_q(self.output), list=_q(broken_list)))
             return RC_OK
 
-        ui.out(f"\n{S.CYAN}▶ Regenerating {len(originals)} file(s) from the list...{S.RESET}")
+        ui.out(f"\n{S.CYAN}▶ " + tr("Regenerating {n} file(s) from the list...", n=len(originals)) + f"{S.RESET}")
         self.lock.release()                 # the video stage takes it itself
         # --from-list instead of a full rerun: only what was reported as
         # broken is repeated, no scan over unrelated files.
@@ -291,11 +301,12 @@ class VerifyStage:
         archive = self.output / f".broken_videos.done-{time.strftime('%Y%m%d-%H%M%S')}.txt"
         try:
             broken_list.rename(archive)
-            ui.out(f"\n  List of broken videos archived as {archive.name}")
+            ui.out("\n  " + tr("List of broken videos archived as {name}", name=archive.name))
         except OSError:
             pass
-        ui.out(f"\n{S.BOLD}Regeneration finished. Check again with:{S.RESET}\n"
-               f"  media-optimizer verify {_q(ctx.source)} {_q(self.output)}")
+        ui.out(f"\n{S.BOLD}" + tr("Regeneration finished. Check again with:{reset}\n  media-optimizer verify "
+                                  "{source} {target}",
+                                  reset=S.RESET, source=_q(ctx.source), target=_q(self.output)))
         return rc
 
 

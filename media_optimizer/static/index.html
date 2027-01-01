@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="@language@">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,10 +7,11 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/base.css">
 <link rel="stylesheet" href="/static/style.css">
+<script type="application/json" id="catalogue">@catalogue@</script>
 <script type="module" src="/static/app.js"></script>
 </head>
 <body>
 <div id="app"></div>
-<noscript>media-optimizer's page needs JavaScript.</noscript>
+<noscript>{{media-optimizer's page needs JavaScript.}}</noscript>
 </body>
 </html>

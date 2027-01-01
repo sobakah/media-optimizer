@@ -1,0 +1,3639 @@
+# German translation of media-optimizer, worded like lyrembed's and keepbest's: "Sie", German
+# quotation marks, a no-break space before an ellipsis that follows a word. Lauf (run), Stufe
+# (stage), umwandeln (convert), Ergebnis (output), Vorschau (preview on the page), Probelauf (dry
+# run), am selben Ort (in place), Vorlage (preset), Vorgaben (defaults), auffällig (suspicious),
+# gerettet (salvaged), Protokoll (log), Papierkorb (trash). Names of settings, options and their
+# values stay. In the terminal's boxes a label has at most 21 columns; the cards' lines are aligned.
+msgid ""
+msgstr ""
+"Language: de\n"
+"X-Language-Name: Deutsch\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: animated_webp.py
+msgid "one frame"
+msgstr "ein Bild"
+
+#: animated_webp.py
+msgid "{n} frames, all the same picture"
+msgstr "{n} Bilder, alle gleich"
+
+#: animated_webp.py
+msgid "WebP conversion stopped."
+msgstr "Umwandlung der WebPs abgebrochen."
+
+#: animated_webp.py
+msgid "WEBP TO AVIF SUMMARY"
+msgstr "ZUSAMMENFASSUNG: WEBP ZU AVIF"
+
+#: animated_webp.py
+msgid "WebP(s)"
+msgstr "WebP(s)"
+
+#: animated_webp.py orchestrator.py stages/clips.py stages/images.py stages/verify.py stages/video.py
+msgid "Required programs not found: {names}"
+msgstr "Diese Programme fehlen: {names}"
+
+#: animated_webp.py stages/clips.py
+msgid "No AV1 encoder (libsvtav1 or libaom-av1) in ffmpeg."
+msgstr "ffmpeg hat keinen AV1-Encoder (libsvtav1 oder libaom-av1)."
+
+#: animated_webp.py
+msgid "This ffmpeg can't decode animated WebP (9.0 can)."
+msgstr "Dieses ffmpeg kann animierte WebPs nicht lesen (ab 9.0 geht es)."
+
+#: animated_webp.py
+msgid "not in the journal"
+msgstr "nicht im Journal"
+
+#: animated_webp.py
+msgid "many colours"
+msgstr "viele Farben"
+
+#: animated_webp.py
+msgid "lossy"
+msgstr "verlustbehaftet"
+
+#: animated_webp.py
+msgid "transparent"
+msgstr "durchsichtig"
+
+#: animated_webp.py
+msgid "has EXIF or XMP"
+msgstr "hat EXIF oder XMP"
+
+#: animated_webp.py
+msgid "{name}.avif exists"
+msgstr "{name}.avif gibt es schon"
+
+#: animated_webp.py
+msgid "{count} frames instead of {n}"
+msgstr "{count} Bilder statt {n}"
+
+#: animated_webp.py
+msgid "runs {duration} s instead of {total} s"
+msgstr "läuft {duration} s statt {total} s"
+
+#: animated_webp.py
+msgid "picture check: {samples}"
+msgstr "Bildprüfung: {samples}"
+
+#: animated_webp.py
+msgid "nothing compared"
+msgstr "nichts verglichen"
+
+#: animated_webp.py
+msgid "narrower than {width} px, and no libaom-av1"
+msgstr "schmaler als {width} px, und libaom-av1 fehlt"
+
+#: animated_webp.py stages/base.py stages/clips.py stages/gifs.py stages/images.py
+msgid "conversion failed"
+msgstr "Umwandlung fehlgeschlagen"
+
+#: animated_webp.py
+msgid "'{name}': AVIF would be {size} larger, WebP kept."
+msgstr "„{name}“: Das AVIF wäre {size} größer, das WebP bleibt."
+
+#: animated_webp.py
+msgid "not kept, {problem}"
+msgstr "nicht behalten, {problem}"
+
+#: animated_webp.py
+msgid "'{name}' -> '{result}'  ({size}, {pct}%, picture {picture} dB)"
+msgstr "„{name}“ -> „{result}“  ({size}, {pct} %, Bild {picture} dB)"
+
+#: animated_webp.py
+msgid "and {n} more (--verbose lists them)"
+msgstr "und {n} weitere (--verbose zeigt alle)"
+
+#: animated_webp.py
+msgid "{n} animated WebP(s) came from GIFs: {by_journal} by the journal, {by_look} by their look."
+msgstr ""
+"{n} animierte WebP(s) stammen von GIFs: {by_journal} laut Journal, {by_look} dem Aussehen nach."
+
+#: animated_webp.py
+msgid "journal"
+msgstr "Journal"
+
+#: animated_webp.py
+msgid "look"
+msgstr "Aussehen"
+
+#: animated_webp.py
+msgid "{n} more have a GIF's timing, but nothing proves it ({note}):"
+msgstr "{n} weitere haben das Zeitraster eines GIFs, aber nichts belegt es ({note}):"
+
+#: animated_webp.py
+msgid "converted too"
+msgstr "auch umgewandelt"
+
+#: animated_webp.py
+msgid "--include-maybe converts them"
+msgstr "--include-maybe wandelt sie um"
+
+#: animated_webp.py
+msgid "{n} of them stay WebP:"
+msgstr "{n} davon bleiben WebP:"
+
+#: animated_webp.py
+msgid "{n} WebP(s) are labelled animated, but aren't:"
+msgstr "{n} WebP(s) sind als animiert gekennzeichnet, aber nicht animiert:"
+
+#: animated_webp.py
+msgid "{n} WebP(s) could not be read:"
+msgstr "{n} WebP(s) waren nicht lesbar:"
+
+#: animated_webp.py
+msgid "not read"
+msgstr "nicht gelesen"
+
+#: animated_webp.py
+msgid "{n} other animated WebP(s) don't have a GIF's timing and were left alone."
+msgstr ""
+"{n} andere animierte WebP(s) haben nicht das Zeitraster eines GIFs und bleiben unverändert."
+
+#: animated_webp.py cli.py
+msgid "Source directory not found: {source}"
+msgstr "Quellordner nicht gefunden: {source}"
+
+#: cache.py
+msgid "{n} video cache file(s) in the old format ({entries} entries, paths only):"
+msgstr "{n} Video-Cache-Datei(en) im alten Format ({entries} Einträge, nur Pfade):"
+
+#: cache.py orchestrator.py
+msgid "and {n} more"
+msgstr "und {n} weitere"
+
+#: cache.py
+msgid ""
+"The new format also stores size, modification time and the settings a result\n"
+"          depends on, so a replaced file or changed settings are noticed. The old\n"
+"          files are kept as .v1.bak; the Bash version cannot read the new format."
+msgstr ""
+"Das neue Format speichert auch Größe, Änderungszeit und die Einstellungen, von denen\n"
+"          ein Ergebnis abhängt. So fallen ersetzte Dateien und geänderte Einstellungen auf.\n"
+"          Die alten Dateien bleiben als .v1.bak; die Bash-Version kann das neue Format nicht "
+"lesen."
+
+#: cache.py
+msgid "Converting."
+msgstr "Wird umgewandelt."
+
+#: cache.py
+msgid "{taken} entries taken over from {caches} {name} file(s) in subfolders."
+msgstr "{taken} Einträge aus {caches} Datei(en) {name} in Unterordnern übernommen."
+
+#: cache.py
+msgid "{name}: {moved} moved file(s) recognised by name, size and time."
+msgstr "{name}: {moved} verschobene Datei(en) an Name, Größe und Zeit erkannt."
+
+#: cache.py
+msgid "{name}: {stale} stale entries removed."
+msgstr "{name}: {stale} veraltete Einträge entfernt."
+
+#: cli.py
+msgid "Both source and target directory are required."
+msgstr "Quell- und Zielordner sind beide nötig."
+
+#: cli.py orchestrator.py
+msgid "No source directory given."
+msgstr "Kein Quellordner angegeben."
+
+#: cli.py
+msgid "For the folder called {command}: media-optimizer run {command}"
+msgstr "Für den Ordner namens {command}: media-optimizer run {command}"
+
+#: cli.py
+msgid "Target directory not found: {target}"
+msgstr "Zielordner nicht gefunden: {target}"
+
+#: cli.py
+msgid "Source and target are identical. The check is not meant for in-place mode."
+msgstr "Quelle und Ziel sind gleich. Die Prüfung geht nur mit einem eigenen Zielordner."
+
+#: cli.py
+msgid "--return-url must be a page on this computer or one given with --allow-return."
+msgstr ""
+"--return-url muss eine Seite auf diesem Computer oder eine mit --allow-return erlaubte sein."
+
+#: cli.py
+msgid "Cannot listen at {address}: {error}"
+msgstr "{address} ist nicht verfügbar: {error}"
+
+#: cli.py
+msgid "Neither a display nor a terminal for the page: -y runs without it."
+msgstr "Für die Seite fehlt ein Bildschirm oder Terminal; mit -y geht es ohne sie."
+
+#: cli.py
+msgid "Added media-optimizer to the app menu: {entry}"
+msgstr "media-optimizer steht jetzt im App-Menü: {entry}"
+
+#: cli.py
+msgid "It starts: {command}"
+msgstr "Der Eintrag startet: {command}"
+
+#: cli.py
+msgid "Run this again after installing media-optimizer elsewhere (pipx, another checkout)."
+msgstr ""
+"Führen Sie das noch einmal aus, wenn media-optimizer woanders installiert wird (pipx, anderer "
+"Checkout)."
+
+#: cli.py
+msgid "Removed: {paths}"
+msgstr "Entfernt: {paths}"
+
+#: cli.py
+msgid "There was no app-menu entry."
+msgstr "Es gab keinen Eintrag im App-Menü."
+
+#: cli.py
+msgid ""
+"The command 'avif' was renamed to 'clips' (it also writes WebP): media-optimizer clips --help"
+msgstr ""
+"Der Befehl „avif“ heißt jetzt „clips“ (er schreibt auch WebP): media-optimizer clips --help"
+
+#: cli.py
+msgid "Stopped."
+msgstr "Abgebrochen."
+
+#: config.py
+msgid "{rule} (or empty)"
+msgstr "{rule} (oder leer)"
+
+#: config.py
+msgid "a whole number from {low} to {high}"
+msgstr "eine ganze Zahl von {low} bis {high}"
+
+#: config.py
+msgid "a number from {low} to {high}"
+msgstr "eine Zahl von {low} bis {high}"
+
+#: config.py
+msgid "true or false"
+msgstr "true oder false"
+
+#: config.py
+msgid "one of: {words}"
+msgstr "eines von: {words}"
+
+#: config.py
+msgid "a list of words"
+msgstr "eine Liste von Wörtern"
+
+#: config.py
+msgid "a list of folder paths"
+msgstr "eine Liste von Ordnerpfaden"
+
+#: config.py
+msgid "a file path, false (off) or empty (the default file)"
+msgstr "ein Dateipfad, false (aus) oder leer (die Standarddatei)"
+
+#: config.py
+msgid "text"
+msgstr "Text"
+
+#: config.py
+msgid "Parallel workers for images, GIFs, AVIF and checks. null = number of CPU cores."
+msgstr ""
+"Wie viele Bilder, GIFs, AVIFs und Prüfungen gleichzeitig laufen. null = Zahl der CPU-Kerne."
+
+#: config.py
+msgid ""
+"Move originals to the trash after a verified conversion. null = follow the mode: true in place, "
+"false with a target directory."
+msgstr ""
+"Originale nach geprüfter Umwandlung in den Papierkorb verschieben. null = je nach Ziel: am "
+"selben Ort true, mit Zielordner false."
+
+#: config.py
+msgid ""
+"In place, rename 'name_h265.mp4' back to 'name.mp4' once the original is gone. null = follow "
+"the mode like delete_original."
+msgstr ""
+"Am selben Ort „name_h265.mp4“ wieder in „name.mp4“ umbenennen, sobald das Original weg ist. "
+"null = wie bei delete_original."
+
+#: config.py
+msgid "If the trash fails, delete permanently without asking."
+msgstr "Ohne Rückfrage endgültig löschen, wenn der Papierkorb nicht funktioniert."
+
+#: config.py
+msgid "Also process hidden files and folders. Trash and NAS system folders are always skipped."
+msgstr ""
+"Auch versteckte Dateien und Ordner bearbeiten. Papierkörbe und Systemordner von NAS-Geräten "
+"werden immer übersprungen."
+
+#: config.py
+msgid ""
+"Subfolders of the source. ask = choose them on the page (with -y and in the single stages: "
+"include). exclude = only the files directly in the source."
+msgstr ""
+"Unterordner der Quelle. ask = auf der Seite auswählen (mit -y und in den einzelnen Stufen: "
+"include). exclude = nur die Dateien direkt in der Quelle."
+
+#: config.py
+msgid ""
+"Folders left out, relative to the source, e.g. [\"Archive\", \"2019/raw\"]; \".\" = the files "
+"directly in the source. Each entry covers only that folder's own files, not its subfolders. The "
+"page's folder tree fills it for one run."
+msgstr ""
+"Ausgelassene Ordner, relativ zur Quelle, z. B. [\"Archiv\", \"2019/raw\"]; \".\" = die Dateien "
+"direkt in der Quelle. Ein Eintrag gilt nur für die Dateien dieses Ordners, nicht für seine "
+"Unterordner. Der Ordnerbaum der Seite füllt die Liste für einen Lauf."
+
+#: config.py
+msgid "Fully decode every image output before accepting it (slower)."
+msgstr "Jedes fertige Bild vollständig dekodieren, bevor es angenommen wird (langsamer)."
+
+#: config.py
+msgid "Before the run, correct file extensions that do not match the content (in place only)."
+msgstr "Vor dem Lauf Dateiendungen korrigieren, die nicht zum Inhalt passen (nur am selben Ort)."
+
+#: config.py
+msgid ""
+"Remember files that need no work next time: finished videos, and results without an output "
+"(discarded as larger, unsupported, not selected). Each stage has its own cache file; entries "
+"store size, modification time and the settings they depend on. false = check everything again."
+msgstr ""
+"Dateien merken, die beim nächsten Mal keine Arbeit machen: fertige Videos und Dateien ohne "
+"Ergebnis (verworfen, weil größer, nicht unterstützt, nicht ausgewählt). Jede Stufe hat ihre "
+"eigene Cache-Datei; gespeichert werden Größe, Änderungszeit und die maßgeblichen Einstellungen. "
+"false = alles neu prüfen."
+
+#: config.py
+msgid ""
+"Add this run's results to the caches. false = the caches are still read, so files they know are "
+"skipped, but nothing new is remembered: the next run looks at this run's files again."
+msgstr ""
+"Ergebnisse dieses Laufs in die Caches schreiben. false = die Caches werden weiter gelesen und "
+"bekannte Dateien übersprungen, aber nichts Neues gemerkt: Der nächste Lauf sieht sich die "
+"Dateien dieses Laufs wieder an."
+
+#: config.py
+msgid ""
+"Look for a newer media-optimizer at every start, in the background (git asks GitHub, with the "
+"same access as pipx); the page offers it."
+msgstr ""
+"Bei jedem Start im Hintergrund nach einem neueren media-optimizer suchen (git fragt GitHub, mit "
+"demselben Zugang wie pipx); die Seite bietet es an."
+
+#: config.py
+msgid ""
+"The language of the page and of the messages in the terminal. system = the system's language, "
+"or English where there is no translation."
+msgstr ""
+"Die Sprache der Seite und der Meldungen im Terminal. system = die Sprache des Systems, oder "
+"Englisch, wenn es keine Übersetzung gibt."
+
+#: config.py
+msgid "Write the run log."
+msgstr "Das Protokoll der Läufe schreiben."
+
+#: config.py
+msgid ""
+"Path of the run log. null = media-optimizer.log in the project folder (checkout) or the state "
+"folder (installed)."
+msgstr ""
+"Pfad des Protokolls. null = media-optimizer.log im Projektordner (Checkout) oder im "
+"Statusordner (installiert)."
+
+#: config.py
+msgid "The log is renamed to .log.1 at the start of a run once it is larger than this."
+msgstr ""
+"Ist das Protokoll größer als dieser Wert, wird es beim Start eines Laufs in .log.1 umbenannt."
+
+#: config.py
+msgid ""
+"Machine-readable journal of converted, renamed, copied and removed files (JSON Lines), read by "
+"picktag. null = journal.jsonl in the state folder, false = no journal. Independent of the run "
+"log."
+msgstr ""
+"Maschinenlesbares Journal der umgewandelten, umbenannten, kopierten und entfernten Dateien "
+"(JSON Lines), das picktag liest. null = journal.jsonl im Statusordner, false = kein Journal. "
+"Unabhängig vom Protokoll."
+
+#: config.py
+msgid "Target format for JPEG and PNG. jxl keeps JPEG bit-exact; webp re-encodes JPEG lossily."
+msgstr ""
+"Zielformat für JPEG und PNG. jxl erhält JPEGs bitgenau; webp kodiert JPEGs verlustbehaftet neu."
+
+#: config.py
+msgid "Quality for lossy WebP."
+msgstr "Qualität für verlustbehaftetes WebP."
+
+#: config.py
+msgid "Discard an image result that is not smaller than the original."
+msgstr "Ein Bild verwerfen, das nicht kleiner ist als das Original."
+
+#: config.py
+msgid ""
+"Copy PNG metadata with exiftool. auto = when installed, always = refuse to start without it."
+msgstr ""
+"PNG-Metadaten mit exiftool übernehmen. auto = wenn es installiert ist, always = ohne exiftool "
+"nicht starten."
+
+#: config.py
+msgid "cjxl effort, higher is slower and smaller."
+msgstr "Aufwand von cjxl: höher ist langsamer und kleiner."
+
+#: config.py
+msgid "How PNG is converted."
+msgstr "Wie PNGs umgewandelt werden."
+
+#: config.py
+msgid "JXL quality for PNG with png_mode lossy."
+msgstr "JXL-Qualität für PNGs, wenn png_mode lossy ist."
+
+#: config.py
+msgid "Threads per cjxl process. 1 avoids N workers x N threads."
+msgstr ""
+"Threads je cjxl-Prozess. 1 vermeidet, dass sich parallele Prozesse gegenseitig ausbremsen."
+
+#: config.py
+msgid "webp is lossless, avif about half the size but lossy."
+msgstr "webp ist verlustfrei, avif etwa halb so groß, aber verlustbehaftet."
+
+#: config.py
+msgid "WebP compression level for GIFs."
+msgstr "WebP-Kompressionsstufe für GIFs."
+
+#: config.py
+msgid "Minimum keyframe distance in animated WebP. 0 = no keyframes, smallest files."
+msgstr ""
+"Kleinster Abstand der Schlüsselbilder in animierten WebPs. 0 = keine Schlüsselbilder, kleinste "
+"Dateien."
+
+#: config.py
+msgid "AV1 quality for gif_target avif."
+msgstr "AV1-Qualität, wenn gif_target avif ist."
+
+#: config.py
+msgid "Discard a GIF, clip or video result that is not smaller than the original."
+msgstr ""
+"Ein GIF, einen Clip oder ein Video verwerfen, wenn das Ergebnis nicht kleiner ist als das "
+"Original."
+
+#: config.py
+msgid "Run the clip stage (short silent videos to AVIF or WebP) in a full run."
+msgstr "Im vollen Lauf auch die Clip-Stufe ausführen (kurze Videos ohne Ton zu AVIF oder WebP)."
+
+#: config.py
+msgid ""
+"Format for short silent videos. avif is about a third of the size, but GNOME's image viewer "
+"(glycin before 2.2) shows only its first frame; webp animates everywhere, and is often larger "
+"than an H.264 source."
+msgstr ""
+"Format für kurze Videos ohne Ton. avif ist etwa ein Drittel so groß, aber GNOMEs Bildbetrachter "
+"(glycin vor 2.2) zeigt nur das erste Bild; webp läuft überall und ist oft größer als eine "
+"H.264-Quelle."
+
+#: config.py
+msgid "Only videos shorter than this go to the clip stage."
+msgstr "Nur Videos, die kürzer sind, kommen in die Clip-Stufe."
+
+#: config.py
+msgid "Only videos without audio. Neither AVIF nor animated WebP can store sound."
+msgstr "Nur Videos ohne Ton. Weder AVIF noch animiertes WebP können Ton speichern."
+
+#: config.py
+msgid "Source codecs the clip stage accepts."
+msgstr "Codecs, die die Clip-Stufe annimmt."
+
+#: config.py
+msgid "Quality for clip_format webp."
+msgstr "Qualität, wenn clip_format webp ist."
+
+#: config.py
+msgid ""
+"Subtracted from the WebP quality for one more attempt when the result is too large; 0 = no "
+"second attempt."
+msgstr ""
+"Wird für einen zweiten Versuch von der WebP-Qualität abgezogen, wenn das Ergebnis zu groß ist; "
+"0 = kein zweiter Versuch."
+
+#: config.py
+msgid "AV1 quality for clip_format avif, lower is better."
+msgstr "AV1-Qualität, wenn clip_format avif ist; niedriger ist besser."
+
+#: config.py
+msgid "Added to the CRF for one more attempt when the result is too large; 0 = no second attempt."
+msgstr ""
+"Wird für einen zweiten Versuch zum CRF addiert, wenn das Ergebnis zu groß ist; 0 = kein zweiter "
+"Versuch."
+
+#: config.py
+msgid "SVT-AV1 preset, lower is slower."
+msgstr "SVT-AV1-Preset, niedriger ist langsamer."
+
+#: config.py
+msgid "AVIF pixel format."
+msgstr "Pixelformat für AVIF."
+
+#: config.py
+msgid "Video file extensions."
+msgstr "Dateiendungen von Videos."
+
+#: config.py
+msgid "auto = mp4 for mp4/m4v/mov sources, mkv for the rest (MP4 cannot hold Opus or SRT)."
+msgstr "auto = mp4 für mp4, m4v und mov, sonst mkv (MP4 kann Opus und SRT nicht speichern)."
+
+#: config.py
+msgid "Source codecs that get re-encoded. HEVC, VP9 and AV1 are already efficient."
+msgstr "Codecs, die neu kodiert werden. HEVC, VP9 und AV1 sind schon effizient."
+
+#: config.py
+msgid "Skip smaller videos."
+msgstr "Kleinere Videos überspringen (in MB)."
+
+#: config.py
+msgid "auto picks the GPU above the bitrate threshold or from gpu_min_pixels on."
+msgstr "auto nimmt die GPU oberhalb der Bitratenschwelle oder ab gpu_min_pixels."
+
+#: config.py
+msgid "In auto mode: below this bitrate the CPU encodes (better density)."
+msgstr "Im Modus auto: Unter dieser Bitrate kodiert die CPU (mehr Qualität je Megabyte)."
+
+#: config.py
+msgid "In auto mode the GPU always encodes from this frame size on. 0 disables it."
+msgstr "Im Modus auto kodiert ab dieser Bildgröße immer die GPU. 0 schaltet das ab."
+
+#: config.py
+msgid ""
+"GPU encodes running at the same time; a CPU encode runs alongside in any case. Two are clearly "
+"faster than one, a third adds little."
+msgstr ""
+"Gleichzeitige Kodierungen auf der GPU; eine auf der CPU läuft immer daneben. Zwei sind deutlich "
+"schneller als eine, eine dritte bringt wenig."
+
+#: config.py
+msgid "GPU quality, lower is better."
+msgstr "GPU-Qualität, niedriger ist besser."
+
+#: config.py
+msgid "libx265 CRF, lower is better."
+msgstr "CRF für libx265, niedriger ist besser."
+
+#: config.py
+msgid "libx265 preset."
+msgstr "Preset für libx265."
+
+#: config.py
+msgid ""
+"What x265 takes care of. grain keeps film grain and noise (larger files), animation suits "
+"cartoons and anime."
+msgstr ""
+"Worauf x265 achtet. grain erhält Filmkorn und Rauschen (größere Dateien), animation passt zu "
+"Zeichentrick und Anime."
+
+#: config.py
+msgid ""
+"Encode 8-bit videos in 10 bit on the CPU: fewer bands in skies and dark scenes. Some older "
+"players and TVs can't play it. 10-bit sources stay 10 bit anyway."
+msgstr ""
+"8-Bit-Videos auf der CPU in 10 Bit kodieren: weniger Farbstufen im Himmel und in dunklen "
+"Szenen. Manche ältere Player und Fernseher können das nicht abspielen. 10-Bit-Quellen bleiben "
+"ohnehin 10 Bit."
+
+#: config.py
+msgid "Extra x265 parameters."
+msgstr "Zusätzliche Parameter für x265."
+
+#: config.py
+msgid "VAAPI render node, or auto to try them all."
+msgstr "VAAPI-Gerät, oder auto, um alle zu probieren."
+
+#: config.py
+msgid "GPU encoder. See gpu-selftest for what works on this machine."
+msgstr "GPU-Encoder. gpu-selftest zeigt, was auf diesem Computer funktioniert."
+
+#: config.py
+msgid "Vulkan device for hevc_vulkan."
+msgstr "Vulkan-Gerät für hevc_vulkan."
+
+#: config.py
+msgid "GPU rate control."
+msgstr "Ratensteuerung der GPU."
+
+#: config.py
+msgid "Maximum B-frames on the GPU. null = ffmpeg decides."
+msgstr "Höchstzahl der B-Frames auf der GPU. null = ffmpeg entscheidet."
+
+#: config.py
+msgid "VAAPI low-power encoder."
+msgstr "Stromsparender VAAPI-Encoder."
+
+#: config.py
+msgid "VAAPI async depth."
+msgstr "VAAPI-Einstellung async_depth."
+
+#: config.py
+msgid "Bitrate for gpu_rc_mode CBR."
+msgstr "Bitrate, wenn gpu_rc_mode CBR ist."
+
+#: config.py
+msgid "Encode 10-bit sources in 10 bit on the GPU (p010 + main10)."
+msgstr "10-Bit-Quellen auf der GPU in 10 Bit kodieren (p010 + main10)."
+
+#: config.py
+msgid "Container tag such as hvc1. Empty = ffmpeg default. Check with gpu-selftest first."
+msgstr "Container-Tag wie hvc1. Leer = Standard von ffmpeg. Vorher mit gpu-selftest prüfen."
+
+#: config.py
+msgid "Skip the GPU startup check."
+msgstr "Die GPU-Prüfung beim Start überspringen."
+
+#: config.py
+msgid "Move the MP4 index to the front."
+msgstr "Den Index von MP4-Dateien an den Anfang setzen."
+
+#: config.py
+msgid "Encode short test slices first and skip videos that would not shrink enough."
+msgstr "Erst kurze Ausschnitte kodieren und Videos überspringen, die nicht genug kleiner würden."
+
+#: config.py
+msgid "Skip when the probe reaches this percentage of the original. 100 = only when it grows."
+msgstr ""
+"Überspringen, wenn die Probe diesen Anteil des Originals erreicht (in Prozent). 100 = nur, wenn "
+"sie größer wird."
+
+#: config.py
+msgid "Total seconds of test material."
+msgstr "Länge des Probematerials insgesamt, in Sekunden."
+
+#: config.py
+msgid "Number of slices the test material is split into."
+msgstr "In wie viele Ausschnitte das Probematerial aufgeteilt wird."
+
+#: config.py
+msgid ""
+"Keep a video salvaged from a damaged source even when it grew. The original is always kept."
+msgstr ""
+"Ein aus einer beschädigten Quelle gerettetes Video behalten, auch wenn es größer wurde. Das "
+"Original bleibt immer."
+
+#: config.py
+msgid "Allowed runtime difference between original and output."
+msgstr "Erlaubter Unterschied der Laufzeit zwischen Original und Ergebnis, in Prozent."
+
+#: config.py
+msgid "Process only .broken_videos.txt from the target directory when it exists."
+msgstr ""
+"Nur die Dateien aus .broken_videos.txt im Zielordner bearbeiten, wenn es diese Liste gibt."
+
+#: config.py
+msgid "Compare the picture of every video output with its source (PSNR samples)."
+msgstr "Das Bild jedes fertigen Videos mit der Quelle vergleichen (PSNR-Stichproben)."
+
+#: config.py
+msgid "Below this the picture counts as suspicious. Sound re-encodes measure 31-38 dB."
+msgstr "Darunter gilt das Bild als auffällig. Gute Kodierungen messen 31–38 dB."
+
+#: config.py
+msgid "Picture samples per video."
+msgstr "Stichproben je Video."
+
+#: config.py
+msgid "Discard a suspicious video output instead of only warning."
+msgstr "Ein auffälliges Video verwerfen statt nur zu warnen."
+
+#: config.py
+msgid "After a full run with a target directory, check every video output again."
+msgstr "Nach einem vollen Lauf mit Zielordner jedes Video noch einmal prüfen."
+
+#: config.py
+msgid "The final check also compares pictures."
+msgstr "Die Abschlussprüfung vergleicht auch die Bilder."
+
+#: config.py
+msgid "{setting} is invalid, expected {rule}."
+msgstr "{setting} ist ungültig, erwartet wird {rule}."
+
+#: config.py
+msgid "General"
+msgstr "Allgemein"
+
+#: config.py
+msgid "Log and journal"
+msgstr "Protokoll und Journal"
+
+#: config.py orchestrator.py results.py static/app.js
+msgid "Images"
+msgstr "Bilder"
+
+#: config.py orchestrator.py results.py static/app.js
+msgid "GIFs"
+msgstr "GIFs"
+
+#: config.py
+msgid "GIFs, clips and video"
+msgstr "GIFs, Clips und Videos"
+
+#: config.py results.py static/app.js
+msgid "Short clips"
+msgstr "Kurze Clips"
+
+#: config.py
+msgid "Video"
+msgstr "Video"
+
+#: config.py
+msgid "Picture check"
+msgstr "Bildprüfung"
+
+#: config.py
+msgid "Standard"
+msgstr "Standard"
+
+#: config.py
+msgid "JPEG XL without any loss: a JPEG can be restored to the byte."
+msgstr "JPEG XL ohne jeden Verlust: Ein JPEG lässt sich bytegenau wiederherstellen."
+
+#: config.py
+msgid "For sharing"
+msgstr "Zum Teilen"
+
+#: config.py
+msgid "WebP, which every browser and most apps show. JPEGs lose a little quality."
+msgstr "WebP, das jeder Browser und die meisten Apps zeigen. JPEGs verlieren ein wenig Qualität."
+
+#: config.py
+msgid "Small"
+msgstr "Klein"
+
+#: config.py
+msgid "JPEG XL. PNGs get much smaller and lose a little quality, JPEGs stay without loss."
+msgstr ""
+"JPEG XL. PNGs werden viel kleiner und verlieren ein wenig Qualität, JPEGs bleiben verlustfrei."
+
+#: config.py
+msgid "Good quality at a good speed, on the graphics card where that pays off."
+msgstr "Gute Qualität in gutem Tempo, auf der Grafikkarte, wo sich das lohnt."
+
+#: config.py
+msgid "Film"
+msgstr "Film"
+
+#: config.py
+msgid ""
+"Keeps film grain and fine texture, in 10 bit. Larger files, and very slow: only the CPU encodes."
+msgstr ""
+"Erhält Filmkorn und feine Strukturen, in 10 Bit. Größere Dateien und sehr langsam: Nur die CPU "
+"kodiert."
+
+#: config.py
+msgid "Animation"
+msgstr "Zeichentrick"
+
+#: config.py
+msgid ""
+"For cartoons and anime: clean lines, and 10 bit against bands in even areas. Slow: only the CPU "
+"encodes."
+msgstr ""
+"Für Zeichentrick und Anime: klare Linien, und 10 Bit gegen Farbstufen in ruhigen Flächen. "
+"Langsam: Nur die CPU kodiert."
+
+#: config.py
+msgid "High quality"
+msgstr "Hohe Qualität"
+
+#: config.py
+msgid "Hardly to be told from the original. Larger files, and slow: only the CPU encodes."
+msgstr "Kaum vom Original zu unterscheiden. Größere Dateien und langsam: Nur die CPU kodiert."
+
+#: config.py
+msgid ""
+"Much smaller files with a visible loss, for videos you only want to keep. Slow: only the CPU "
+"encodes."
+msgstr ""
+"Viel kleinere Dateien mit sichtbarem Verlust, für Videos, die Sie nur aufheben möchten. "
+"Langsam: Nur die CPU kodiert."
+
+#: config.py
+msgid "'{text}': there is no such home folder."
+msgstr "„{text}“: Diesen persönlichen Ordner gibt es nicht."
+
+#: config.py
+msgid "{path} must contain a JSON object."
+msgstr "{path} muss ein JSON-Objekt enthalten."
+
+#: config.py
+msgid "built-in defaults"
+msgstr "eingebaute Vorgaben"
+
+#: config.py
+msgid "Config file not found: {path}"
+msgstr "Konfigurationsdatei nicht gefunden: {path}"
+
+#: config.py
+msgid "{path} is not valid JSON: {error}"
+msgstr "{path} ist kein gültiges JSON: {error}"
+
+#: config.py
+msgid "'{old}' in {file} was renamed to '{new}'."
+msgstr "„{old}“ in {file} heißt jetzt „{new}“."
+
+#: config.py
+msgid "Unknown key '{key}' in {file} ignored."
+msgstr "Unbekannter Eintrag „{key}“ in {file} ignoriert."
+
+#: config.py
+msgid "{setting} in {file} is invalid, expected {rule}."
+msgstr "{setting} in {file} ist ungültig, erwartet wird {rule}."
+
+#: config.py
+msgid "{old} was renamed to {new}."
+msgstr "{old} heißt jetzt {new}."
+
+#: desktop.py
+msgid "Media converter"
+msgstr "Medienkonverter"
+
+#: desktop.py
+msgid "Convert pictures, GIFs and videos to smaller formats, checking every result"
+msgstr "Bilder, GIFs und Videos in kleinere Formate umwandeln und jedes Ergebnis prüfen"
+
+#: desktop.py
+msgid "convert;compress;photos;pictures;videos;jxl;webp;avif;hevc;"
+msgstr "umwandeln;konvertieren;komprimieren;verkleinern;fotos;bilder;videos;jxl;webp;avif;hevc;"
+
+#: desktop.py
+msgid "App-menu entries are written for Linux and BSD desktops only."
+msgstr "Einträge im App-Menü gibt es nur für Linux- und BSD-Desktops."
+
+#: desktop.py
+msgid "Could not write the app-menu entry: {error}"
+msgstr "Der Eintrag im App-Menü konnte nicht geschrieben werden: {error}"
+
+#: desktop.py
+msgid "Could not remove '{path}': {error}"
+msgstr "„{path}“ konnte nicht entfernt werden: {error}"
+
+#: events.py journal.py
+msgid "cannot write {path} ({error}); the run goes on without it."
+msgstr "{path} kann nicht geschrieben werden ({error}); der Lauf geht ohne die Datei weiter."
+
+#: files.py
+msgid "cannot read folder '{folder}': {error}"
+msgstr "Der Ordner „{folder}“ ist nicht lesbar: {error}"
+
+#: files.py
+msgid "not inside the source folder"
+msgstr "nicht im Quellordner"
+
+#: files.py
+msgid "no such file"
+msgstr "diese Datei gibt es nicht"
+
+#: files.py
+msgid "hidden, or in a folder that is always skipped"
+msgstr "versteckt oder in einem Ordner, der immer übersprungen wird"
+
+#: files.py
+msgid "not a picture, GIF or video this converts"
+msgstr "kein Bild, GIF oder Video, das hier umgewandelt wird"
+
+#: files.py
+msgid "unreadable"
+msgstr "nicht lesbar"
+
+#: files.py
+msgid "empty file"
+msgstr "leere Datei"
+
+#: files.py
+msgid "unknown content"
+msgstr "unbekannter Inhalt"
+
+#: folders.py
+msgid "Looking for subfolders..."
+msgstr "Unterordner werden gesucht …"
+
+#: gpu.py
+msgid "device does not exist"
+msgstr "Gerät nicht vorhanden"
+
+#: gpu.py
+msgid "no read/write permission (group 'render'?)"
+msgstr "keine Lese- und Schreibrechte (Gruppe „render“?)"
+
+#: gpu.py
+msgid "ffmpeg failed"
+msgstr "ffmpeg ist fehlgeschlagen"
+
+#: gpu.py
+msgid "{dev}: device does not exist"
+msgstr "{dev}: Gerät nicht vorhanden"
+
+#: gpu.py
+msgid "{wanted} provides no {codec}, but {bold}{dev}{reset} does. Using that one."
+msgstr "{wanted} bietet kein {codec}, aber {bold}{dev}{reset} schon. Dieses wird verwendet."
+
+#: gpu.py
+msgid "Set permanently: \"vaapi_device\": \"{dev}\" in the config file"
+msgstr "Dauerhaft einstellen: \"vaapi_device\": \"{dev}\" in der Konfigurationsdatei"
+
+#: gpu.py
+msgid "no render nodes found under /dev/dri/"
+msgstr "keine Render-Geräte unter /dev/dri/ gefunden"
+
+#: gpu.py
+msgid ""
+"{bold}The video driver offers no HEVC encoder.{reset} Distributions that build\n"
+"      Mesa without patented codecs need a separate driver package."
+msgstr ""
+"{bold}Der Grafiktreiber bietet keinen HEVC-Encoder.{reset} Distributionen, die Mesa\n"
+"      ohne patentierte Codecs bauen, brauchen dafür ein eigenes Treiberpaket."
+
+#: gpu.py
+msgid "then restart the computer"
+msgstr "danach den Computer neu starten"
+
+#: gpu.py
+msgid "removed by a release upgrade?"
+msgstr "von einem Release-Upgrade entfernt?"
+
+#: gpu.py
+msgid "Fedora Silverblue and other image-based systems (RPM Fusion):"
+msgstr "Fedora Silverblue und andere image-basierte Systeme (RPM Fusion):"
+
+#: gpu.py
+msgid ""
+"If dnf answers \"nothing provides mesa-filesystem = <version>\", Fedora's\n"
+"      Mesa is older than RPM Fusion's build: wait for the Mesa update, or take\n"
+"      it from updates-testing first:"
+msgstr ""
+"Antwortet dnf „nothing provides mesa-filesystem = <Version>“, ist Fedoras Mesa\n"
+"      älter als das von RPM Fusion: auf das Mesa-Update warten oder es vorab aus\n"
+"      updates-testing holen:"
+
+#: gpu.py
+msgid "Diagnostics:"
+msgstr "Diagnose:"
+
+#: gpu.py
+msgid "which node is the dGPU"
+msgstr "welches Gerät die Grafikkarte ist"
+
+#: gpu.py
+msgid "group membership"
+msgstr "Gruppenmitgliedschaft"
+
+#: gpu.py
+msgid "RDNA4 (VCN 5) needs Mesa 25.0+ and kernel 6.13+."
+msgstr "RDNA4 (VCN 5) braucht Mesa ab 25.0 und Kernel ab 6.13."
+
+#: gpu.py
+msgid "original command, device after -i"
+msgstr "Ausgangsbefehl, Gerät nach -i"
+
+#: gpu.py
+msgid "like original, device before -i"
+msgstr "wie original, Gerät vor -i"
+
+#: gpu.py
+msgid "like original + -bf 0"
+msgstr "wie original + -bf 0"
+
+#: gpu.py
+msgid "like original + -tag:v hvc1"
+msgstr "wie original + -tag:v hvc1"
+
+#: gpu.py
+msgid "like original + faststart"
+msgstr "wie original + faststart"
+
+#: gpu.py
+msgid "current settings"
+msgstr "aktuelle Einstellungen"
+
+#: gpu.py
+msgid "av1_vaapi instead of hevc_vaapi"
+msgstr "av1_vaapi statt hevc_vaapi"
+
+#: gpu.py
+msgid "hevc_vulkan via RADV"
+msgstr "hevc_vulkan über RADV"
+
+#: gpu.py
+msgid "The current settings work, nothing to change."
+msgstr "Die aktuellen Einstellungen funktionieren, nichts zu ändern."
+
+#: gpu.py
+msgid ""
+"hevc_vaapi works in principle. The current settings\n"
+"  are the problem, not the driver."
+msgstr ""
+"hevc_vaapi funktioniert grundsätzlich. Das Problem sind die\n"
+"  aktuellen Einstellungen, nicht der Treiber."
+
+#: gpu.py
+msgid ""
+"For the config file:\n"
+"\n"
+"    \"gpu_codec\": \"av1_vaapi\"\n"
+"\n"
+"  AV1 saves more space than HEVC but is not played by older\n"
+"  players and TVs."
+msgstr ""
+"Für die Konfigurationsdatei:\n"
+"\n"
+"    \"gpu_codec\": \"av1_vaapi\"\n"
+"\n"
+"  AV1 spart mehr Platz als HEVC, läuft aber nicht auf älteren\n"
+"  Playern und Fernsehern."
+
+#: gpu.py
+msgid ""
+"For the config file:\n"
+"\n"
+"    \"gpu_codec\": \"hevc_vulkan\""
+msgstr ""
+"Für die Konfigurationsdatei:\n"
+"\n"
+"    \"gpu_codec\": \"hevc_vulkan\""
+
+#: gpu.py
+msgid "Test file not found: {path}"
+msgstr "Testdatei nicht gefunden: {path}"
+
+#: gpu.py
+msgid "GPU SELF-TEST"
+msgstr "GPU-SELBSTTEST"
+
+#: gpu.py
+msgid ""
+"File:   {name}\n"
+"  Device: {device}\n"
+"  Slice:  {length}s at {start}s"
+msgstr ""
+"Datei:     {name}\n"
+"  Gerät:     {device}\n"
+"  Abschnitt: {length} s ab {start} s"
+
+#: gpu.py
+msgid "Could not create the reference slice."
+msgstr "Der Vergleichsausschnitt konnte nicht erstellt werden."
+
+#: gpu.py
+msgid "Variant"
+msgstr "Variante"
+
+#: gpu.py
+msgid "Description"
+msgstr "Beschreibung"
+
+#: gpu.py
+msgid "Result"
+msgstr "Ergebnis"
+
+#: gpu.py
+msgid "n/a"
+msgstr "–"
+
+#: gpu.py
+msgid "encoder missing"
+msgstr "Encoder fehlt"
+
+#: gpu.py
+msgid "usable"
+msgstr "brauchbar"
+
+#: gpu.py
+msgid "BROKEN"
+msgstr "DEFEKT"
+
+#: gpu.py
+msgid "error"
+msgstr "Fehler"
+
+#: gpu.py
+msgid "No combination produced a usable picture."
+msgstr "Keine Variante ergab ein brauchbares Bild."
+
+#: gpu.py
+msgid ""
+"On Fedora check that the full VA drivers are active:\n"
+"             rpm -q mesa-va-drivers-freeworld\n"
+"             vainfo --display drm --device {device} | grep -i 'hevc.*enc'\n"
+"           Until then: --encoder cpu"
+msgstr ""
+"Prüfen Sie unter Fedora, ob die vollständigen VA-Treiber aktiv sind:\n"
+"             rpm -q mesa-va-drivers-freeworld\n"
+"             vainfo --display drm --device {device} | grep -i 'hevc.*enc'\n"
+"           Bis dahin: --encoder cpu"
+
+#: gpu.py
+msgid "Usable: {names}"
+msgstr "Brauchbar: {names}"
+
+#: media.py
+msgid "the result is damaged"
+msgstr "das Ergebnis ist beschädigt"
+
+#: media.py
+msgid "the result runs {output} s, the source {source} s"
+msgstr "das Ergebnis läuft {output} s, die Quelle {source} s"
+
+#: media.py
+msgid "no runtime known"
+msgstr "Laufzeit unbekannt"
+
+#: media.py
+msgid "no sample could be compared"
+msgstr "keine Stichprobe war vergleichbar"
+
+#: orchestrator.py
+msgid ""
+"Another run is working on '{source}' (process {pid}).\n"
+"If there is none, start over with --reset."
+msgstr ""
+"An „{source}“ arbeitet schon ein anderer Lauf (Prozess {pid}).\n"
+"Falls nicht, beginnen Sie mit --reset von vorn."
+
+#: orchestrator.py
+msgid ""
+"The interrupted run of '{source}' has another target.\n"
+"  Interrupted run: {output}\n"
+"  Asked for now:   {target}"
+msgstr ""
+"Der unterbrochene Lauf von „{source}“ hat ein anderes Ziel.\n"
+"  Unterbrochener Lauf: {output}\n"
+"  Jetzt angegeben:     {target}"
+
+#: orchestrator.py
+msgid "in place"
+msgstr "am selben Ort"
+
+#: orchestrator.py
+msgid "The interrupted run of '{source}' removes the originals; this one is to keep them."
+msgstr "Der unterbrochene Lauf von „{source}“ entfernt die Originale; dieser soll sie behalten."
+
+#: orchestrator.py
+msgid "The interrupted run of '{source}' covers files that are not in the list given now."
+msgstr "Der unterbrochene Lauf von „{source}“ umfasst Dateien, die in der jetzigen Liste fehlen."
+
+#: orchestrator.py
+msgid "Cannot read the list '{list_file}': {error}"
+msgstr "Die Liste „{list_file}“ ist nicht lesbar: {error}"
+
+#: orchestrator.py stages/video.py
+msgid "skipped, {problem}: {line}"
+msgstr "übersprungen, {problem}: {line}"
+
+#: orchestrator.py
+msgid "only the {n} file(s) from {list_file}"
+msgstr "nur die {n} Datei(en) aus {list_file}"
+
+#: orchestrator.py
+msgid "Checking file extensions against the content..."
+msgstr "Dateiendungen werden mit dem Inhalt verglichen …"
+
+#: orchestrator.py
+msgid "'{name}' is actually {real} (source left unchanged)"
+msgstr "„{name}“ ist in Wirklichkeit {real} (Quelle bleibt unverändert)"
+
+#: orchestrator.py
+msgid "could not rename '{name}': {error}"
+msgstr "„{name}“ konnte nicht umbenannt werden: {error}"
+
+#: orchestrator.py
+msgid "Files would get the same output name."
+msgstr "Mehrere Dateien bekämen denselben Ergebnisnamen."
+
+#: orchestrator.py
+msgid "Different pictures and clips get a numbered name; of videos only the first is converted:"
+msgstr ""
+"Verschiedene Bilder und Clips bekommen eine Nummer; von Videos wird nur das erste umgewandelt:"
+
+#: orchestrator.py
+msgid ""
+"{why}{reset}\n"
+"Nothing was changed. Resume it with 'media-optimizer -y', or start over with --reset."
+msgstr ""
+"{why}{reset}\n"
+"Nichts wurde geändert. Mit „media-optimizer -y“ geht der Lauf weiter, mit --reset beginnt er "
+"von vorn."
+
+#: orchestrator.py
+msgid "INCOMPLETE PREVIOUS RUN DETECTED"
+msgstr "UNTERBROCHENER LAUF GEFUNDEN"
+
+#: orchestrator.py
+msgid "Source: {bold}{source}{reset} | images: {images} | GIFs: {gifs} | video: {video}"
+msgstr "Quelle: {bold}{source}{reset} | Bilder: {images} | GIFs: {gifs} | Videos: {video}"
+
+#: orchestrator.py
+msgid "Settings loaded, resuming."
+msgstr "Einstellungen geladen, der Lauf geht weiter."
+
+#: orchestrator.py
+msgid "only the {n} file(s) chosen for that run"
+msgstr "nur die {n} Datei(en), die für diesen Lauf ausgewählt wurden"
+
+#: orchestrator.py
+msgid "{line}{reset} (in the saved state)"
+msgstr "{line}{reset} (im gespeicherten Stand)"
+
+#: orchestrator.py
+msgid "Directory not found: {source}"
+msgstr "Ordner nicht gefunden: {source}"
+
+#: orchestrator.py
+msgid "Please install the missing packages (libjxl-tools, webp, ffmpeg)."
+msgstr "Bitte installieren Sie die fehlenden Pakete (libjxl-tools, webp, ffmpeg)."
+
+#: orchestrator.py
+msgid ""
+"No trash available (send2trash, gio, trash-put). Originals are only listed, unless "
+"--force-delete is given."
+msgstr ""
+"Kein Papierkorb verfügbar (send2trash, gio, trash-put). Originale werden nur aufgelistet, außer "
+"mit --force-delete."
+
+#: orchestrator.py
+msgid "No writes, no deletions."
+msgstr "Nichts wird geschrieben oder gelöscht."
+
+#: orchestrator.py
+msgid "Starting image conversion ({n} files)..."
+msgstr "Bilder werden umgewandelt (Dateien: {n}) …"
+
+#: orchestrator.py
+msgid "Clips ({format})"
+msgstr "Clips ({format})"
+
+#: orchestrator.py
+msgid "Starting clip stage: short silent videos to {format}..."
+msgstr "Clip-Stufe: kurze Videos ohne Ton werden zu {format} …"
+
+#: orchestrator.py results.py static/app.js
+msgid "Videos"
+msgstr "Videos"
+
+#: orchestrator.py
+msgid "Starting video encoding ({n} files)..."
+msgstr "Videos werden kodiert (Dateien: {n}) …"
+
+#: orchestrator.py
+msgid "Stage '{label}' finished, but some files failed."
+msgstr "Die Stufe „{label}“ ist fertig, aber einige Dateien sind fehlgeschlagen."
+
+#: orchestrator.py
+msgid "Stage '{label}' exited with code {rc}."
+msgstr "Die Stufe „{label}“ endete mit Code {rc}."
+
+#: orchestrator.py
+msgid "The state is kept, resume after fixing the problem."
+msgstr "Der Stand bleibt gespeichert; nach dem Beheben geht es dort weiter."
+
+#: orchestrator.py
+msgid "[INTERRUPTED] Aborted by user."
+msgstr "[UNTERBROCHEN] Vom Benutzer abgebrochen."
+
+#: orchestrator.py
+msgid ""
+"Progress and settings have been saved.{reset}\n"
+"{cyan}The next start will resume where this stopped."
+msgstr ""
+"Fortschritt und Einstellungen sind gespeichert.{reset}\n"
+"{cyan}Der nächste Start macht hier weiter."
+
+#: orchestrator.py
+msgid ""
+"verify-output needs a target directory; the originals\n"
+"       would already be gone in place. Skipping the final check."
+msgstr ""
+"verify-output braucht einen Zielordner; am selben Ort wären\n"
+"       die Originale schon weg. Die Abschlussprüfung entfällt."
+
+#: orchestrator.py
+msgid "No videos in the source, nothing to re-check."
+msgstr "Keine Videos in der Quelle, nichts zu prüfen."
+
+#: orchestrator.py
+msgid "Final check of the target directory..."
+msgstr "Abschlussprüfung des Zielordners …"
+
+#: orchestrator.py
+msgid ""
+"The check reported findings. Nothing was changed;\n"
+"       repair with: media-optimizer verify {source} {output} --fix --run"
+msgstr ""
+"Die Prüfung hat Auffälligkeiten gefunden. Nichts wurde geändert;\n"
+"       reparieren mit: media-optimizer verify {source} {output} --fix --run"
+
+#: orchestrator.py
+msgid "ALL STAGES COMPLETED, WITH FAILURES"
+msgstr "ALLE STUFEN FERTIG, MIT FEHLERN"
+
+#: orchestrator.py
+msgid "Failed files in:"
+msgstr "Fehler in:"
+
+#: orchestrator.py
+msgid "ALL STAGES COMPLETED SUCCESSFULLY"
+msgstr "ALLE STUFEN ERFOLGREICH ABGESCHLOSSEN"
+
+#: orchestrator.py
+msgid "Starting GIF conversion ({n} files)..."
+msgstr "GIFs werden umgewandelt (Dateien: {n}) …"
+
+#: orchestrator.py static/app.js
+msgid "done"
+msgstr "fertig"
+
+#: orchestrator.py
+msgid "open"
+msgstr "offen"
+
+#: questions.py
+msgid "Move originals to the trash after a successful conversion?"
+msgstr "Originale nach erfolgreicher Umwandlung in den Papierkorb verschieben?"
+
+#: questions.py
+msgid "Scan all files again, ignoring the caches of earlier runs (slower)?"
+msgstr "Alle Dateien neu prüfen und die Caches früherer Läufe ignorieren (langsamer)?"
+
+#: questions.py
+msgid "Global settings"
+msgstr "Allgemeine Einstellungen"
+
+#: questions.py
+msgid "Correct wrong file extensions by content first?"
+msgstr "Zuerst falsche Dateiendungen nach dem Inhalt korrigieren?"
+
+#: questions.py
+msgid "Fully decode image outputs to verify them (slower)?"
+msgstr "Fertige Bilder zur Prüfung vollständig dekodieren (langsamer)?"
+
+#: questions.py
+msgid "Also convert short silent videos to animations?"
+msgstr "Auch kurze Videos ohne Ton in Animationen umwandeln?"
+
+#: questions.py
+msgid "Format for them (avif, or webp for viewers that show AVIF as a still)"
+msgstr "Format dafür (avif, oder webp für Programme, die AVIF als Standbild zeigen)"
+
+#: questions.py
+msgid "Parallel workers for images/GIFs (empty = all cores)"
+msgstr "Gleichzeitig bearbeitete Bilder/GIFs (leer = alle Kerne)"
+
+#: questions.py
+msgid "Remember this run's results, so the next run can skip them?"
+msgstr "Ergebnisse dieses Laufs merken, damit der nächste die Dateien überspringt?"
+
+#: questions.py
+msgid "Images & GIFs"
+msgstr "Bilder & GIFs"
+
+#: questions.py
+msgid "Format, quality and compression"
+msgstr "Format, Qualität und Kompression"
+
+#: questions.py
+msgid "Image target format (jxl or webp)"
+msgstr "Zielformat für Bilder (jxl oder webp)"
+
+#: questions.py
+msgid "WebP quality, higher is better (0-100)"
+msgstr "WebP-Qualität, höher ist besser (0–100)"
+
+#: questions.py
+msgid "JXL effort, higher is slower and smaller (1-10)"
+msgstr "JXL-Aufwand, höher ist langsamer und kleiner (1–10)"
+
+#: questions.py
+msgid "PNG mode (lossless or lossy)"
+msgstr "PNG-Modus (lossless = verlustfrei, lossy = verlustbehaftet)"
+
+#: questions.py
+msgid "JXL quality for PNG, higher is better (1-100)"
+msgstr "JXL-Qualität für PNGs, höher ist besser (1–100)"
+
+#: questions.py
+msgid "WebP compression level for GIFs (0-6)"
+msgstr "WebP-Kompressionsstufe für GIFs (0–6)"
+
+#: questions.py
+msgid "Video (H.265)"
+msgstr "Video (H.265)"
+
+#: questions.py
+msgid "Encoder, quality and checks"
+msgstr "Encoder, Qualität und Prüfungen"
+
+#: questions.py
+msgid "Video encoder (auto, gpu or cpu)"
+msgstr "Video-Encoder (auto, gpu oder cpu)"
+
+#: questions.py
+msgid "Bitrate above which the GPU is used (kb/s)"
+msgstr "Bitrate, ab der die GPU kodiert (kb/s)"
+
+#: questions.py
+msgid "GPU quality, lower is better (24-28)"
+msgstr "GPU-Qualität, niedriger ist besser (24–28)"
+
+#: questions.py
+msgid "CPU quality, lower is better (18-28)"
+msgstr "CPU-Qualität, niedriger ist besser (18–28)"
+
+#: questions.py
+msgid "CPU preset (medium or slow)"
+msgstr "CPU-Preset (medium oder slow)"
+
+#: questions.py
+msgid "What the CPU takes care of (none, film grain or animation)"
+msgstr "Worauf die CPU achtet (nichts Besonderes, Filmkorn oder Zeichentrick)"
+
+#: questions.py
+msgid "Encode 8-bit videos in 10 bit on the CPU, against bands in even areas?"
+msgstr "8-Bit-Videos auf der CPU in 10 Bit kodieren, gegen Farbstufen in ruhigen Flächen?"
+
+#: questions.py
+msgid "Encode a few short test slices first to predict the saving?"
+msgstr "Erst kurze Ausschnitte kodieren, um die Ersparnis abzuschätzen?"
+
+#: questions.py
+msgid "Discard a video if the result is larger than the original?"
+msgstr "Ein Video verwerfen, wenn das Ergebnis größer ist als das Original?"
+
+#: questions.py
+msgid "Keep videos salvaged from damaged sources even if they grew?"
+msgstr "Aus beschädigten Quellen gerettete Videos behalten, auch wenn sie größer wurden?"
+
+#: questions.py
+msgid "Compare the picture against the source while converting?"
+msgstr "Das Bild beim Umwandeln mit der Quelle vergleichen?"
+
+#: questions.py
+msgid "Discard a video when that comparison looks wrong?"
+msgstr "Ein Video verwerfen, wenn dieser Vergleich auffällig ist?"
+
+#: questions.py
+msgid "Re-check the finished target directory at the end?"
+msgstr "Den fertigen Zielordner am Ende noch einmal prüfen?"
+
+#: questions.py
+msgid "System language"
+msgstr "Sprache des Systems"
+
+#: results.py
+msgid "Final check"
+msgstr "Abschlussprüfung"
+
+#: results.py
+msgid "cannot write {path} ({error})."
+msgstr "{path} kann nicht geschrieben werden ({error})."
+
+#: runlog.py
+msgid "not writable, skipping: {path}"
+msgstr "nicht beschreibbar, wird ausgelassen: {path}"
+
+#: safety.py
+msgid "Another media-optimizer run is working on '{folder}'."
+msgstr "An „{folder}“ arbeitet schon ein anderer Lauf von media-optimizer."
+
+#: safety.py
+msgid "Cannot create the target folder {folder}: {error}"
+msgstr "Der Zielordner {folder} kann nicht angelegt werden: {error}"
+
+#: safety.py
+msgid "{removed} leftover(s) from an aborted run removed."
+msgstr "{removed} Rest(e) eines abgebrochenen Laufs entfernt."
+
+#: safety.py
+msgid "cannot create target folder '{folder}'"
+msgstr "der Zielordner „{folder}“ kann nicht angelegt werden"
+
+#: safety.py
+msgid "target name '{name}' already claimed"
+msgstr "der Zielname „{name}“ ist schon vergeben"
+
+#: safety.py
+msgid "cannot create a lock in '{folder}'"
+msgstr "in „{folder}“ kann keine Sperrdatei angelegt werden"
+
+#: safety.py
+msgid "'{name}' already exists"
+msgstr "„{name}“ gibt es schon"
+
+#: safety.py
+msgid "the file changed while it was converted"
+msgstr "die Datei wurde während der Umwandlung geändert"
+
+#: safety.py
+msgid "'{result}' already exists"
+msgstr "„{result}“ gibt es schon"
+
+#: safety.py
+msgid "could not move the output into place ({error})"
+msgstr "das Ergebnis konnte nicht an seinen Platz verschoben werden ({error})"
+
+#: safety.py
+msgid "failed, original kept for now: {name}"
+msgstr "fehlgeschlagen, Original bleibt vorerst: {name}"
+
+#: safety.py
+msgid "TRASH NOT AVAILABLE"
+msgstr "PAPIERKORB NICHT VERFÜGBAR"
+
+#: safety.py
+msgid "{n} original(s) could not be moved to the trash."
+msgstr "{n} Original(e) konnten nicht in den Papierkorb verschoben werden."
+
+#: safety.py
+msgid "They were deliberately NOT deleted."
+msgstr "Sie wurden absichtlich NICHT gelöscht."
+
+#: safety.py
+msgid "and {n} more (see {pending})"
+msgstr "und {n} weitere (siehe {pending})"
+
+#: safety.py
+msgid "--force-delete given: deleting permanently."
+msgstr "--force-delete ist angegeben: Sie werden endgültig gelöscht."
+
+#: safety.py
+msgid "Originals are kept. List: {pending}"
+msgstr "Die Originale bleiben. Liste: {pending}"
+
+#: safety.py
+msgid "{ok} deleted"
+msgstr "{ok} gelöscht"
+
+#: safety.py
+msgid ", {red}{err} failed"
+msgstr ", {red}{err} fehlgeschlagen"
+
+#: safety.py
+msgid "{n} original(s) whose result is gone or older than the original. They stay in {pending}"
+msgstr ""
+"{n} Original(e), deren Ergebnis fehlt oder älter ist als das Original. Sie bleiben in {pending}"
+
+#: selfupdate.py
+msgid "stopped after {n} seconds"
+msgstr "nach {n} Sekunden abgebrochen"
+
+#: stages/base.py
+msgid "IN-PLACE MODE: originals will be modified"
+msgstr "AM SELBEN ORT: Die Originale werden verändert"
+
+#: stages/base.py
+msgid "No target directory given, so:"
+msgstr "Ohne Zielordner gilt:"
+
+#: stages/base.py
+msgid "Move originals to trash  : {bold}{value}"
+msgstr "Originale in den Papierkorb : {bold}{value}"
+
+#: stages/base.py
+msgid "Remove _h265 suffix      : {bold}{value}"
+msgstr "Endung _h265 entfernen      : {bold}{value}"
+
+#: stages/base.py
+msgid "Originals go to the trash and can be restored from there."
+msgstr "Die Originale kommen in den Papierkorb und lassen sich von dort zurückholen."
+
+#: stages/base.py
+msgid "could not convert {path}: {error}"
+msgstr "{path} konnte nicht umgewandelt werden: {error}"
+
+#: stages/base.py
+msgid "converted {path}: {kept} entries kept, {dropped} for missing files dropped."
+msgstr "{path} umgewandelt: {kept} Einträge behalten, {dropped} zu fehlenden Dateien entfernt."
+
+#: stages/base.py
+msgid "file(s)"
+msgstr "Datei(en)"
+
+#: stages/base.py stages/video.py
+msgid "Total runtime:"
+msgstr "Gesamtdauer:"
+
+#: stages/base.py
+msgid "Converted:"
+msgstr "Umgewandelt:"
+
+#: stages/base.py stages/clips.py stages/gifs.py stages/verify.py stages/video.py
+msgid "{n} file(s)"
+msgstr "{n} Datei(en)"
+
+#: stages/base.py stages/video.py
+msgid "Cache (this scan):"
+msgstr "Cache (dieser Lauf):"
+
+#: stages/base.py stages/video.py
+msgid "Skipped:"
+msgstr "Übersprungen:"
+
+#: stages/base.py stages/clips.py stages/gifs.py stages/video.py
+msgid "Discarded (larger):"
+msgstr "Verworfen (größer):"
+
+#: stages/base.py stages/verify.py stages/video.py
+msgid "Picture suspicious:"
+msgstr "Bild auffällig:"
+
+#: stages/base.py
+msgid "Name conflict:"
+msgstr "Namenskonflikt:"
+
+#: stages/base.py stages/video.py
+msgid "Failed:"
+msgstr "Fehlgeschlagen:"
+
+#: stages/base.py
+msgid "'{name}' is a different picture: '{name2}' -> '{result}'"
+msgstr "„{name}“ ist ein anderes Bild: „{name2}“ -> „{result}“"
+
+#: stages/base.py
+msgid "{reason}: '{name}' (original kept)"
+msgstr "{reason}: „{name}“ (Original bleibt)"
+
+#: stages/base.py
+msgid "'{name}': {message}, original kept."
+msgstr "„{name}“: {message}, Original bleibt."
+
+#: stages/base.py
+msgid "unexpected error ({kind}: {error})"
+msgstr "unerwarteter Fehler ({kind}: {error})"
+
+#: stages/base.py
+msgid "Ignored for this run: every file is checked again."
+msgstr "Wird in diesem Lauf ignoriert: Jede Datei wird neu geprüft."
+
+#: stages/base.py
+msgid "This run's results are not remembered."
+msgstr "Die Ergebnisse dieses Laufs werden nicht gemerkt."
+
+#: stages/base.py stages/video.py
+msgid "{tool} not found. Aborting the batch."
+msgstr "{tool} nicht gefunden. Der Lauf wird abgebrochen."
+
+#: stages/base.py
+msgid "{n} {files} would be converted, {skipped} skipped."
+msgstr "{n} {files} würden umgewandelt, {skipped} übersprungen."
+
+#: stages/base.py
+msgid "Batch stopped: a required encoder is missing."
+msgstr "Lauf abgebrochen: Ein nötiger Encoder fehlt."
+
+#: stages/base.py stages/video.py
+msgid "Size before:"
+msgstr "Größe vorher:"
+
+#: stages/base.py stages/video.py
+msgid "Size after:"
+msgstr "Größe nachher:"
+
+#: stages/base.py stages/video.py
+msgid "Total saved:"
+msgstr "Gespart:"
+
+#: stages/base.py stages/video.py
+msgid "Increase:"
+msgstr "Zuwachs:"
+
+#: stages/clips.py
+msgid "Short clip conversion stopped."
+msgstr "Umwandlung der kurzen Clips abgebrochen."
+
+#: stages/clips.py
+msgid "video(s)"
+msgstr "Video(s)"
+
+#: stages/clips.py
+msgid "AVIF SUMMARY"
+msgstr "ZUSAMMENFASSUNG: AVIF"
+
+#: stages/clips.py
+msgid "WEBP SUMMARY"
+msgstr "ZUSAMMENFASSUNG: WEBP"
+
+#: stages/clips.py
+msgid "ffmpeg has no libwebp_anim encoder for clip_format webp."
+msgstr "ffmpeg hat keinen Encoder libwebp_anim für clip_format webp."
+
+#: stages/clips.py
+msgid "clip_format webp needs Pillow for the picture check (pip install Pillow), or --no-verify."
+msgstr ""
+"clip_format webp braucht Pillow für die Bildprüfung (pip install Pillow), oder --no-verify."
+
+#: stages/clips.py
+msgid "format: animated WebP, quality {quality}"
+msgstr "Format: animiertes WebP, Qualität {quality}"
+
+#: stages/clips.py
+msgid "encoder: {enc}, CRF {crf}, {format}"
+msgstr "Encoder: {enc}, CRF {crf}, {format}"
+
+#: stages/clips.py stages/gifs.py stages/images.py stages/video.py
+msgid "Nothing will be written or deleted."
+msgstr "Nichts wird geschrieben oder gelöscht."
+
+#: stages/clips.py
+msgid "the video is damaged, original kept"
+msgstr "das Video ist beschädigt, Original bleibt"
+
+#: stages/clips.py
+msgid "{problem}, original kept"
+msgstr "{problem}, Original bleibt"
+
+#: stages/clips.py stages/gifs.py
+msgid ""
+"'{name}': narrower than {width} px, which libsvtav1 cannot encode, and libaom-av1 is missing."
+msgstr ""
+"„{name}“: schmaler als {width} px, was libsvtav1 nicht kodieren kann, und libaom-av1 fehlt."
+
+#: stages/clips.py
+msgid "'{name}': nothing moves in it, so the WebP would be a still; original kept."
+msgstr "„{name}“: Darin bewegt sich nichts, das WebP wäre ein Standbild; Original bleibt."
+
+#: stages/clips.py
+msgid "quality {level}"
+msgstr "Qualität {level}"
+
+#: stages/clips.py
+msgid "CRF {level}"
+msgstr "CRF {level}"
+
+#: stages/clips.py
+msgid "'{name}': {size} too large, retrying with {what}"
+msgstr "„{name}“: {size} zu groß, neuer Versuch mit {what}"
+
+#: stages/clips.py stages/gifs.py
+msgid "'{name}': {format} would be {size} larger, original kept."
+msgstr "„{name}“: {format} wäre {size} größer, Original bleibt."
+
+#: stages/clips.py
+msgid ", picture {db} dB"
+msgstr ", Bild {db} dB"
+
+#: stages/clips.py
+msgid "'{name}': PSNR {db} dB below {limit} dB ({samples}). Kept, original kept."
+msgstr "„{name}“: PSNR {db} dB, unter {limit} dB ({samples}). Ergebnis und Original bleiben."
+
+#: stages/clips.py
+msgid "no samples"
+msgstr "keine Stichproben"
+
+#: stages/gifs.py
+msgid "GIF conversion stopped."
+msgstr "Umwandlung der GIFs abgebrochen."
+
+#: stages/gifs.py
+msgid "GIF SUMMARY"
+msgstr "ZUSAMMENFASSUNG: GIFS"
+
+#: stages/gifs.py
+msgid "GIF(s)"
+msgstr "GIF(s)"
+
+#: stages/gifs.py
+msgid "Required programs not found: ffmpeg"
+msgstr "Dieses Programm fehlt: ffmpeg"
+
+#: stages/gifs.py
+msgid "No AV1 encoder for gif_target avif."
+msgstr "Kein AV1-Encoder für gif_target avif."
+
+#: stages/gifs.py
+msgid "target: AVIF ({enc}, CRF {crf}) - lossy!"
+msgstr "Ziel: AVIF ({enc}, CRF {crf}) – verlustbehaftet!"
+
+#: stages/gifs.py
+msgid "Required programs not found: gif2webp"
+msgstr "Dieses Programm fehlt: gif2webp"
+
+#: stages/gifs.py
+msgid "the GIF is damaged or cut off, original kept"
+msgstr "das GIF ist beschädigt oder abgeschnitten, Original bleibt"
+
+#: stages/gifs.py
+msgid "'{name}' is not a GIF but {real}, original kept (--preflight corrects the name)."
+msgstr ""
+"„{name}“ ist kein GIF, sondern {real}, Original bleibt (--preflight korrigiert den Namen)."
+
+#: stages/gifs.py
+msgid "not a GIF ({kind})"
+msgstr "kein GIF ({kind})"
+
+#: stages/images.py
+msgid "image conversion stopped."
+msgstr "Umwandlung der Bilder abgebrochen."
+
+#: stages/images.py
+msgid "IMAGE SUMMARY"
+msgstr "ZUSAMMENFASSUNG: BILDER"
+
+#: stages/images.py
+msgid "img_copy_metadata always needs exiftool, which was not found."
+msgstr "img_copy_metadata always braucht exiftool, das nicht gefunden wurde."
+
+#: stages/images.py
+msgid "target: WebP (JPEG lossy at q{quality}, PNG {png_mode})"
+msgstr "Ziel: WebP (JPEG verlustbehaftet mit q{quality}, PNG {png_mode})"
+
+#: stages/images.py
+msgid "not a JPEG or PNG ({kind})"
+msgstr "kein JPEG oder PNG ({kind})"
+
+#: stages/images.py
+msgid "'{name}' is actually {real}, converted as such, source unchanged"
+msgstr "„{name}“ ist in Wirklichkeit {real} und wird so umgewandelt, Quelle unverändert"
+
+#: stages/images.py
+msgid "could not copy to '{target}' ({error})"
+msgstr "Kopieren nach „{target}“ fehlgeschlagen ({error})"
+
+#: stages/images.py
+msgid "'{name}' is {real} -> target '{result}', source unchanged"
+msgstr "„{name}“ ist {real} -> Ziel „{result}“, Quelle unverändert"
+
+#: stages/images.py
+msgid "could not rename to '{result}' ({error})"
+msgstr "Umbenennen in „{result}“ fehlgeschlagen ({error})"
+
+#: stages/images.py
+msgid "'{name}': {reason}, original kept."
+msgstr "„{name}“: {reason}, Original bleibt."
+
+#: stages/images.py
+msgid "animated PNG, which cwebp would turn into a still"
+msgstr "animiertes PNG, aus dem cwebp ein Standbild machen würde"
+
+#: stages/images.py
+msgid "motion photo, whose video a WebP can't hold"
+msgstr "Bewegungsfoto, dessen Video nicht in ein WebP passt"
+
+#: stages/images.py
+msgid "CMYK JPEG, {tool} cannot convert it"
+msgstr "CMYK-JPEG, das {tool} nicht umwandeln kann"
+
+#: stages/images.py
+msgid "arithmetic-coded JPEG, cjxl cannot convert it"
+msgstr "arithmetisch kodiertes JPEG, das cjxl nicht umwandeln kann"
+
+#: stages/images.py
+msgid "motion photo with a video too large for cjxl"
+msgstr "Bewegungsfoto mit einem Video, das für cjxl zu groß ist"
+
+#: stages/images.py
+msgid "{tool} cannot convert this JPEG, but the file reads fine: an unusual variant, not damage"
+msgstr ""
+"{tool} kann dieses JPEG nicht umwandeln, aber die Datei ist lesbar: eine seltene Variante, kein "
+"Schaden"
+
+#: stages/images.py
+msgid "JPEG is damaged, it could not be read to its end"
+msgstr "das JPEG ist beschädigt und nicht bis zum Ende lesbar"
+
+#: stages/images.py
+msgid "conversion failed (an animated PNG, so not tried as WebP)"
+msgstr "Umwandlung fehlgeschlagen (animiertes PNG, deshalb nicht als WebP versucht)"
+
+#: stages/images.py
+msgid "'{name}': JXL failed, '{result}' already exists, original kept."
+msgstr "„{name}“: JXL fehlgeschlagen, „{result}“ gibt es schon, Original bleibt."
+
+#: stages/images.py
+msgid "'{name}' failed -> trying WebP..."
+msgstr "„{name}“ fehlgeschlagen -> Versuch als WebP …"
+
+#: stages/images.py
+msgid "could not copy metadata (exiftool)"
+msgstr "Metadaten konnten nicht übernommen werden (exiftool)"
+
+#: stages/images.py
+msgid "output not verifiable"
+msgstr "Ergebnis nicht prüfbar"
+
+#: stages/images.py
+msgid "'{name}': result would be larger, original kept."
+msgstr "„{name}“: Das Ergebnis wäre größer, Original bleibt."
+
+#: stages/verify.py
+msgid "{rel}  (original {source}s, output {output}s, tolerance {tolerance}%)"
+msgstr "{rel}  (Original {source} s, Ergebnis {output} s, Toleranz {tolerance} %)"
+
+#: stages/verify.py
+msgid "{rel}  (best {db} dB; samples: {samples})"
+msgstr "{rel}  (bestenfalls {db} dB; Stichproben: {samples})"
+
+#: stages/verify.py stages/video.py
+msgid "none"
+msgstr "keine"
+
+#: stages/verify.py
+msgid "--keep-samples has no effect without the picture comparison."
+msgstr "--keep-samples wirkt nur mit dem Bildvergleich."
+
+#: stages/verify.py
+msgid "OUTPUT CHECK (VIDEO)"
+msgstr "PRÜFUNG DER ERGEBNISSE (VIDEO)"
+
+#: stages/verify.py static/app.js
+msgid "off"
+msgstr "aus"
+
+#: stages/verify.py
+msgid "{limit} dB, {n} samples"
+msgstr "{limit} dB, {n} Stichproben"
+
+#: stages/verify.py
+msgid ", stills -> {keep_dir}"
+msgstr ", Standbilder -> {keep_dir}"
+
+#: stages/verify.py
+msgid ""
+"Source: {source}\n"
+"  Target: {output}\n"
+"  picture check: {picture}, runtime tolerance {tolerance}%, {workers} workers"
+msgstr ""
+"Quelle: {source}\n"
+"  Ziel:   {output}\n"
+"  Bildprüfung: {picture}, Laufzeittoleranz {tolerance} %, {workers} parallel"
+
+#: stages/verify.py
+msgid "No matching video files found in the target directory."
+msgstr "Keine passenden Videodateien im Zielordner gefunden."
+
+#: stages/verify.py
+msgid "checking {n} file(s)..."
+msgstr "{n} Datei(en) werden geprüft …"
+
+#: stages/verify.py
+msgid "check stopped, nothing was changed."
+msgstr "Prüfung abgebrochen, nichts wurde geändert."
+
+#: stages/verify.py
+msgid "RESULT"
+msgstr "ERGEBNIS"
+
+#: stages/verify.py
+msgid "Fine:"
+msgstr "In Ordnung:"
+
+#: stages/verify.py
+msgid "Runtime mismatch:"
+msgstr "Laufzeit weicht ab:"
+
+#: stages/verify.py
+msgid "Unreadable:"
+msgstr "Nicht lesbar:"
+
+#: stages/verify.py
+msgid "No original:"
+msgstr "Ohne Original:"
+
+#: stages/verify.py
+msgid ""
+"{n} output(s) without a matching original. They are left\n"
+"          untouched, since there is nothing to compare or regenerate."
+msgstr ""
+"{n} Ergebnis(se) ohne passendes Original. Sie bleiben unverändert,\n"
+"          weil es nichts zu vergleichen oder neu zu erzeugen gibt."
+
+#: stages/verify.py
+msgid "No broken files found."
+msgstr "Keine fehlerhaften Dateien gefunden."
+
+#: stages/verify.py
+msgid ""
+"{n} file(s) stay: their modification time is not their original's,\n"
+"          so they may come from another video. Delete them yourself if they are broken:"
+msgstr ""
+"{n} Datei(en) bleiben: Ihre Änderungszeit ist nicht die des Originals,\n"
+"          sie können also von einem anderen Video stammen. Löschen Sie sie selbst, falls sie "
+"defekt sind:"
+
+#: stages/verify.py
+msgid "{n} broken file(s).{reset} Dry run: nothing was written or deleted."
+msgstr "{n} fehlerhafte Datei(en).{reset} Probelauf: Nichts wurde geschrieben oder gelöscht."
+
+#: stages/verify.py
+msgid "would delete {path}"
+msgstr "würde {path} löschen"
+
+#: stages/verify.py
+msgid "{n} broken file(s).{reset} List of affected originals: {broken_list}"
+msgstr "{n} fehlerhafte Datei(en).{reset} Liste der betroffenen Originale: {broken_list}"
+
+#: stages/verify.py
+msgid ""
+"A low PSNR is a suspicion, not proof. First play back a few\n"
+"          of the reported files yourself. Store the compared stills\n"
+"          with: --keep-samples /tmp/samples"
+msgstr ""
+"Ein niedriger PSNR ist ein Verdacht, kein Beweis. Spielen Sie zuerst\n"
+"          einige der gemeldeten Dateien selbst ab. Die verglichenen Standbilder\n"
+"          speichert: --keep-samples /tmp/samples"
+
+#: stages/verify.py
+msgid ""
+"Nothing changed. Repair only after checking yourself:\n"
+"  media-optimizer verify {source} {target} --fix --run"
+msgstr ""
+"Nichts wurde geändert. Reparieren Sie erst, wenn Sie selbst nachgesehen haben:\n"
+"  media-optimizer verify {source} {target} --fix --run"
+
+#: stages/verify.py
+msgid "{removed} output(s) deleted, {pruned} cache entry/entries removed."
+msgstr "{removed} Ergebnis(se) gelöscht, {pruned} Cache-Einträge entfernt."
+
+#: stages/verify.py
+msgid "Cache backup: {path}.bak"
+msgstr "Sicherung des Caches: {path}.bak"
+
+#: stages/verify.py
+msgid "Cache backups: {path}.bak (and {n} more next to each cache)"
+msgstr "Sicherungen der Caches: {path}.bak (und {n} weitere neben dem jeweiligen Cache)"
+
+#: stages/verify.py
+msgid "{n} output(s) deleted. No cache present."
+msgstr "{n} Ergebnis(se) gelöscht. Kein Cache vorhanden."
+
+#: stages/verify.py
+msgid ""
+"Regenerate now with:\n"
+"  media-optimizer video {source} {target} --from-list {list}"
+msgstr ""
+"Jetzt neu erzeugen mit:\n"
+"  media-optimizer video {source} {target} --from-list {list}"
+
+#: stages/verify.py
+msgid "Regenerating {n} file(s) from the list..."
+msgstr "{n} Datei(en) aus der Liste werden neu erzeugt …"
+
+#: stages/verify.py
+msgid "List of broken videos archived as {name}"
+msgstr "Liste der fehlerhaften Videos abgelegt als {name}"
+
+#: stages/verify.py
+msgid ""
+"Regeneration finished. Check again with:{reset}\n"
+"  media-optimizer verify {source} {target}"
+msgstr ""
+"Fertig neu erzeugt. Noch einmal prüfen mit:{reset}\n"
+"  media-optimizer verify {source} {target}"
+
+#: stages/video.py
+msgid "No defect list found, running normally."
+msgstr "Keine Liste fehlerhafter Videos gefunden, der Lauf startet normal."
+
+#: stages/video.py
+msgid "A defect list with {n} entry/entries exists:"
+msgstr "Es gibt eine Liste fehlerhafter Videos mit {n} Eintrag/Einträgen:"
+
+#: stages/video.py
+msgid ""
+"{default_list}\n"
+"          Process only those: --from-list auto"
+msgstr ""
+"{default_list}\n"
+"          Nur diese bearbeiten: --from-list auto"
+
+#: stages/video.py
+msgid "List not found: {from_list}"
+msgstr "Liste nicht gefunden: {from_list}"
+
+#: stages/video.py
+msgid "processing only the files from {from_list}"
+msgstr "nur die Dateien aus {from_list} werden bearbeitet"
+
+#: stages/video.py
+msgid "startup check skipped, using {device}."
+msgstr "Prüfung beim Start übersprungen, {device} wird verwendet."
+
+#: stages/video.py
+msgid "{codec} available on {device}."
+msgstr "{codec} ist auf {device} verfügbar."
+
+#: stages/video.py
+msgid "{codec} not usable, but --encoder gpu was requested explicitly."
+msgstr "{codec} ist nicht nutzbar, aber --encoder gpu wurde ausdrücklich verlangt."
+
+#: stages/video.py
+msgid "reason: {error}"
+msgstr "Grund: {error}"
+
+#: stages/video.py
+msgid "{codec} not usable -> falling back to CPU/libx265."
+msgstr "{codec} ist nicht nutzbar -> stattdessen CPU/libx265."
+
+#: stages/video.py
+msgid "file missing"
+msgstr "Datei fehlt"
+
+#: stages/video.py
+msgid "not inside the source directory"
+msgstr "nicht im Quellordner"
+
+#: stages/video.py
+msgid "Ignored for this run: every video is checked again."
+msgstr "Wird in diesem Lauf ignoriert: Jedes Video wird neu geprüft."
+
+#: stages/video.py
+msgid "{n} candidate(s) found."
+msgstr "{n} Video(s) zu prüfen."
+
+#: stages/video.py
+msgid "GPU failed earlier"
+msgstr "GPU zuvor fehlgeschlagen"
+
+#: stages/video.py
+msgid "video encoding stopped."
+msgstr "Kodierung der Videos abgebrochen."
+
+#: stages/video.py
+msgid "{n} skipped"
+msgstr "{n} übersprungen"
+
+#: stages/video.py
+msgid "'{src}': unexpected error ({kind}: {error}), original kept."
+msgstr "„{src}“: unerwarteter Fehler ({kind}: {error}), Original bleibt."
+
+#: stages/video.py
+msgid "'{name}': {n} video tracks, of which only one would be kept. Left as it is."
+msgstr "„{name}“: {n} Videospuren, von denen nur eine erhalten bliebe. Bleibt, wie es ist."
+
+#: stages/video.py
+msgid "Processing:"
+msgstr "Bearbeitet wird:"
+
+#: stages/video.py
+msgid "GPU failed"
+msgstr "GPU fehlgeschlagen"
+
+#: stages/video.py
+msgid "'{name}': {error}, original kept."
+msgstr "„{name}“: {error}, Original bleibt."
+
+#: stages/video.py
+msgid "would be {percent}% LARGER"
+msgstr "würde {percent} % GRÖSSER"
+
+#: stages/video.py
+msgid "only {percent}% smaller, threshold {margin}%"
+msgstr "nur {percent} % kleiner, Schwelle {margin} %"
+
+#: stages/video.py
+msgid "{name} (probe {probe} vs original {original} kb/s over {n} slices at {points}: {verdict})"
+msgstr "{name} (Probe {probe}, Original {original} kb/s, {n} Ausschnitte bei {points}: {verdict})"
+
+#: stages/video.py static/app.js
+msgid "{time} left"
+msgstr "noch {time}"
+
+#: stages/video.py
+msgid "'{name}': stream cannot be copied, retrying with AAC and without subtitles."
+msgstr "„{name}“: Eine Spur lässt sich nicht kopieren; neuer Versuch mit AAC und ohne Untertitel."
+
+#: stages/video.py
+msgid "encoding of '{name}' failed. Last messages:"
+msgstr "Kodierung von „{name}“ fehlgeschlagen. Letzte Meldungen:"
+
+#: stages/video.py
+msgid "retrying on CPU and staying there for the rest of the run."
+msgstr "neuer Versuch auf der CPU, dabei bleibt es für den Rest des Laufs."
+
+#: stages/video.py
+msgid "'{name}': output incomplete or unreadable. Discarded, original kept."
+msgstr "„{name}“: Ergebnis unvollständig oder nicht lesbar. Verworfen, Original bleibt."
+
+#: stages/video.py
+msgid "'{name}': PSNR {db} dB below {limit} dB (samples: {samples})"
+msgstr "„{name}“: PSNR {db} dB, unter {limit} dB (Stichproben: {samples})"
+
+#: stages/video.py
+msgid "--strict-visual: discarded, original kept."
+msgstr "--strict-visual: verworfen, Original bleibt."
+
+#: stages/video.py
+msgid "File is kept, original kept. Check with: media-optimizer verify"
+msgstr "Ergebnis und Original bleiben. Prüfen mit: media-optimizer verify"
+
+#: stages/video.py
+msgid "FILE SALVAGED / REPAIRED:{reset} {name}"
+msgstr "DATEI GERETTET / REPARIERT:{reset} {name}"
+
+#: stages/video.py
+msgid "Original: {before} (was damaged)"
+msgstr "Original: {before} (war beschädigt)"
+
+#: stages/video.py
+msgid "New:      {after} (+{percent}%, +{more})"
+msgstr "Neu:      {after} (+{percent} %, +{more})"
+
+#: stages/video.py
+msgid "Status:   Kept. Original is NOT deleted."
+msgstr "Status:   Behalten. Das Original wird NICHT gelöscht."
+
+#: stages/video.py
+msgid "FILE DISCARDED:{reset} {name}"
+msgstr "DATEI VERWORFEN:{reset} {name}"
+
+#: stages/video.py
+msgid "Original: {before} -> new: {after}"
+msgstr "Original: {before} -> neu: {after}"
+
+#: stages/video.py
+msgid "Status:   Discarded, larger by (+{percent}%, +{more})."
+msgstr "Status:   Verworfen, weil größer (+{percent} %, +{more})."
+
+#: stages/video.py
+msgid "FILE:{reset}    {name}"
+msgstr "DATEI:{reset}    {name}"
+
+#: stages/video.py
+msgid "Saved:"
+msgstr "Gespart:"
+
+#: stages/video.py
+msgid "Picture: verified against the source, PSNR {measured}"
+msgstr "Bild:     mit der Quelle verglichen, PSNR {measured}"
+
+#: stages/video.py
+msgid "Status:   salvaged from a damaged source, original is NOT deleted."
+msgstr "Status:   aus beschädigter Quelle gerettet, das Original wird NICHT gelöscht."
+
+#: stages/video.py
+msgid "Status:   picture suspicious, original is NOT deleted."
+msgstr "Status:   Bild auffällig, das Original wird NICHT gelöscht."
+
+#: stages/video.py
+msgid "skipped: target container {target} does not match {source}"
+msgstr "übersprungen: Der Zielcontainer {target} passt nicht zu {source}"
+
+#: stages/video.py
+msgid "skipped: '{name}' still exists."
+msgstr "übersprungen: „{name}“ gibt es noch."
+
+#: stages/video.py
+msgid "failed, '{result}' kept."
+msgstr "fehlgeschlagen, „{result}“ bleibt."
+
+#: stages/video.py
+msgid "{n} video(s) would be re-encoded."
+msgstr "{n} Video(s) würden neu kodiert."
+
+#: stages/video.py
+msgid "Re-encoded:"
+msgstr "Neu kodiert:"
+
+#: stages/video.py
+msgid "{processed} file(s) (GPU: {gpu} | CPU: {cpu})"
+msgstr "{processed} Datei(en) (GPU: {gpu} | CPU: {cpu})"
+
+#: stages/video.py
+msgid "Salvaged (repaired):"
+msgstr "Gerettet (repariert):"
+
+#: stages/video.py
+msgid "Probe (no gain):"
+msgstr "Probe (kein Gewinn):"
+
+#: stages/video.py
+msgid "Picture verified:"
+msgstr "Bild geprüft:"
+
+#: stages/video.py
+msgid "Verification failed:"
+msgstr "Prüfung misslungen:"
+
+#: stages/video.py
+msgid "No new videos accepted."
+msgstr "Keine neuen Videos übernommen."
+
+#: stages/video.py
+msgid "SUMMARY"
+msgstr "ZUSAMMENFASSUNG"
+
+#: stages/video.py
+msgid "The GPU failed during the run, switched to CPU."
+msgstr "Die GPU ist während des Laufs ausgefallen, danach kodierte die CPU."
+
+#: stages/video.py
+msgid "See the ffmpeg messages above. Until fixed: --encoder cpu."
+msgstr "Siehe die Meldungen von ffmpeg oben. Bis das behoben ist: --encoder cpu."
+
+#: stages/video.py
+msgid ""
+"{n} output(s) with a suspicious picture comparison. They were KEPT, and so were their originals."
+msgstr "{n} Ergebnis(se) mit auffälligem Bildvergleich. Sie BLEIBEN, ihre Originale auch."
+
+#: stages/video.py
+msgid ""
+"List: {suspect_list}\n"
+"          Please inspect them yourself; the measurement can be wrong."
+msgstr ""
+"Liste: {suspect_list}\n"
+"          Bitte sehen Sie selbst nach; die Messung kann sich irren."
+
+#: trashview.py
+msgid "{name}: something is at {path} again; left in the trash."
+msgstr "{name}: Unter {path} liegt wieder etwas; im Papierkorb gelassen."
+
+#: trashview.py
+msgid "{name} is back, but its trash note stayed: {error}"
+msgstr "{name} ist zurück, aber die Notiz im Papierkorb blieb: {error}"
+
+#: trashview.py
+msgid "The trash could not be cleaned up: {error}"
+msgstr "Der Papierkorb konnte nicht bereinigt werden: {error}"
+
+#: trashview.py
+msgid "{files} from the trash for good: there for more than {days}."
+msgstr "{files} endgültig aus dem Papierkorb gelöscht: dort seit mehr als {days}."
+
+#: trashview.py
+msgid "Deleted {n} file"
+msgid_plural "Deleted {n} files"
+msgstr[0] "{n} Datei"
+msgstr[1] "{n} Dateien"
+
+#: trashview.py
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] "{n} Tag"
+msgstr[1] "{n} Tagen"
+
+#: trashview.py
+msgid "Still in the trash: {problem}"
+msgstr "Noch im Papierkorb: {problem}"
+
+#: web.py
+msgid "the previous page"
+msgstr "vorherige Seite"
+
+#: web.py
+msgid "There is no update to install here."
+msgstr "Hier gibt es kein Update zu installieren."
+
+#: web.py
+msgid "The update is already being installed."
+msgstr "Das Update wird schon installiert."
+
+#: web.py
+msgid "A run is going on: update when it has finished."
+msgstr "Es ist gerade ein Lauf im Gang: Aktualisieren Sie danach."
+
+#: web.py
+msgid "Updating media-optimizer to {version}: {command}"
+msgstr "media-optimizer wird auf {version} aktualisiert: {command}"
+
+#: web.py
+msgid "media-optimizer {version} is installed."
+msgstr "media-optimizer {version} ist installiert."
+
+#: web.py
+msgid ""
+"The update failed (exit code {code}):\n"
+"{tail}"
+msgstr ""
+"Das Update ist fehlgeschlagen (Exit-Code {code}):\n"
+"{tail}"
+
+#: web.py
+msgid ""
+"Video caches of an older version were found; this run converts them to the new format (the old "
+"file is kept as .v1.bak)."
+msgstr ""
+"Es gibt Video-Caches einer älteren Version; dieser Lauf wandelt sie ins neue Format um (die "
+"alte Datei bleibt als .v1.bak)."
+
+#: web.py
+msgid ""
+"No trash is available (send2trash, gio, trash-put). Originals are kept and listed instead of "
+"being deleted."
+msgstr ""
+"Kein Papierkorb verfügbar (send2trash, gio, trash-put). Originale bleiben und werden "
+"aufgelistet statt gelöscht."
+
+#: web.py
+msgid "Choose the folder to convert."
+msgstr "Wählen Sie den Ordner zum Umwandeln."
+
+#: web.py
+msgid "Folder not found: {path}"
+msgstr "Ordner nicht gefunden: {path}"
+
+#: web.py
+msgid "A run is going on."
+msgstr "Es ist gerade ein Lauf im Gang."
+
+#: web.py
+msgid "Choose at least one file."
+msgstr "Wählen Sie mindestens eine Datei aus."
+
+#: web.py static/app.js
+msgid "A run is going on: change the trash when it has finished."
+msgstr "Es ist gerade ein Lauf im Gang: Ändern Sie den Papierkorb danach."
+
+#: web.py
+msgid "Restored from the trash: {path}"
+msgstr "Aus dem Papierkorb wiederhergestellt: {path}"
+
+#: web.py
+msgid "Deleted {n} file(s) from the trash for good."
+msgstr "{n} Datei(en) endgültig aus dem Papierkorb gelöscht."
+
+#: web.py
+msgid "Some settings are not valid."
+msgstr "Einige Einstellungen sind ungültig."
+
+#: web.py
+msgid "Could not save the settings: {error}"
+msgstr "Die Einstellungen konnten nicht gespeichert werden: {error}"
+
+#: web.py
+msgid "must be inside {root}"
+msgstr "muss in {root} liegen"
+
+#: web.py
+msgid "not allowed on a server: {names}"
+msgstr "auf einem Server nicht erlaubt: {names}"
+
+#: web.py
+msgid "media-optimizer is being updated; it starts again in a moment."
+msgstr "media-optimizer wird gerade aktualisiert und startet gleich neu."
+
+#: web.py
+msgid "This folder has an interrupted run: resume it or start over."
+msgstr "Für diesen Ordner gibt es einen unterbrochenen Lauf: fortsetzen oder von vorn beginnen."
+
+#: web.py
+msgid "No files are chosen."
+msgstr "Es sind keine Dateien ausgewählt."
+
+#: web.py
+msgid "Could not start the run: {error}"
+msgstr "Der Lauf konnte nicht gestartet werden: {error}"
+
+#: web.py
+msgid "There is no finished preview to run for real."
+msgstr "Es gibt keine fertige Vorschau, die sich ausführen ließe."
+
+#: web.py
+msgid "The run has not finished."
+msgstr "Der Lauf ist noch nicht fertig."
+
+#: web.py
+msgid "No run is going on."
+msgstr "Es ist kein Lauf im Gang."
+
+#: web.py
+msgid "Stopped; the next start offers to resume."
+msgstr "Abgebrochen; der nächste Start bietet an, den Lauf fortzusetzen."
+
+#: web.py
+msgid "{n} file converted"
+msgid_plural "{n} files converted"
+msgstr[0] "{n} Datei umgewandelt"
+msgstr[1] "{n} Dateien umgewandelt"
+
+#: web.py
+msgid "{size} saved"
+msgstr "{size} gespart"
+
+#: web.py
+msgid "{n} failed"
+msgstr "{n} fehlgeschlagen"
+
+#: web.py
+msgid "exit code {code}"
+msgstr "Exit-Code {code}"
+
+#: web.py
+msgid "A run is going on: stop it first."
+msgstr "Es ist gerade ein Lauf im Gang: Brechen Sie ihn zuerst ab."
+
+#: web.py
+msgid "'{path}' is outside {root}, the only folder this server shows."
+msgstr "„{path}“ liegt außerhalb von {root}, dem einzigen Ordner, den dieser Server zeigt."
+
+#: web.py
+msgid "Cannot open '{path}': {error}"
+msgstr "„{path}“ kann nicht geöffnet werden: {error}"
+
+#: web.py
+msgid "unknown setting"
+msgstr "unbekannte Einstellung"
+
+#: web.py
+msgid "expected {rule}"
+msgstr "erwartet wird {rule}"
+
+#: web.py
+msgid "The choice of files is not valid."
+msgstr "Die Auswahl der Dateien ist ungültig."
+
+#: web.py
+msgid "Open media-optimizer through the address it printed in the terminal."
+msgstr "Öffnen Sie media-optimizer über die Adresse, die im Terminal steht."
+
+#: web.py
+msgid "Log in first."
+msgstr "Melden Sie sich zuerst an."
+
+#: web.py
+msgid "Requests must come from media-optimizer's own page."
+msgstr "Anfragen müssen von der Seite von media-optimizer selbst kommen."
+
+#: web.py
+msgid "Invalid Content-Length."
+msgstr "Ungültige Content-Length."
+
+#: web.py
+msgid "Request too large."
+msgstr "Die Anfrage ist zu groß."
+
+#: web.py
+msgid "Expected JSON."
+msgstr "JSON erwartet."
+
+#: web.py
+msgid "Invalid JSON: {error}"
+msgstr "Ungültiges JSON: {error}"
+
+#: web.py
+msgid "Expected a JSON object."
+msgstr "Ein JSON-Objekt wird erwartet."
+
+#: web.py
+msgid ""
+"media-optimizer doesn't answer to this address: open it at one it printed at the start (the "
+"names given with --allow-host, or localhost)."
+msgstr ""
+"media-optimizer antwortet nicht unter dieser Adresse: Öffnen Sie es unter einer, die beim Start "
+"angezeigt wurde (die Namen aus --allow-host, oder localhost)."
+
+#: web.py
+msgid "Unexpected host."
+msgstr "Unerwarteter Host."
+
+#: web.py
+msgid "Open media-optimizer through the home network's login."
+msgstr "Öffnen Sie media-optimizer über die Anmeldung des Heimnetzes."
+
+#: web.py
+msgid "Not found."
+msgstr "Nicht gefunden."
+
+#: web.py
+msgid "Not available when media-optimizer runs as a server."
+msgstr "Nicht verfügbar, wenn media-optimizer als Server läuft."
+
+#: web.py
+msgid "Internal error: {error}"
+msgstr "Interner Fehler: {error}"
+
+#: web.py
+msgid "Too many wrong passwords; try again in {seconds} s."
+msgstr "Zu viele falsche Passwörter; neuer Versuch in {seconds} s."
+
+#: web.py
+msgid "That isn't the password."
+msgstr "Das ist nicht das Passwort."
+
+#: web.py
+msgid "media-optimizer finished"
+msgstr "media-optimizer ist fertig"
+
+#: web.py
+msgid "media-optimizer stopped"
+msgstr "media-optimizer wurde abgebrochen"
+
+#: web.py
+msgid "Open"
+msgstr "Öffnen"
+
+#: web.py
+msgid "Server mode, behind the reverse proxy's login (its key on every request)."
+msgstr "Servermodus hinter der Anmeldung des Reverse-Proxys (dessen Schlüssel bei jeder Anfrage)."
+
+#: web.py
+msgid "Server mode, behind media-optimizer's own password."
+msgstr "Servermodus mit eigenem Passwort von media-optimizer."
+
+#: web.py
+msgid "Open it at: {addresses}"
+msgstr "Zu öffnen unter: {addresses}"
+
+#: web.py
+msgid "It shows {root} and nothing outside it. Stop with Ctrl+C."
+msgstr "Es zeigt {root} und nichts außerhalb davon. Beenden mit Strg+C."
+
+#: web.py
+msgid "Automatic clean-up of the trash is on: files are deleted for good after {n} day."
+msgid_plural "Automatic clean-up of the trash is on: files are deleted for good after {n} days."
+msgstr[0] ""
+"Die automatische Bereinigung des Papierkorbs ist an: Dateien werden nach {n} Tag endgültig "
+"gelöscht."
+msgstr[1] ""
+"Die automatische Bereinigung des Papierkorbs ist an: Dateien werden nach {n} Tagen endgültig "
+"gelöscht."
+
+#: web.py
+msgid "Automatic clean-up of the trash is off (--trash-days DAYS switches it on)."
+msgstr ""
+"Die automatische Bereinigung des Papierkorbs ist aus (--trash-days TAGE schaltet sie ein)."
+
+#: web.py
+msgid ""
+"Originals are moved to the NAS's recycle bin: {folders}. Without one above it, a file goes to "
+"the trash as usual."
+msgstr ""
+"Originale kommen in den Papierkorb des NAS: {folders}. Gibt es darüber keinen, kommt eine Datei "
+"wie sonst in den Papierkorb."
+
+#: web.py
+msgid ""
+"--recycle-bin: no {name} folder here that can be written to. Originals go to the trash as usual."
+msgstr ""
+"--recycle-bin: Hier gibt es keinen beschreibbaren Ordner {name}. Originale kommen wie sonst in "
+"den Papierkorb."
+
+#: web.py
+msgid "When the run is done, its page leads back to {name}."
+msgstr "Ist der Lauf fertig, führt die Seite zurück: {name}."
+
+#: web.py
+msgid "Open that address in your browser."
+msgstr "Öffnen Sie diese Adresse in Ihrem Browser."
+
+#: web.py
+msgid "Close the page when done, or press Ctrl+C here."
+msgstr "Schließen Sie die Seite, wenn Sie fertig sind, oder drücken Sie hier Strg+C."
+
+#: web.py
+msgid "Starting media-optimizer {version}."
+msgstr "media-optimizer {version} wird gestartet."
+
+#: static/app.js
+msgid "media-optimizer is not responding. Is it still running?"
+msgstr "media-optimizer antwortet nicht. Läuft es noch?"
+
+#: static/app.js
+msgid "from the config file"
+msgstr "aus der Konfigurationsdatei"
+
+#: static/app.js
+msgid "from the environment"
+msgstr "aus der Umgebung"
+
+#: static/app.js
+msgid "from the command line"
+msgstr "von der Befehlszeile"
+
+#: static/app.js
+msgid "automatic"
+msgstr "automatisch"
+
+#: static/app.js
+msgid "default file"
+msgstr "Standarddatei"
+
+#: static/app.js
+msgid "done before: skipped"
+msgstr "schon erledigt: übersprungen"
+
+#: static/app.js
+msgid "smaller than the minimum size: skipped"
+msgstr "kleiner als die Mindestgröße: übersprungen"
+
+#: static/app.js
+msgid "Loading the list…"
+msgstr "Liste wird geladen …"
+
+#: static/app.js
+msgid "hide files"
+msgstr "Dateien ausblenden"
+
+#: static/app.js
+msgid "choose files"
+msgstr "Dateien auswählen"
+
+#: static/app.js
+msgid "{n} of {total} chosen"
+msgstr "{n} von {total} ausgewählt"
+
+#: static/app.js
+msgid "{n} image"
+msgid_plural "{n} images"
+msgstr[0] "{n} Bild"
+msgstr[1] "{n} Bilder"
+
+#: static/app.js
+msgid "{n} video"
+msgid_plural "{n} videos"
+msgstr[0] "{n} Video"
+msgstr[1] "{n} Videos"
+
+#: static/app.js
+msgid "all done before: skipped"
+msgstr "alle schon erledigt: übersprungen"
+
+#: static/app.js
+msgid "{n} done before: skipped"
+msgstr "{n} schon erledigt: übersprungen"
+
+#: static/app.js
+msgid "Folders and files"
+msgstr "Ordner und Dateien"
+
+#: static/app.js
+msgid ""
+"A folder's checkbox covers its own files. Switching a folder switches the folders below it too. "
+"{choose} lists a folder's files, to convert only some of them."
+msgstr ""
+"Das Kästchen eines Ordners gilt für seine eigenen Dateien; beim Umschalten ändern sich auch die "
+"Ordner darunter. {choose} zeigt die Dateien eines Ordners, um nur einige davon umzuwandeln."
+
+#: static/app.js
+msgid "Choose files"
+msgstr "Dateien auswählen"
+
+#: static/app.js
+msgid ""
+"{n} file was handled by earlier runs and is skipped (marked below): the caches keep its result "
+"while it and the settings that decided it stay the same. To check it again, choose {rescan} "
+"below."
+msgid_plural ""
+"{n} files were handled by earlier runs and are skipped (marked below): the caches keep their "
+"result while a file and the settings that decided it stay the same. To check them again, choose "
+"{rescan} below."
+msgstr[0] ""
+"{n} Datei haben frühere Läufe schon bearbeitet; sie wird übersprungen (unten markiert). Die "
+"Caches behalten ihr Ergebnis, solange sie und die maßgeblichen Einstellungen gleich bleiben. "
+"Mit {rescan} weiter unten wird sie neu geprüft."
+msgstr[1] ""
+"{n} Dateien haben frühere Läufe schon bearbeitet; sie werden übersprungen (unten markiert). Die "
+"Caches behalten ihr Ergebnis, solange eine Datei und die maßgeblichen Einstellungen gleich "
+"bleiben. Mit {rescan} weiter unten werden sie neu geprüft."
+
+#: static/app.js
+msgid "Scan all files again"
+msgstr "Alle Dateien neu prüfen"
+
+#: static/app.js
+msgid "The caches are ignored for this run: the {n} file earlier runs handled is checked again."
+msgid_plural ""
+"The caches are ignored for this run: the {n} files earlier runs handled are checked again."
+msgstr[0] ""
+"Die Caches werden in diesem Lauf ignoriert: Die {n} Datei früherer Läufe wird neu geprüft."
+msgstr[1] ""
+"Die Caches werden in diesem Lauf ignoriert: Die {n} Dateien früherer Läufe werden neu geprüft."
+
+#: static/app.js
+msgid "directly in it"
+msgstr "direkt darin"
+
+#: static/app.js
+msgid "only this folder"
+msgstr "nur dieser Ordner"
+
+#: static/app.js
+msgid "Show"
+msgstr "Anzeigen"
+
+#: static/app.js
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: static/app.js
+msgid "Your own settings"
+msgstr "Eigene Einstellungen"
+
+#: static/app.js
+msgid "None of the presets: the settings below differ from them."
+msgstr "Keine der Vorlagen: Die Einstellungen unten weichen davon ab."
+
+#: static/app.js
+msgid "Pictures"
+msgstr "Bilder"
+
+#: static/app.js
+msgid "Back to the built-in default"
+msgstr "Zurück zur eingebauten Vorgabe"
+
+#: static/app.js
+msgid "Presets"
+msgstr "Vorlagen"
+
+#: static/app.js
+msgid "A preset fills in the settings below. You can change each of them afterwards."
+msgstr "Eine Vorlage füllt die Einstellungen unten aus. Danach können Sie jede davon ändern."
+
+#: static/app.js
+msgid "All settings"
+msgstr "Alle Einstellungen"
+
+#: static/app.js
+msgid "Folder"
+msgstr "Ordner"
+
+#: static/app.js
+msgid "Go"
+msgstr "Öffnen"
+
+#: static/app.js
+msgid "Up"
+msgstr "Nach oben"
+
+#: static/app.js
+msgid "Home"
+msgstr "Persönlicher Ordner"
+
+#: static/app.js
+msgid "{n} picture or video directly in this folder"
+msgid_plural "{n} pictures and videos directly in this folder"
+msgstr[0] "{n} Bild oder Video direkt in diesem Ordner"
+msgstr[1] "{n} Bilder und Videos direkt in diesem Ordner"
+
+#: static/app.js
+msgid "No subfolders."
+msgstr "Keine Unterordner."
+
+#: static/app.js
+msgid "Only the first folders are listed; type a path to go further."
+msgstr "Nur die ersten Ordner werden gezeigt; für andere geben Sie den Pfad ein."
+
+#: static/app.js
+msgid "Use this folder"
+msgstr "Diesen Ordner verwenden"
+
+#: static/app.js
+msgid "Same folder (in place)"
+msgstr "Derselbe Ordner"
+
+#: static/app.js
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: static/app.js
+msgid "The home folder, the folders above it and system folders can't be chosen here."
+msgstr ""
+"Der persönliche Ordner, die Ordner darüber und Systemordner können hier nicht gewählt werden."
+
+#: static/app.js
+msgid "Convert the files in"
+msgstr "Umwandeln, was hier liegt"
+
+#: static/app.js
+msgid "Browse"
+msgstr "Durchsuchen"
+
+#: static/app.js
+msgid "Write the results to"
+msgstr "Ergebnisse speichern in"
+
+#: static/app.js
+msgid "the same folder (in place)"
+msgstr "derselbe Ordner"
+
+#: static/app.js
+msgid "Use these folders"
+msgstr "Diese Ordner verwenden"
+
+#: static/app.js
+msgid "The interrupted run continues into {folder}."
+msgstr "Der unterbrochene Lauf geht in {folder} weiter."
+
+#: static/app.js
+msgid "The interrupted run continues in place."
+msgstr "Der unterbrochene Lauf geht am selben Ort weiter."
+
+#: static/app.js
+msgid "With a target folder the source is never changed."
+msgstr "Mit einem Zielordner wird die Quelle nie verändert."
+
+#: static/app.js
+msgid "In place: originals go to the trash once their result is verified."
+msgstr "Derselbe Ordner: Originale kommen in den Papierkorb, sobald ihr Ergebnis geprüft ist."
+
+#: static/app.js
+msgid "In place: results are written next to the originals, which are kept."
+msgstr "Derselbe Ordner: Die Ergebnisse liegen neben den Originalen, die erhalten bleiben."
+
+#: static/app.js
+msgid "An interrupted run of this folder"
+msgstr "Ein unterbrochener Lauf dieses Ordners"
+
+#: static/app.js
+msgid "Finished stages: {stages}."
+msgstr "Fertige Stufen: {stages}."
+
+#: static/app.js
+msgid "none yet"
+msgstr "noch keine"
+
+#: static/app.js
+msgid "Its settings differ from the defaults in: {settings}."
+msgstr "Diese Einstellungen weichen von den Vorgaben ab: {settings}."
+
+#: static/app.js
+msgid "It used the default settings."
+msgstr "Er verwendete die Vorgaben."
+
+#: static/app.js
+msgid "It covers only the {n} file chosen for it."
+msgid_plural "It covers only the {n} files chosen for it."
+msgstr[0] "Er umfasst nur die {n} dafür ausgewählte Datei."
+msgstr[1] "Er umfasst nur die {n} dafür ausgewählten Dateien."
+
+#: static/app.js
+msgid "Resume with its saved settings"
+msgstr "Mit seinen gespeicherten Einstellungen fortsetzen"
+
+#: static/app.js
+msgid "Start over with the settings below"
+msgstr "Mit den Einstellungen unten von vorn beginnen"
+
+#: static/app.js
+msgid "Preview only (dry run): show what would happen, change nothing"
+msgstr "Nur Vorschau (Probelauf): zeigen, was geschehen würde, und nichts ändern"
+
+#: static/app.js
+msgid "Choose above whether to resume or start over."
+msgstr "Wählen Sie oben, ob der Lauf fortgesetzt wird oder von vorn beginnt."
+
+#: static/app.js
+msgid "The folders above were changed: choose “Use these folders” first."
+msgstr "Die Ordner oben wurden geändert: Wählen Sie zuerst „Diese Ordner verwenden“."
+
+#: static/app.js
+msgid "Start the preview"
+msgstr "Vorschau starten"
+
+#: static/app.js
+msgid "Resume the run"
+msgstr "Lauf fortsetzen"
+
+#: static/app.js
+msgid "Start"
+msgstr "Starten"
+
+#: static/app.js
+msgid "Reading the config file…"
+msgstr "Konfigurationsdatei wird gelesen …"
+
+#: static/app.js
+msgid "Saved {n} setting."
+msgid_plural "Saved {n} settings."
+msgstr[0] "{n} Einstellung gespeichert."
+msgstr[1] "{n} Einstellungen gespeichert."
+
+#: static/app.js
+msgid "Default settings"
+msgstr "Vorgaben"
+
+#: static/app.js
+msgid ""
+"Every run starts from these, on this page and with -y. What you change on a run's form lasts "
+"for that run and doesn't show here. Saved in {file}; only what differs from the built-in "
+"defaults is written there."
+msgstr ""
+"Damit beginnt jeder Lauf, auf dieser Seite und mit -y. Was Sie im Formular eines Laufs ändern, "
+"gilt nur für diesen Lauf und steht nicht hier. Gespeichert in {file}; dort steht nur, was von "
+"den eingebauten Vorgaben abweicht."
+
+#: static/app.js
+msgid ""
+"This start overrides {settings} from the command line or the environment, so those stay as they "
+"are until it ends."
+msgstr ""
+"Für diesen Start sind {settings} von der Befehlszeile oder der Umgebung vorgegeben und bleiben "
+"bis zum Beenden so."
+
+#: static/app.js
+msgid "Save as defaults"
+msgstr "Als Vorgaben speichern"
+
+#: static/app.js
+msgid "Back"
+msgstr "Zurück"
+
+#: static/app.js
+msgid "converted"
+msgstr "umgewandelt"
+
+#: static/app.js
+msgid "skipped"
+msgstr "übersprungen"
+
+#: static/app.js
+msgid "known from earlier runs"
+msgstr "aus früheren Läufen bekannt"
+
+#: static/app.js
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+#: static/app.js
+msgid "discarded (larger)"
+msgstr "verworfen (größer)"
+
+#: static/app.js
+msgid "name conflict"
+msgstr "Namenskonflikt"
+
+#: static/app.js
+msgid "would be converted"
+msgstr "würden umgewandelt"
+
+#: static/app.js
+msgid "finished"
+msgstr "fertig"
+
+#: static/app.js
+msgid "{n} file"
+msgid_plural "{n} files"
+msgstr[0] "{n} Datei"
+msgstr[1] "{n} Dateien"
+
+#: static/app.js
+msgid "{n} file that would be converted"
+msgid_plural "{n} files that would be converted"
+msgstr[0] "{n} Datei, die umgewandelt würde"
+msgstr[1] "{n} Dateien, die umgewandelt würden"
+
+#: static/app.js
+msgid "Show {n} more of the {left} left"
+msgstr "{n} weitere der übrigen {left} zeigen"
+
+#: static/app.js
+msgid "a file with the same picture is already there"
+msgstr "eine Datei mit demselben Bild ist schon da"
+
+#: static/app.js
+msgid "smaller than the minimum size (min_size_mb)"
+msgstr "kleiner als die Mindestgröße (min_size_mb)"
+
+#: static/app.js
+msgid "already in an efficient format (source_codecs)"
+msgstr "schon in einem effizienten Format (source_codecs)"
+
+#: static/app.js
+msgid "a test encode predicted too little saving"
+msgstr "eine Probe ergab zu wenig Ersparnis"
+
+#: static/app.js
+msgid "the result would be larger than the original"
+msgstr "das Ergebnis wäre größer als das Original"
+
+#: static/app.js
+msgid "not really a GIF"
+msgstr "in Wirklichkeit kein GIF"
+
+#: static/app.js
+msgid "a variant the encoder can't read"
+msgstr "eine Variante, die der Encoder nicht lesen kann"
+
+#: static/app.js
+msgid "already in the right format"
+msgstr "schon im richtigen Format"
+
+#: static/app.js
+msgid "JXL failed, and the WebP fallback already exists"
+msgstr "JXL fehlgeschlagen, und das WebP als Ersatz gibt es schon"
+
+#: static/app.js
+msgid "salvaged from a damaged video"
+msgstr "aus einem beschädigten Video gerettet"
+
+#: static/app.js
+msgid "converted before"
+msgstr "schon umgewandelt"
+
+#: static/app.js
+msgid "a converted video"
+msgstr "ein umgewandeltes Video"
+
+#: static/app.js
+msgid "not a short clip: too long, with sound, or another codec"
+msgstr "kein kurzer Clip: zu lang, mit Ton oder ein anderer Codec"
+
+#: static/app.js
+msgid "too long for a short clip (clip_max_seconds)"
+msgstr "zu lang für einen kurzen Clip (clip_max_seconds)"
+
+#: static/app.js
+msgid "has sound, which AVIF and WebP can't store"
+msgstr "hat Ton, den AVIF und WebP nicht speichern können"
+
+#: static/app.js
+msgid "too long, and has sound"
+msgstr "zu lang und mit Ton"
+
+#: static/app.js
+msgid "a codec the clip stage doesn't take"
+msgstr "ein Codec, den die Clip-Stufe nicht annimmt"
+
+#: static/app.js
+msgid "too long, and a codec it doesn't take"
+msgstr "zu lang, und ein Codec, den sie nicht annimmt"
+
+#: static/app.js
+msgid "has sound, and a codec it doesn't take"
+msgstr "mit Ton, und ein Codec, den sie nicht annimmt"
+
+#: static/app.js
+msgid "nothing moves in it, so the WebP would be a still"
+msgstr "darin bewegt sich nichts, das WebP wäre ein Standbild"
+
+#: static/app.js
+msgid "more than one video track, of which only one would be kept"
+msgstr "mehrere Videospuren, von denen nur eine erhalten bliebe"
+
+#: static/app.js
+msgid "more than one video track"
+msgstr "mehrere Videospuren"
+
+#: static/app.js
+msgid "too long, has sound, and a codec it doesn't take"
+msgstr "zu lang, mit Ton, und ein Codec, den sie nicht annimmt"
+
+#: static/app.js
+msgid "no reason given"
+msgstr "kein Grund angegeben"
+
+#: static/app.js
+msgid "{reason} (known from an earlier run)"
+msgstr "{reason} (aus einem früheren Lauf bekannt)"
+
+#: static/app.js
+msgid "{n} more message"
+msgid_plural "{n} more messages"
+msgstr[0] "{n} weitere Meldung"
+msgstr[1] "{n} weitere Meldungen"
+
+#: static/app.js
+msgid "waiting"
+msgstr "wartet"
+
+#: static/app.js
+msgid "running"
+msgstr "läuft"
+
+#: static/app.js
+msgid "ended with code {code}"
+msgstr "endete mit Code {code}"
+
+#: static/app.js
+msgid "done in the interrupted run"
+msgstr "im unterbrochenen Lauf erledigt"
+
+#: static/app.js
+msgid "{done} of {n} file"
+msgid_plural "{done} of {n} files"
+msgstr[0] "{done} von {n} Datei"
+msgstr[1] "{done} von {n} Dateien"
+
+#: static/app.js
+msgid "{n} file in {time}"
+msgid_plural "{n} files in {time}"
+msgstr[0] "{n} Datei in {time}"
+msgstr[1] "{n} Dateien in {time}"
+
+#: static/app.js
+msgid "Why these files were left as they are:"
+msgstr "Warum diese Dateien bleiben, wie sie sind:"
+
+#: static/app.js
+msgid "Show {n} file that would be converted"
+msgid_plural "Show {n} files that would be converted"
+msgstr[0] "{n} Datei zeigen, die umgewandelt würde"
+msgstr[1] "{n} Dateien zeigen, die umgewandelt würden"
+
+#: static/app.js
+msgid "Files: the last {n} of {total} (all are in the log)"
+msgstr "Dateien: die letzten {n} von {total} (alle stehen im Protokoll)"
+
+#: static/app.js
+msgid "Files ({n})"
+msgstr "Dateien ({n})"
+
+#: static/app.js
+msgid "Would be converted"
+msgstr "Würden umgewandelt"
+
+#: static/app.js
+msgid "Converted"
+msgstr "Umgewandelt"
+
+#: static/app.js
+msgid "Space saved"
+msgstr "Platz gespart"
+
+#: static/app.js
+msgid "Space added"
+msgstr "Mehr Platz belegt"
+
+#: static/app.js
+msgid "Skipped"
+msgstr "Übersprungen"
+
+#: static/app.js
+msgid "Kept: result larger"
+msgstr "Behalten: Ergebnis größer"
+
+#: static/app.js
+msgid "Name conflicts"
+msgstr "Namenskonflikte"
+
+#: static/app.js
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: static/app.js
+msgid "Time"
+msgstr "Dauer"
+
+#: static/app.js
+msgid "Summary – preview"
+msgstr "Zusammenfassung – Vorschau"
+
+#: static/app.js
+msgid "Summary – until it was stopped"
+msgstr "Zusammenfassung – bis zum Abbruch"
+
+#: static/app.js
+msgid "Summary"
+msgstr "Zusammenfassung"
+
+#: static/app.js
+msgid "{n} file of the skipped was handled by earlier runs."
+msgid_plural "{n} files of the skipped were handled by earlier runs."
+msgstr[0] "{n} der übersprungenen Dateien hatten schon frühere Läufe bearbeitet."
+msgstr[1] "{n} der übersprungenen Dateien hatten schon frühere Läufe bearbeitet."
+
+#: static/app.js
+msgid "Each stage above says why files were left as they are."
+msgstr "Warum Dateien bleiben, wie sie sind, steht oben bei jeder Stufe."
+
+#: static/app.js
+msgid "The originals of the failed files are kept; the log tab says why."
+msgstr "Die Originale der fehlgeschlagenen Dateien bleiben; der Grund steht im Protokoll."
+
+#: static/app.js
+msgid "Nothing was written or deleted."
+msgstr "Nichts wurde geschrieben oder gelöscht."
+
+#: static/app.js
+msgid "Preview only: nothing is written or deleted."
+msgstr "Nur Vorschau: Nichts wird geschrieben oder gelöscht."
+
+#: static/app.js
+msgid ""
+"Keeps running when you close this tab. A desktop notification says when it is done; its “Open” "
+"button brings this page back."
+msgstr ""
+"Läuft weiter, wenn Sie diesen Tab schließen. Eine Benachrichtigung sagt Bescheid, wenn der Lauf "
+"fertig ist; ihr Knopf „Öffnen“ bringt diese Seite zurück."
+
+#: static/app.js
+msgid "Before the stages"
+msgstr "Vor den Stufen"
+
+#: static/app.js
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: static/app.js
+msgid "Workflow"
+msgstr "Ablauf"
+
+#: static/app.js
+msgid "The run has finished."
+msgstr "Der Lauf ist fertig."
+
+#: static/app.js
+msgid "The run could not start."
+msgstr "Der Lauf konnte nicht starten."
+
+#: static/app.js
+msgid "A setting was not valid."
+msgstr "Eine Einstellung war ungültig."
+
+#: static/app.js
+msgid "The run has finished, but some files failed; their originals are kept."
+msgstr "Der Lauf ist fertig, aber einige Dateien sind fehlgeschlagen; ihre Originale bleiben."
+
+#: static/app.js
+msgid "The run was stopped. Its progress is saved: the next start offers to resume it."
+msgstr ""
+"Der Lauf wurde abgebrochen. Sein Fortschritt ist gespeichert: Der nächste Start bietet an, ihn "
+"fortzusetzen."
+
+#: static/app.js
+msgid "The run stopped: an encoder vanished."
+msgstr "Der Lauf ist abgebrochen: Ein Encoder war plötzlich nicht mehr da."
+
+#: static/app.js
+msgid "Back to {name}"
+msgstr "Zurück: {name}"
+
+#: static/app.js
+msgid "Close"
+msgstr "Schließen"
+
+#: static/app.js
+msgid "The preview has finished."
+msgstr "Die Vorschau ist fertig."
+
+#: static/app.js
+msgid "The run ended with code {code}."
+msgstr "Der Lauf endete mit Code {code}."
+
+#: static/app.js
+msgid ""
+"Nothing was changed. A real run uses the same settings and folders: the results go to {folder}."
+msgstr ""
+"Nichts wurde geändert. Ein echter Lauf verwendet dieselben Einstellungen und Ordner: Die "
+"Ergebnisse kommen nach {folder}."
+
+#: static/app.js
+msgid "Nothing was changed. A real run uses the same settings and folders."
+msgstr "Nichts wurde geändert. Ein echter Lauf verwendet dieselben Einstellungen und Ordner."
+
+#: static/app.js
+msgid "Originals go to the trash once their result is verified."
+msgstr "Originale kommen in den Papierkorb, sobald ihr Ergebnis geprüft ist."
+
+#: static/app.js
+msgid "The originals are kept."
+msgstr "Die Originale bleiben."
+
+#: static/app.js
+msgid "{name} shows these results next to its own."
+msgstr "{name} zeigt diese Ergebnisse neben den eigenen."
+
+#: static/app.js
+msgid "Run it for real"
+msgstr "Jetzt wirklich umwandeln"
+
+#: static/app.js
+msgid "Change settings or folder"
+msgstr "Einstellungen oder Ordner ändern"
+
+#: static/app.js
+msgid "Process another folder"
+msgstr "Anderen Ordner bearbeiten"
+
+#: static/app.js
+msgid "Delete {n} file for good? It can't be brought back."
+msgid_plural "Delete {n} files for good? They can't be brought back."
+msgstr[0] "{n} Datei endgültig löschen? Sie lässt sich nicht zurückholen."
+msgstr[1] "{n} Dateien endgültig löschen? Sie lassen sich nicht zurückholen."
+
+#: static/app.js
+msgid "{n} file restored."
+msgid_plural "{n} files restored."
+msgstr[0] "{n} Datei wiederhergestellt."
+msgstr[1] "{n} Dateien wiederhergestellt."
+
+#: static/app.js
+msgid "{n} file deleted for good."
+msgid_plural "{n} files deleted for good."
+msgstr[0] "{n} Datei endgültig gelöscht."
+msgstr[1] "{n} Dateien endgültig gelöscht."
+
+#: static/app.js
+msgid "Trash"
+msgstr "Papierkorb"
+
+#: static/app.js
+msgid "Files media-optimizer and keepbest moved to the trash from {folder}."
+msgstr ""
+"Dateien, die media-optimizer und keepbest aus {folder} in den Papierkorb verschoben haben."
+
+#: static/app.js
+msgid "Files media-optimizer and keepbest moved to the trash from this folder."
+msgstr ""
+"Dateien, die media-optimizer und keepbest aus diesem Ordner in den Papierkorb verschoben haben."
+
+#: static/app.js
+msgid "Those in the NAS's recycle bin are listed too."
+msgstr "Die im Papierkorb des NAS stehen auch hier."
+
+#: static/app.js
+msgid "The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good."
+msgstr ""
+"Der Papierkorb des NAS enthält sie nicht: Stellen Sie sie hier wieder her oder löschen Sie sie "
+"endgültig."
+
+#: static/app.js
+msgid "Automatic clean-up is on:"
+msgstr "Die automatische Bereinigung ist an:"
+
+#: static/app.js
+msgid "media-optimizer deletes files for good after a day in the trash."
+msgid_plural "media-optimizer deletes files for good after {n} days in the trash."
+msgstr[0] "media-optimizer löscht Dateien nach einem Tag im Papierkorb endgültig."
+msgstr[1] "media-optimizer löscht Dateien nach {n} Tagen im Papierkorb endgültig."
+
+#: static/app.js
+msgid "Automatic clean-up is off:"
+msgstr "Die automatische Bereinigung ist aus:"
+
+#: static/app.js
+msgid "media-optimizer deletes nothing here by itself. The option {option} switches it on."
+msgstr "media-optimizer löscht hier nichts von selbst. Die Option {option} schaltet sie ein."
+
+#: static/app.js
+msgid "The NAS empties its recycle bin itself, as set there."
+msgstr "Das NAS leert seinen Papierkorb selbst, wie dort eingestellt."
+
+#: static/app.js
+msgid "Looking in the trash…"
+msgstr "Der Papierkorb wird gelesen …"
+
+#: static/app.js
+msgid "The trash is empty."
+msgstr "Der Papierkorb ist leer."
+
+#: static/app.js
+msgid "All ({n})"
+msgstr "Alle ({n})"
+
+#: static/app.js
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: static/app.js
+msgid "Delete for good"
+msgstr "Endgültig löschen"
+
+#: static/app.js
+msgid "a folder"
+msgstr "ein Ordner"
+
+#: static/app.js
+msgid "Installing media-optimizer {version}; this takes a minute or two, then it starts again."
+msgstr ""
+"media-optimizer {version} wird installiert; das dauert ein bis zwei Minuten, dann startet es "
+"neu."
+
+#: static/app.js
+msgid "media-optimizer {version} is installed and starts again…"
+msgstr "media-optimizer {version} ist installiert und startet neu …"
+
+#: static/app.js
+msgid "Possible when no run is going on"
+msgstr "Möglich, wenn kein Lauf im Gang ist"
+
+#: static/app.js
+msgid "The update to media-optimizer {version} didn't work (exit code {code})."
+msgstr "Das Update auf media-optimizer {version} ist fehlgeschlagen (Exit-Code {code})."
+
+#: static/app.js
+msgid "media-optimizer {version} is available"
+msgstr "media-optimizer {version} ist verfügbar"
+
+#: static/app.js
+msgid "(this is {version})"
+msgstr "(hier läuft {version})"
+
+#: static/app.js
+msgid "Install it with pipx, then media-optimizer starts again here"
+msgstr "Mit pipx installieren, danach startet media-optimizer hier neu"
+
+#: static/app.js
+msgid "Try again"
+msgstr "Noch einmal versuchen"
+
+#: static/app.js
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: static/app.js
+msgid "What's new"
+msgstr "Was ist neu"
+
+#: static/app.js
+msgid "Not now"
+msgstr "Nicht jetzt"
+
+#: static/app.js
+msgid "Update: when the run has finished"
+msgstr "Aktualisieren: wenn der Lauf fertig ist"
+
+#: static/app.js
+msgid "All of pipx's output is in update.log in the state folder."
+msgstr "Die ganze Ausgabe von pipx steht in update.log im Statusordner."
+
+#: static/app.js
+msgid "The command, to run it in a terminal"
+msgstr "Der Befehl, um ihn im Terminal auszuführen"
+
+#: static/app.js
+msgid "How to update"
+msgstr "So aktualisieren Sie"
+
+#: static/app.js
+msgid "Stop the run? Its progress is saved; the next start offers to resume it."
+msgstr ""
+"Den Lauf abbrechen? Sein Fortschritt ist gespeichert; der nächste Start bietet an, ihn "
+"fortzusetzen."
+
+#: static/app.js
+msgid "Connecting…"
+msgstr "Verbindung wird hergestellt …"
+
+#: static/app.js
+msgid "Progress"
+msgstr "Fortschritt"
+
+#: static/app.js
+msgid "Log"
+msgstr "Protokoll"
+
+#: static/app.js
+msgid "What went to the trash"
+msgstr "Was in den Papierkorb kam"
+
+#: static/app.js
+msgid "Keep running in the background"
+msgstr "Im Hintergrund weiterlaufen lassen"
+
+#: static/app.js
+msgid "In the background"
+msgstr "Im Hintergrund"
+
+#: static/app.js
+msgid "Stop the run"
+msgstr "Den Lauf abbrechen"
+
+#: static/app.js
+msgid "Stopping…"
+msgstr "Wird abgebrochen …"
+
+#: static/app.js
+msgid "Stop"
+msgstr "Abbrechen"
+
+#: static/app.js
+msgid "Change what every run starts from"
+msgstr "Ändern, womit jeder Lauf beginnt"
+
+#: static/app.js
+msgid "Defaults"
+msgstr "Vorgaben"
+
+#: static/app.js
+msgid "Close media-optimizer"
+msgstr "media-optimizer schließen"
+
+#: static/app.js
+msgid "Log out of media-optimizer"
+msgstr "Von media-optimizer abmelden"
+
+#: static/app.js
+msgid "Log Out"
+msgstr "Abmelden"
+
+#: static/app.js
+msgid "Looking at the folder…"
+msgstr "Der Ordner wird gelesen …"
+
+#: static/app.js
+msgid "media-optimizer has ended"
+msgstr "media-optimizer ist beendet"
+
+#: static/app.js
+msgid "You can close this tab."
+msgstr "Sie können diesen Tab schließen."
+
+#: static/login.js
+msgid "media-optimizer doesn't answer."
+msgstr "media-optimizer antwortet nicht."
+
+#: static/login.js
+msgid "Logging in didn't work ({code})."
+msgstr "Die Anmeldung ist fehlgeschlagen ({code})."
+
+#: static/index.html static/login.html
+msgid "media-optimizer's page needs JavaScript."
+msgstr "Die Seite von media-optimizer braucht JavaScript."
+
+#: static/login.html
+msgid "media-optimizer – log in"
+msgstr "media-optimizer – Anmeldung"
+
+#: static/login.html
+msgid "This media-optimizer runs as a server. Enter its password to open the page."
+msgstr ""
+"Dieses media-optimizer läuft als Server. Geben Sie sein Passwort ein, um die Seite zu öffnen."
+
+#: static/login.html
+msgid "Password"
+msgstr "Passwort"
+
+#: static/login.html
+msgid "Log In"
+msgstr "Anmelden"

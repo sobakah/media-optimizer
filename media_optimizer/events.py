@@ -34,6 +34,7 @@ from pathlib import Path
 
 from . import ui
 from .ui import StyleUI as S
+from .i18n import tr
 
 VERSION = 1
 
@@ -58,7 +59,8 @@ class Events:
         try:
             self.fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
         except OSError as exc:
-            ui.say("EVENTS", S.YELLOW, f"cannot write {path} ({exc.strerror}); the run goes on without it.",
+            ui.say("EVENTS", S.YELLOW, tr("cannot write {path} ({error}); the run goes on without it.",
+                                          path=path, error=exc.strerror),
                    err=True)
             return
         self.path = path
@@ -132,8 +134,9 @@ class Events:
                 if not self.warned:
                     self.warned = True
                     # Not through say(): its message would come back here.
-                    ui.out(f"{ui.badge('EVENTS', S.YELLOW)} cannot write {self.path} ({exc.strerror}); "
-                           "the run goes on without it.", err=True)
+                    ui.out(f"{ui.badge('EVENTS', S.YELLOW)} " + tr("cannot write {path} ({error}); the run goes on "
+                                                            "without it.",
+                                                            path=self.path, error=exc.strerror), err=True)
 
 
 events = Events()

@@ -41,6 +41,14 @@ try:
     import fcntl
 except ImportError:          # Windows
     fcntl = None
+try:
+    from .i18n import tr, trn
+except ImportError:          # a program without translations
+    def tr(message, /, **values):
+        return message.format(**values)
+
+    def trn(one, many, n, /, **values):
+        return tr(one if n == 1 else many, n=n, **values)
 
 INFO_SUFFIX = ".trashinfo"
 RECYCLE = "#recycle"         # the recycle bin of UGREEN's and Synology's NAS, at the top of a share
@@ -313,7 +321,8 @@ def restore(root: Path, ids: list[str]) -> tuple[list[Path], list[str]]:
     restored, problems = [], []
     for entry in _chosen(root, ids):
         if entry.original.exists() or entry.original.is_symlink():
-            problems.append(f"{entry.original.name}: something is at {entry.original} again; left in the trash.")
+            problems.append(tr("{name}: something is at {path} again; left in the trash.",
+                               name=entry.original.name, path=entry.original))
             continue
         try:
             entry.original.parent.mkdir(parents=True, exist_ok=True)
@@ -330,7 +339,8 @@ def restore(root: Path, ids: list[str]) -> tuple[list[Path], list[str]]:
         try:
             entry.info_path.unlink()
         except OSError as exc:
-            problems.append(f"{entry.original.name} is back, but its trash note stayed: {exc.strerror or exc}")
+            problems.append(tr("{name} is back, but its trash note stayed: {error}", name=entry.original.name,
+                               error=exc.strerror or exc))
         restored.append(entry.original)
     return restored, problems
 
@@ -428,15 +438,17 @@ class AutoEmpty:
             try:
                 self.clean()
             except Exception as exc:     # never the end of the later ones
-                self.say(f"The trash could not be cleaned up: {exc}")
+                self.say(tr("The trash could not be cleaned up: {error}", error=exc))
             self._stop.wait(CLEAN_EVERY)
 
     def clean(self) -> None:
         count, problems = delete_older(self.root, self.days)
         if count:
-            self.say(f"Deleted {count} file(s) from the trash for good: there for more than {self.days} day(s).")
+            self.say(tr("{files} from the trash for good: there for more than {days}.",
+                        files=trn("Deleted {n} file", "Deleted {n} files", count),
+                        days=trn("{n} day", "{n} days", self.days)))
         for problem in problems:
-            self.say(f"Still in the trash: {problem}")
+            self.say(tr("Still in the trash: {problem}", problem=problem))
 
 
 def as_json(entry: Entry, root: Path) -> dict:

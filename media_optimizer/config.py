@@ -20,6 +20,9 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+from . import i18n
+from .i18n import mark, tr
+
 __version__ = "1.2.1"
 NAME = "media-optimizer"
 PROJECT_URL = "https://github.com/sobakah/media-optimizer"
@@ -80,22 +83,22 @@ def _setting(default: Any, rule: tuple, doc: str, *, factory=None):
 def _describe(rule: tuple) -> str:
     kind = rule[0]
     if kind == "opt":
-        return _describe(rule[1]) + " (or empty)"
+        return tr("{rule} (or empty)", rule=_describe(rule[1]))
     if kind == "int":
-        return f"a whole number from {rule[1]} to {rule[2]}"
+        return tr("a whole number from {low} to {high}", low=rule[1], high=rule[2])
     if kind == "num":
-        return f"a number from {rule[1]} to {rule[2]}"
+        return tr("a number from {low} to {high}", low=rule[1], high=rule[2])
     if kind == "bool":
-        return "true or false"
+        return tr("true or false")
     if kind == "choice":
-        return "one of: " + ", ".join(rule[1:])
+        return tr("one of: {words}", words=", ".join(rule[1:]))
     if kind == "words":
-        return "a list of words"
+        return tr("a list of words")
     if kind == "paths":
-        return "a list of folder paths"
+        return tr("a list of folder paths")
     if kind == "file_or_off":
-        return "a file path, false (off) or empty (the default file)"
-    return "text"
+        return tr("a file path, false (off) or empty (the default file)")
+    return tr("text")
 
 
 def check_value(rule: tuple, value: Any) -> bool:
@@ -160,6 +163,8 @@ def parse_value(rule: tuple, text: str) -> Any:
 
 
 # --- the settings --------------------------------------------------------------
+# The docs here, GROUP_STARTS and the presets' texts are in English and go
+# through tr() where the page shows them (tools/translations.py finds them).
 @dataclass
 class Settings:
     # general
@@ -196,6 +201,9 @@ class Settings:
     check_for_updates: bool = _setting(True, ("bool",),
         "Look for a newer media-optimizer at every start, in the background (git asks GitHub, with the "
         "same access as pipx); the page offers it.")
+    language: str = _setting(i18n.SYSTEM, ("choice", i18n.SYSTEM, *i18n.languages()),
+        "The language of the page and of the messages in the terminal. system = the system's language, or "
+        "English where there is no translation.")
     log: bool = _setting(True, ("bool",), "Write the run log.")
     log_file: str | None = _setting(None, ("opt", ("text",)),
         "Path of the run log. null = media-optimizer.log in the project folder (checkout) "
@@ -340,8 +348,9 @@ class Settings:
         for f in fields(self):
             value = getattr(self, f.name)
             if not check_value(f.metadata["rule"], value):
-                out.append(f"[SETTING] {f.name}={json.dumps(value)} is invalid, "
-                           f"expected {_describe(f.metadata['rule'])}.")
+                out.append("[SETTING] " + tr("{setting} is invalid, expected {rule}.",
+                                             setting=f"{f.name}={json.dumps(value)}",
+                                             rule=_describe(f.metadata["rule"])))
         return out
 
     def validate(self) -> None:
@@ -373,9 +382,9 @@ DOCS: dict[str, str] = {f.name: f.metadata["doc"] for f in fields(Settings)}
 
 # Topics for the browser page's "All settings": the first setting of each,
 # in the order of the fields above.
-GROUP_STARTS = {"max_workers": "General", "log": "Log and journal", "img_target": "Images",
+GROUP_STARTS = mark({"max_workers": "General", "log": "Log and journal", "img_target": "Images",
                 "gif_target": "GIFs", "discard_if_larger": "GIFs, clips and video", "clip_stage": "Short clips",
-                "video_extensions": "Video", "verify_visual": "Picture check"}
+                "video_extensions": "Video", "verify_visual": "Picture check"})
 
 
 # --- presets ---------------------------------------------------------------------
@@ -506,7 +515,7 @@ def user_path(text: str | Path) -> Path:
     try:
         return Path(text).expanduser()
     except RuntimeError:
-        raise SettingsError([f"'{text}': there is no such home folder."]) from None
+        raise SettingsError([tr("'{text}': there is no such home folder.", text=text)]) from None
 
 
 def default_journal_file() -> Path:
@@ -548,7 +557,7 @@ def save_config(changes: dict[str, Any], explicit: Path | None = None) -> Path:
     if path.is_file():
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError(f"{path} must contain a JSON object.")
+            raise ValueError(tr("{path} must contain a JSON object.", path=path))
     defaults = Settings()
     for name, value in changes.items():
         if value == getattr(defaults, name):
@@ -579,36 +588,38 @@ def load_settings(explicit: Path | None = None, *, ignore_env: tuple[str, ...] =
     settings = Settings()
     warnings: list[str] = []
     errors: list[str] = []
-    source = "built-in defaults"
+    source = tr("built-in defaults")
 
     paths = [explicit] if explicit else config_search_paths()
     for path in paths:
         if not path.is_file():
             if explicit is not None or os.environ.get("MO_CONFIG"):
-                errors.append(f"[SETTING] Config file not found: {path}")
+                errors.append("[SETTING] " + tr("Config file not found: {path}", path=path))
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:             # ValueError: not JSON, or not UTF-8
-            errors.append(f"[SETTING] {path} is not valid JSON: {exc}")
+            errors.append("[SETTING] " + tr("{path} is not valid JSON: {error}", path=path, error=exc))
             break
         if not isinstance(data, dict):
-            errors.append(f"[SETTING] {path} must contain a JSON object.")
+            errors.append("[SETTING] " + tr("{path} must contain a JSON object.", path=path))
             break
         for key, value in data.items():
             if key.startswith("_"):
                 continue                      # comments
             if key in RENAMED:
-                errors.append(f"[SETTING] '{key}' in {path.name} was renamed to '{RENAMED[key]}'.")
+                errors.append("[SETTING] " + tr("'{old}' in {file} was renamed to '{new}'.", old=key, file=path.name,
+                                               new=RENAMED[key]))
                 continue
             if key not in RULES:
-                warnings.append(f"Unknown key '{key}' in {path.name} ignored.")
+                warnings.append(tr("Unknown key '{key}' in {file} ignored.", key=key, file=path.name))
                 continue
             if isinstance(value, int) and not isinstance(value, bool) and RULES[key][0] == "num":
                 value = float(value)
             if not check_value(RULES[key], value):
-                errors.append(f"[SETTING] {key}={json.dumps(value)} in {path.name} is invalid, "
-                              f"expected {_describe(RULES[key])}.")
+                errors.append("[SETTING] " + tr("{setting} in {file} is invalid, expected {rule}.",
+                                               setting=f"{key}={json.dumps(value)}", file=path.name,
+                                               rule=_describe(RULES[key])))
                 continue
             setattr(settings, key, value)
             if origins is not None:
@@ -618,7 +629,8 @@ def load_settings(explicit: Path | None = None, *, ignore_env: tuple[str, ...] =
 
     for old, new in RENAMED.items():
         if ENV_PREFIX + old.upper() in os.environ:
-            errors.append(f"[SETTING] {ENV_PREFIX}{old.upper()} was renamed to {ENV_PREFIX}{new.upper()}.")
+            errors.append("[SETTING] " + tr("{old} was renamed to {new}.", old=ENV_PREFIX + old.upper(),
+                                           new=ENV_PREFIX + new.upper()))
     for name, rule in RULES.items():
         env = os.environ.get(ENV_PREFIX + name.upper())
         if env is None or name in ignore_env:
@@ -628,11 +640,23 @@ def load_settings(explicit: Path | None = None, *, ignore_env: tuple[str, ...] =
             if origins is not None:
                 origins[name] = "env"
         except ValueError as exc:
-            errors.append(f"[SETTING] {ENV_PREFIX}{name.upper()}='{env}' is invalid, expected {exc}.")
+            errors.append("[SETTING] " + tr("{setting} is invalid, expected {rule}.",
+                                           setting=f"{ENV_PREFIX}{name.upper()}='{env}'", rule=exc))
 
     if errors:
         raise SettingsError(errors)
     return settings, source, warnings
+
+
+def choose_language(explicit: Path | None = None) -> None:
+    """The program's language: the setting, else the system's. With a config
+    that can't be read the messages about it come in the system's."""
+    i18n.set_default(i18n.choose(i18n.SYSTEM, i18n.environment()))
+    try:
+        setting = load_settings(explicit)[0].language
+    except SettingsError:
+        return
+    i18n.set_default(i18n.choose(setting, i18n.environment()))
 
 
 def example_config() -> dict[str, Any]:

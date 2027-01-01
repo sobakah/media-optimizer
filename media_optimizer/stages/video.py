@@ -50,6 +50,7 @@ from ..runlog import log
 from ..ui import StyleUI as S
 from . import clips
 from .base import Context, convert_legacy_caches, nonempty, surely_from
+from ..i18n import mark, tr
 
 PROBE_MIN_DURATION = 60
 CACHE_NAME = cache.VIDEO_CACHE
@@ -163,7 +164,7 @@ class VideoStage:
         ctx, s = self.ctx, self.s
         missing = proc.missing("ffmpeg", "ffprobe")
         if missing:
-            ui.say("MISSING", S.RED, f"Required programs not found: {' '.join(missing)}", err=True)
+            ui.say("MISSING", S.RED, tr("Required programs not found: {names}", names=' '.join(missing)), err=True)
             return 1
 
         out = ctx.output
@@ -176,26 +177,27 @@ class VideoStage:
                 from_list = str(default_list)
             else:
                 if from_list.lower() == "auto":
-                    ui.say("LIST", S.CYAN, "No defect list found, running normally.")
+                    ui.say("LIST", S.CYAN, tr("No defect list found, running normally."))
                 from_list = ""
         # A list exists but was not requested: only point it out. Silently
         # switching to a subset would hide the rest of the collection.
         if not from_list and default_list is not None and nonempty(default_list):
             n = sum(1 for _ in read_list(default_list))
-            ui.say("NOTE", S.YELLOW, f"A defect list with {n} entry/entries exists:")
-            ui.out(f"          {default_list}\n          Process only those: --from-list auto\n")
+            ui.say("NOTE", S.YELLOW, tr("A defect list with {n} entry/entries exists:", n=n))
+            ui.out("          " + tr("{default_list}\n          Process only those: --from-list auto",
+                                     default_list=default_list) + "\n")
         self.from_list = Path(from_list) if from_list else None
         if self.from_list is not None:
             if not self.from_list.is_file():
-                ui.out(f"List not found: {self.from_list}", err=True)
+                ui.out(tr("List not found: {from_list}", from_list=self.from_list), err=True)
                 return 1
             # An explicit list beats cache and existing outputs: the caller
             # wants exactly these files produced again.
             self.use_cache = False
             self.skip_existing = False
-            ui.say("LIST", S.CYAN, f"processing only the files from {self.from_list}")
+            ui.say("LIST", S.CYAN, tr("processing only the files from {from_list}", from_list=self.from_list))
         if ctx.dry_run:
-            ui.say("DRY-RUN", S.CYAN, "Nothing will be written or deleted.")
+            ui.say("DRY-RUN", S.CYAN, tr("Nothing will be written or deleted."))
 
         work = ctx.work_dir
         self.stats_file = work / ".h265_stats.json"
@@ -239,21 +241,23 @@ class VideoStage:
         if s.force_gpu:
             self.encoder_mode = "gpu"
             self.device = "/dev/dri/renderD128" if s.vaapi_device.lower() == "auto" else s.vaapi_device
-            ui.say("GPU", S.CYAN, f"startup check skipped, using {self.device}.")
+            ui.say("GPU", S.CYAN, tr("startup check skipped, using {device}.", device=self.device))
         elif self.encoder_mode in ("auto", "gpu"):
             device, error = gpu.detect_device(s)
             if device is not None:
                 self.device = device
-                ui.say("GPU", S.GREEN, f"{s.gpu_codec} available on {device}.")
+                ui.say("GPU", S.GREEN, tr("{codec} available on {device}.", codec=s.gpu_codec, device=device))
             elif self.encoder_mode == "gpu":
-                ui.say("ERROR", S.RED, f"{s.gpu_codec} not usable, but --encoder gpu was requested explicitly.",
+                ui.say("ERROR", S.RED, tr("{codec} not usable, but --encoder gpu was requested explicitly.",
+                                          codec=s.gpu_codec),
                        err=True)
-                ui.out(f"      reason: {error}", err=True)
+                ui.out("      " + tr("reason: {error}", error=error), err=True)
                 gpu.diagnose(error)
                 return 1
             else:
-                ui.say("GPU", S.YELLOW, f"{s.gpu_codec} not usable -> falling back to CPU/libx265.")
-                ui.out(f"      reason: {error}", err=True)
+                ui.say("GPU", S.YELLOW, tr("{codec} not usable -> falling back to CPU/libx265.",
+                                           codec=s.gpu_codec))
+                ui.out("      " + tr("reason: {error}", error=error), err=True)
                 gpu.diagnose(error)
                 self.encoder_mode = "cpu"
         return None
@@ -268,7 +272,7 @@ class VideoStage:
             if path is not None:
                 yield path
             else:
-                ui.say("LIST", S.YELLOW, f"skipped, {problem}: {line}", err=True)
+                ui.say("LIST", S.YELLOW, tr("skipped, {problem}: {line}", problem=problem, line=line), err=True)
 
     def _candidates(self) -> Iterator[Path]:
         """The files of this run, without _targets' messages (cache.relocate)."""
@@ -288,12 +292,12 @@ class VideoStage:
             for line in read_list(self.from_list):
                 path = Path(line)
                 if not path.is_file():
-                    entries.append((line, None, "file missing"))
+                    entries.append((line, None, tr("file missing")))
                     continue
                 if self.ctx.output is not None and not path.is_relative_to(source):
                     rel = os.path.relpath(os.path.realpath(path.parent), real_source)
                     if rel == ".." or rel.startswith("../") or os.path.isabs(rel):
-                        entries.append((line, None, "not inside the source directory"))
+                        entries.append((line, None, tr("not inside the source directory")))
                         continue
                     path = source / rel / path.name
                 entries.append((line, path, ""))
@@ -326,10 +330,10 @@ class VideoStage:
             self.cache.merge_subfolders(ctx.work_dir, ctx.source, self.s.include_hidden)
             self.cache.relocate(ctx.source, self._candidates)
         elif self.from_list is None:
-            ui.say("CACHE", S.CYAN, "Ignored for this run: every video is checked again.")
+            ui.say("CACHE", S.CYAN, tr("Ignored for this run: every video is checked again."))
 
         self.total = self._count_targets()
-        ui.out(f"\n{S.BOLD}{self.total} candidate(s) found.{S.RESET}")
+        ui.out(f"\n{S.BOLD}" + tr("{n} candidate(s) found.", n=self.total) + f"{S.RESET}")
         self.idx = 0
         lanes = {"gpu": self.s.gpu_workers, "cpu": 1}
         queued: dict[str, deque] = {"gpu": deque(), "cpu": deque()}
@@ -358,7 +362,7 @@ class VideoStage:
                 if self.encoder_mode == "cpu":
                     while queued["gpu"]:
                         job = queued["gpu"].popleft()
-                        job.encoder, job.args, job.reason = "cpu", None, "GPU failed earlier"
+                        job.encoder, job.args, job.reason = "cpu", None, mark("GPU failed earlier")
                         queued["cpu"].append(job)
                 # The files the GPU failed on, first in line for the CPU. They
                 # used to be encoded on the CPU inside the GPU lane: with two
@@ -385,7 +389,7 @@ class VideoStage:
         except KeyboardInterrupt:
             with proc.shielded():
                 ui.out()
-                ui.say("ABORT", S.RED, "video encoding stopped.")
+                ui.say("ABORT", S.RED, tr("video encoding stopped."))
                 proc.stop_all()
                 pool.shutdown(wait=True)
                 self._save_stats()
@@ -402,7 +406,7 @@ class VideoStage:
     def _render(self) -> None:
         with self.lock:
             skipped = self.cache_skipped + self.c.skipped + self.c.probe_skipped
-            text = f"  [{self.idx}/{self.total}] {skipped} skipped"
+            text = f"  [{self.idx}/{self.total}] " + tr("{n} skipped", n=skipped)
             if self.board:
                 text += "  │ " + " │ ".join(self.board[k] for k in sorted(self.board))
         ui.progress(text)
@@ -454,11 +458,12 @@ class VideoStage:
             self.fatal = self.fatal or tool
             self.c.failed += 1
         if first:
-            ui.say("FATAL", S.RED, f"{tool} not found. Aborting the batch.", err=True)
+            ui.say("FATAL", S.RED, tr("{tool} not found. Aborting the batch.", tool=tool), err=True)
         self._save_stats()
 
     def _unexpected(self, src: Path, exc: Exception) -> None:
-        ui.say("ERROR", S.RED, f"'{src}': unexpected error ({type(exc).__name__}: {exc}), original kept.",
+        ui.say("ERROR", S.RED, tr("'{src}': unexpected error ({kind}: {error}), original kept.",
+                                  src=src, kind=type(exc).__name__, error=exc),
                err=True)
         log.file(self.tag, "ERROR", src)
         self._count(failed=1)
@@ -495,8 +500,9 @@ class VideoStage:
         if info.video_tracks > 1:
             # Only the first one would be encoded, and the original goes.
             ui.progress_done()
-            ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': {info.video_tracks} video tracks, of which only one "
-                                            "would be kept. Left as it is.", err=True)
+            ui.say("UNSUPPORTED", S.YELLOW, tr("'{name}': {n} video tracks, of which only one would "
+                                               "be kept. Left as it is.",
+                                               name=src.name, n=info.video_tracks), err=True)
             log.file(self.tag, "UNSUPPORTED", src)
             self._count(skipped=1)
             self.cache.add(src, "tracks")
@@ -558,8 +564,8 @@ class VideoStage:
             if s.enable_probe and job.info.duration and job.info.duration >= PROBE_MIN_DURATION:
                 if self._probe_says_skip(src, job.info.duration, job.encoder, job.args, job.info.pix_fmt):
                     return "skipped", "probe"
-            ui.out(f"\n{S.BOLD}>>> [{job.idx}/{self.total}] Processing:{S.RESET} {src} "
-                   f"({job.encoder.upper()}{', ' + job.reason if job.reason else ''})")
+            ui.out(f"\n{S.BOLD}>>> [{job.idx}/{self.total}] " + tr("Processing:") + f"{S.RESET} {src} "
+                   f"({job.encoder.upper()}{', ' + tr(job.reason) if job.reason else ''})")
             events.emit("job_start", stage="video", idx=job.idx, total=self.total, src=str(src),
                         encoder=job.encoder, reason=job.reason or None)
             try:
@@ -570,11 +576,12 @@ class VideoStage:
                 with self.lock:
                     self.encoder_mode = "cpu"
                     self.fell_back = True
-                    job.encoder, job.args, job.reason = "cpu", None, "GPU failed"
+                    job.encoder, job.args, job.reason = "cpu", None, mark("GPU failed")
                     self.requeue.append(job)
                 return None
             except safety.Conflict as exc:
-                ui.say("CONFLICT", S.YELLOW, f"'{src.name}': {exc}, original kept.", err=True)
+                ui.say("CONFLICT", S.YELLOW, tr("'{name}': {error}, original kept.", name=src.name, error=exc),
+                                                err=True)
                 self._count(skipped=1)
                 return "conflict", None
             except safety.Failed as exc:
@@ -633,11 +640,16 @@ class VideoStage:
         probe_kbps = probe_bytes * 8 // secs // 1000
         ref_kbps = ref_bytes * 8 // secs // 1000
         delta = ui.pct_change(ref_bytes, probe_bytes).lstrip("-")
-        verdict = (f"would be {delta}% LARGER" if probe_bytes > ref_bytes
-                   else f"only {delta}% smaller, threshold {100 - s.probe_margin_pct}%")
-        ui.say("SKIPPED", S.YELLOW, f"{src.name} (probe {probe_kbps} vs original {ref_kbps} kb/s over "
-                                    f"{s.probe_slices} slices at {', '.join(points)}: {verdict})")
-        log.line(self.tag, f"PROBE     {src} ({verdict})")
+        margin = 100 - s.probe_margin_pct
+        if probe_bytes > ref_bytes:
+            logged, verdict = f"would be {delta}% LARGER", tr("would be {percent}% LARGER", percent=delta)
+        else:
+            logged = f"only {delta}% smaller, threshold {margin}%"
+            verdict = tr("only {percent}% smaller, threshold {margin}%", percent=delta, margin=margin)
+        ui.say("SKIPPED", S.YELLOW, tr("{name} (probe {probe} vs original {original} kb/s over {n} slices at {points}: "
+                                       "{verdict})", name=src.name, probe=probe_kbps, original=ref_kbps,
+                                       n=s.probe_slices, points=", ".join(points), verdict=verdict))
+        log.line(self.tag, f"PROBE     {src} ({logged})")
         self._count(probe_skipped=1)
         self.cache.add(src, "probe")
         return True
@@ -708,7 +720,7 @@ class VideoStage:
                 left = ""
                 elapsed = time.monotonic() - started
                 if pct > 1:
-                    left = f" {ui.format_duration(elapsed / pct * (100 - pct))} left"
+                    left = " " + tr("{time} left", time=ui.format_duration(elapsed / pct * (100 - pct)))
                 text = f"{tag} {pct:3.0f}% {speed:>5}{left}"
             else:
                 text = f"{tag} {ui.format_duration(done)} {speed}"
@@ -740,8 +752,9 @@ class VideoStage:
         # failed: once more with AAC audio and without subtitles. Mainly
         # MKV/WebM sources with Opus or SRT that MP4 refuses.
         if not res.ok and _CONTAINER_ERRORS.search(res.stderr):
-            ui.say("CONTAINER", S.YELLOW, f"'{src.name}': stream cannot be copied, retrying with AAC "
-                                          "and without subtitles.", err=True)
+            ui.say("CONTAINER", S.YELLOW, tr("'{name}': stream cannot be copied, retrying with AAC and without "
+                                             "subtitles.",
+                                             name=src.name), err=True)
             tmp.unlink(missing_ok=True)
             res = self._encode(job, tmp, encoder, args, True)
             errors = res.stderr
@@ -750,10 +763,10 @@ class VideoStage:
         # (with the container retry there too) and the rest of the run stays
         # on the CPU. A wrong startup check can therefore not derail the run.
         if not res.ok and encoder == "gpu":
-            ui.say("GPU", S.YELLOW, f"encoding of '{src.name}' failed. Last messages:", err=True)
+            ui.say("GPU", S.YELLOW, tr("encoding of '{name}' failed. Last messages:", name=src.name), err=True)
             for line in res.stderr.strip().splitlines()[-3:]:
                 ui.out(f"        {line}", err=True)
-            ui.say("GPU", S.YELLOW, "retrying on CPU and staying there for the rest of the run.", err=True)
+            ui.say("GPU", S.YELLOW, tr("retrying on CPU and staying there for the rest of the run."), err=True)
             raise _GpuFailed()
 
         if not res.ok or not tmp.is_file():
@@ -772,7 +785,8 @@ class VideoStage:
         # runtime legitimately differs; there only readability counts.
         check = media.verify_video(src, tmp, 100 if salvaged else s.duration_tolerance_pct)
         if not check.ok:
-            ui.say("INVALID", S.RED, f"'{src.name}': output incomplete or unreadable. Discarded, original kept.",
+            ui.say("INVALID", S.RED, tr("'{name}': output incomplete or unreadable. Discarded, original kept.",
+                                        name=src.name),
                    err=True)
             log.file(self.tag, "INVALID", src)
             self._count(unverified=1)
@@ -789,8 +803,9 @@ class VideoStage:
                 self._count(verified=1)
             else:
                 suspect = True
-                ui.say("PICTURE?", S.YELLOW, f"'{src.name}': PSNR {visual.best_text} dB below "
-                                             f"{s.visual_psnr_min:g} dB (samples: {visual.samples or 'none'})",
+                ui.say("PICTURE?", S.YELLOW, tr("'{name}': PSNR {db} dB below {limit} dB (samples: {samples})",
+                                                name=src.name, db=visual.best_text, limit=f"{s.visual_psnr_min:g}",
+                                                samples=visual.samples or tr("none")),
                        err=True)
                 log.file(self.tag, "PICTURE?", src)
                 with self.lock:
@@ -803,12 +818,12 @@ class VideoStage:
                 # Warn only by default: the measurement can be wrong, so a
                 # human decides. The original is kept either way.
                 if s.visual_strict:
-                    ui.out("            --strict-visual: discarded, original kept.", err=True)
+                    ui.out("            " + tr("--strict-visual: discarded, original kept."), err=True)
                     log.file(self.tag, "INVALID", src)
                     self._count(unverified=1)
                     self._save_stats()
                     return "failed"
-                ui.out("            File is kept, original kept. Check with: media-optimizer verify", err=True)
+                ui.out("            " + tr("File is kept, original kept. Check with: media-optimizer verify"), err=True)
 
         src_h, new_h = ui.format_bytes(size), ui.format_bytes(new)
         if new >= size:
@@ -819,19 +834,22 @@ class VideoStage:
                 journal.converted("video", src, before, dest, False, salvaged=True, suspect=suspect)
                 self.cache.add(src, "salvaged")
                 self._add_dest_to_cache(dest)
-                ui.card(S.MAGENTA, [f"{S.BOLD}FILE SALVAGED / REPAIRED:{S.RESET} {src.name}",
-                                    f"Original: {src_h} (was damaged)",
-                                    f"New:      {new_h} (+{inc_pct}%, +{inc_h})",
-                                    "Status:   Kept. Original is NOT deleted."])
+                ui.card(S.MAGENTA, [f"{S.BOLD}" + tr("FILE SALVAGED / REPAIRED:{reset} {name}",
+                                                     reset=S.RESET, name=src.name),
+                                    tr("Original: {before} (was damaged)", before=src_h),
+                                    tr("New:      {after} (+{percent}%, +{more})",
+                                       after=new_h, percent=inc_pct, more=inc_h),
+                                    tr("Status:   Kept. Original is NOT deleted.")])
                 self._count_kept(encoder, size, new, salvaged=True)
                 log.file(self.tag, "SALVAGED", src, dest.name, size, new)
                 self._save_stats()
                 return "converted"
             if s.discard_if_larger:
                 self.cache.add(src, "discarded")
-                ui.card(S.YELLOW, [f"{S.BOLD}FILE DISCARDED:{S.RESET} {src.name}",
-                                   f"Original: {src_h} -> new: {new_h}",
-                                   f"Status:   Discarded, larger by (+{inc_pct}%, +{inc_h})."])
+                ui.card(S.YELLOW, [f"{S.BOLD}" + tr("FILE DISCARDED:{reset} {name}", reset=S.RESET, name=src.name),
+                                   tr("Original: {before} -> new: {after}", before=src_h, after=new_h),
+                                   tr("Status:   Discarded, larger by (+{percent}%, +{more}).",
+                                      percent=inc_pct, more=inc_h)])
                 log.file(self.tag, "DISCARDED", src, "", size, new)
                 self._count(discarded=1)
                 self._save_stats()
@@ -841,17 +859,17 @@ class VideoStage:
         journal.converted("video", src, before, dest, False, salvaged=salvaged, suspect=suspect)
         self._count_kept(encoder, size, new, salvaged=salvaged)
         log.file(self.tag, "SALVAGED" if salvaged else "OK", src, dest.name, size, new)
-        lines = [f"{S.BOLD}FILE:{S.RESET}    {src.name}",
-                 f"Original: {src_h} -> new: {new_h}"]
+        lines = [f"{S.BOLD}" + tr("FILE:{reset}    {name}", reset=S.RESET, name=src.name),
+                 tr("Original: {before} -> new: {after}", before=src_h, after=new_h)]
         if new < size:
-            lines.append(f"Saved: {S.BG_GREEN} {ui.pct_change(size, new)}% {S.RESET} "
+            lines.append(tr("Saved:") + f" {S.BG_GREEN} {ui.pct_change(size, new)}% {S.RESET} "
                          f"{S.GREEN}{S.BOLD}(-{ui.format_bytes(size - new)}){S.RESET}")
         if visual_note:
-            lines.append(f"Picture: verified against the source, PSNR {visual_note}")
+            lines.append(tr("Picture: verified against the source, PSNR {measured}", measured=visual_note))
         if salvaged:
-            lines.append("Status:   salvaged from a damaged source, original is NOT deleted.")
+            lines.append(tr("Status:   salvaged from a damaged source, original is NOT deleted."))
         if suspect:
-            lines.append("Status:   picture suspicious, original is NOT deleted.")
+            lines.append(tr("Status:   picture suspicious, original is NOT deleted."))
         ui.card(S.MAGENTA if salvaged else S.YELLOW if suspect else S.GREEN, lines)
 
         # Only now, with the output verified and in place. Never for a
@@ -875,15 +893,16 @@ class VideoStage:
         if not self.s.rename_inplace or self.ctx.output is not None:
             return dest
         if dest.suffix.lower() != src.suffix.lower():
-            ui.say("RENAME", S.CYAN, f"skipped: target container {dest.suffix} does not match {src.suffix}")
+            ui.say("RENAME", S.CYAN, tr("skipped: target container {target} does not match {source}",
+                                        target=dest.suffix, source=src.suffix))
             return dest
         if src.exists():
-            ui.say("RENAME", S.YELLOW, f"skipped: '{src.name}' still exists.", err=True)
+            ui.say("RENAME", S.YELLOW, tr("skipped: '{name}' still exists.", name=src.name), err=True)
             return dest
         try:
             safety.move_no_replace(dest, src)
         except OSError:
-            ui.say("RENAME", S.YELLOW, f"failed, '{dest.name}' kept.", err=True)
+            ui.say("RENAME", S.YELLOW, tr("failed, '{result}' kept.", result=dest.name), err=True)
             return dest
         journal.renamed(dest, src, "rename_inplace")
         ui.say("RENAME", S.CYAN, f"'{dest.name}' -> '{src.name}'")
@@ -913,45 +932,48 @@ class VideoStage:
         c = self.c
         if self.ctx.dry_run:
             ui.out()
-            ui.say("DRY-RUN", S.CYAN, f"{self.dry} video(s) would be re-encoded.")
+            ui.say("DRY-RUN", S.CYAN, tr("{n} video(s) would be re-encoded.", n=self.dry))
             return RC_OK
         c.elapsed = self.previous + time.monotonic() - self.started
-        rows = [("Total runtime:", ui.format_duration(c.elapsed)),
-                ("Re-encoded:", f"{c.processed} file(s) (GPU: {c.gpu} | CPU: {c.cpu})")]
+        rows = [(tr("Total runtime:"), ui.format_duration(c.elapsed)),
+                (tr("Re-encoded:"), tr("{processed} file(s) (GPU: {gpu} | CPU: {cpu})",
+                                   processed=c.processed, gpu=c.gpu, cpu=c.cpu))]
         if c.salvaged:
-            rows.append(("Salvaged (repaired):", f"{c.salvaged} file(s)", S.MAGENTA))
-        rows += [("Cache (this scan):", f"{self.cache_skipped} file(s)"),
-                 ("Skipped:", f"{c.skipped} file(s)"),
-                 ("Probe (no gain):", f"{c.probe_skipped} file(s)"),
-                 ("Discarded (larger):", f"{c.discarded} file(s)")]
+            rows.append((tr("Salvaged (repaired):"), tr("{n} file(s)", n=c.salvaged), S.MAGENTA))
+        rows += [(tr("Cache (this scan):"), tr("{n} file(s)", n=self.cache_skipped)),
+                 (tr("Skipped:"), tr("{n} file(s)", n=c.skipped)),
+                 (tr("Probe (no gain):"), tr("{n} file(s)", n=c.probe_skipped)),
+                 (tr("Discarded (larger):"), tr("{n} file(s)", n=c.discarded))]
         if c.verified:
-            rows.append(("Picture verified:", f"{c.verified} file(s)"))
+            rows.append((tr("Picture verified:"), tr("{n} file(s)", n=c.verified)))
         if c.suspect:
-            rows.append(("Picture suspicious:", f"{c.suspect} file(s)", S.YELLOW))
+            rows.append((tr("Picture suspicious:"), tr("{n} file(s)", n=c.suspect), S.YELLOW))
         if c.unverified:
-            rows.append(("Verification failed:", f"{c.unverified} file(s)", S.RED))
-        rows.append(("Failed:", f"{c.failed} file(s)"))
+            rows.append((tr("Verification failed:"), tr("{n} file(s)", n=c.unverified), S.RED))
+        rows.append((tr("Failed:"), tr("{n} file(s)", n=c.failed)))
         if c.processed and c.orig_bytes:
             saved = c.orig_bytes - c.new_bytes
             pct = ui.pct_change(c.orig_bytes, c.new_bytes)
-            footer = [("Size before:", ui.format_bytes(c.orig_bytes)),
-                      ("Size after:", ui.format_bytes(c.new_bytes))]
-            footer.append(("Total saved:", f"-{ui.format_bytes(saved)} ({pct}%)", S.GREEN) if saved > 0
-                          else ("Increase:", f"+{ui.format_bytes(-saved)} (+{pct}%)", S.YELLOW))
+            footer = [(tr("Size before:"), ui.format_bytes(c.orig_bytes)),
+                      (tr("Size after:"), ui.format_bytes(c.new_bytes))]
+            footer.append((tr("Total saved:"), f"-{ui.format_bytes(saved)} ({pct}%)", S.GREEN) if saved > 0
+                          else (tr("Increase:"), f"+{ui.format_bytes(-saved)} (+{pct}%)", S.YELLOW))
         else:
-            footer = ["No new videos accepted."]
-        ui.box("SUMMARY", rows, S.BLUE, footer=footer)
+            footer = [tr("No new videos accepted.")]
+        ui.box(tr("SUMMARY"), rows, S.BLUE, footer=footer)
 
         if self.fell_back:
             ui.out()
-            ui.say("NOTE", S.YELLOW, "The GPU failed during the run, switched to CPU.")
-            ui.out("          See the ffmpeg messages above. Until fixed: --encoder cpu.")
+            ui.say("NOTE", S.YELLOW, tr("The GPU failed during the run, switched to CPU."))
+            ui.out("          " + tr("See the ffmpeg messages above. Until fixed: --encoder cpu."))
         if c.suspect:
             ui.out()
-            ui.say("NOTE", S.YELLOW, f"{c.suspect} output(s) with a suspicious picture comparison. "
-                                     "They were KEPT, and so were their originals.")
-            ui.out(f"          List: {self.suspect_list}\n"
-                   "          Please inspect them yourself; the measurement can be wrong.")
+            ui.say("NOTE", S.YELLOW, tr("{n} output(s) with a suspicious picture comparison. They were "
+                                        "KEPT, and so were their originals.",
+                                        n=c.suspect))
+            ui.out("          " + tr("List: {suspect_list}\n          Please inspect them yourself; the "
+                                     "measurement can be wrong.",
+                                     suspect_list=self.suspect_list))
         log.line(self.tag, f"summary: {c.processed} encoded, {c.verified} picture-verified "
                            f"(GPU {c.gpu} / CPU {c.cpu}), {c.skipped} skipped, {c.probe_skipped} by probe, "
                            f"{c.discarded} discarded, {c.failed} failed")

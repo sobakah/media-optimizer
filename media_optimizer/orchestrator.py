@@ -32,6 +32,7 @@ from .stages.images import ImageStage
 from .stages.verify import VerifyStage
 from .stages.video import VideoStage
 from .ui import StyleUI as S
+from .i18n import tr
 
 STAGES = ("images", "gifs", "clips", "video")
 IMAGE_EXTS = ("jpg", "jpeg", "png")
@@ -157,8 +158,9 @@ def _pick_state(req: Request) -> tuple[RunState | None, str | None]:
         states = [st for st in states if _same_folder(st.source, source)]
         for st in states:
             if st.running_elsewhere:
-                return None, (f"Another run is working on '{st.source}' (process {st.pid}).\n"
-                              "If there is none, start over with --reset.")
+                return None, (tr("Another run is working on '{source}' (process {pid}).\nIf there is none, start "
+                                 "over with --reset.",
+                                 source=st.source, pid=st.pid))
     states = [st for st in states if not st.running_elsewhere]
     return (states[0] if states else None), None
 
@@ -178,16 +180,18 @@ def _another_run(req: Request, state: RunState) -> str | None:
     else:
         same = _same_folder(output, state.output)
     if not same:
-        return (f"The interrupted run of '{state.source}' has another target.\n"
-                f"  Interrupted run: {state.output or 'in place'}\n"
-                f"  Asked for now:   {output or 'in place'}")
+        return (tr("The interrupted run of '{source}' has another target.\n  Interrupted run: {output}\n  Asked "
+                   "for now:   {target}",
+                   source=state.source, output=state.output or tr("in place"), target=output or tr("in place")))
     if req.settings.delete_original is False and state.settings.get("delete_original"):
-        return f"The interrupted run of '{state.source}' removes the originals; this one is to keep them."
+        return tr("The interrupted run of '{source}' removes the originals; this one is to keep them.",
+                  source=state.source)
     chosen = req.settings.chosen_files
     if chosen is not None:
         source = Path(state.source)
         if state.files is None or any(source / p not in chosen and (source / p).exists() for p in state.files):
-            return f"The interrupted run of '{state.source}' covers files that are not in the list given now."
+            return tr("The interrupted run of '{source}' covers files that are not in the list given now.",
+                      source=state.source)
     return None
 
 
@@ -208,12 +212,14 @@ def chosen_from(list_file: Path, source: Path, settings: Settings) -> bool:
     try:
         paths = files.read_paths(list_file)
     except OSError as exc:
-        ui.out(f"{S.RED}Cannot read the list '{list_file}': {exc.strerror}{S.RESET}", err=True)
+        ui.out(f"{S.RED}" + tr("Cannot read the list '{list_file}': {error}",
+                               list_file=list_file, error=exc.strerror) + f"{S.RESET}", err=True)
         return False
     settings.chosen_files, problems = files.choose(source, paths, settings)
     for line, problem in problems:
-        ui.say("LIST", S.YELLOW, f"skipped, {problem}: {line}", err=True)
-    ui.say("LIST", S.CYAN, f"only the {len(settings.chosen_files)} file(s) from {list_file}")
+        ui.say("LIST", S.YELLOW, tr("skipped, {problem}: {line}", problem=problem, line=line), err=True)
+    ui.say("LIST", S.CYAN, tr("only the {n} file(s) from {list_file}",
+                              n=len(settings.chosen_files), list_file=list_file))
     return True
 
 
@@ -221,7 +227,7 @@ def _preflight(source: Path, output: Path | None, s: Settings, dry_run: bool) ->
     """Correct extensions that do not match the content. In place only; with
     a target directory the source stays untouched and the stages put the
     result under the correct name in the target."""
-    ui.out(f"\n{S.CYAN}Checking file extensions against the content...{S.RESET}")
+    ui.out(f"\n{S.CYAN}" + tr("Checking file extensions against the content...") + f"{S.RESET}")
     match = files.extension_matcher(["jpg", "jpeg", "png", "gif", "webp", "jxl", "mp4"])
     for path in list(files.source_files(source, match, s)):
         real = files.real_type(path)
@@ -229,7 +235,8 @@ def _preflight(source: Path, output: Path | None, s: Settings, dry_run: bool) ->
         if not real or real == ext:
             continue
         if output is not None:
-            ui.out(f"  {ui.badge('NOTE', S.YELLOW)} '{path.name}' is actually {real} (source left unchanged)")
+            ui.out(f"  {ui.badge('NOTE', S.YELLOW)} " + tr("'{name}' is actually {real} (source left unchanged)",
+                                                           name=path.name, real=real))
             continue
         target = files.unique_name(path.parent, files.stem(path.name), real)
         ui.out(f"  {ui.badge('CORRECTED', S.YELLOW)} '{path.name}' ({real}) -> '{target.name}'")
@@ -237,7 +244,8 @@ def _preflight(source: Path, output: Path | None, s: Settings, dry_run: bool) ->
             try:
                 safety.move_no_replace(path, target)
             except OSError as exc:
-                ui.say("ERROR", S.RED, f"could not rename '{path.name}': {exc.strerror}", err=True)
+                ui.say("ERROR", S.RED, tr("could not rename '{name}': {error}", name=path.name, error=exc.strerror),
+                                          err=True)
             else:
                 journal.renamed(path, target, "extension")
                 if s.chosen_files is not None:
@@ -263,12 +271,13 @@ def _collision_warning(source: Path, s: Settings) -> None:
     if not clashes:
         return
     ui.out()
-    ui.say("WARNING", S.YELLOW, "Files would get the same output name.")
-    ui.out("          Different pictures and clips get a numbered name; of videos only the first is converted:")
+    ui.say("WARNING", S.YELLOW, tr("Files would get the same output name."))
+    ui.out("          " + tr("Different pictures and clips get a numbered name; of videos only the first is "
+                             "converted:"))
     for name in clashes[:10]:
         ui.out(f"            {name}  ({', '.join(groups[name])})")
     if len(clashes) > 10:
-        ui.out(f"            ... and {len(clashes) - 10} more")
+        ui.out("            ... " + tr("and {n} more", n=len(clashes) - 10))
 
 
 def run(req: Request) -> int:
@@ -294,45 +303,47 @@ def run(req: Request) -> int:
     if req.reset and req.dry_run:
         state = None                    # kept for later, but the preview starts over
     if state is not None and (why := _another_run(req, state)):
-        ui.out(f"{S.RED}{why}{S.RESET}\nNothing was changed. Resume it with 'media-optimizer -y', or start over "
-               "with --reset.", err=True)
+        ui.out(f"{S.RED}" + tr("{why}{reset}\nNothing was changed. Resume it with 'media-optimizer -y', or start "
+                               "over with --reset.",
+                               why=why, reset=S.RESET), err=True)
         return RC_CANNOT_START
     if state is not None:
-        ui.box("INCOMPLETE PREVIOUS RUN DETECTED", [], S.YELLOW)
+        ui.box(tr("INCOMPLETE PREVIOUS RUN DETECTED"), [], S.YELLOW)
         done = state.done
-        ui.out(f"  Source: {S.BOLD}{state.source}{S.RESET} | images: {_open(done, 'images')} | "
-               f"GIFs: {_open(done, 'gifs')} | video: {_open(done, 'video')}\n")
+        ui.out("  " + tr("Source: {bold}{source}{reset} | images: {images} | GIFs: {gifs} | video: {video}",
+                         bold=S.BOLD, source=state.source, reset=S.RESET,
+                         images=_open(done, 'images'), gifs=_open(done, 'gifs'), video=_open(done, 'video')) + "\n")
         resuming = True
-        ui.out(f"-> {S.GREEN}Settings loaded, resuming.{S.RESET}\n")
+        ui.out(f"-> {S.GREEN}" + tr("Settings loaded, resuming.") + f"{S.RESET}\n")
         saved = Settings.from_dict(state.settings)
         # Logging belongs to this invocation, not the interrupted one:
         # --no-log or --log FILE given now must apply. The journal too.
-        for name in ("log", "log_file", "log_max_kb", "journal_file"):
+        for name in ("log", "log_file", "log_max_kb", "journal_file", "language"):
             setattr(saved, name, getattr(s, name))
         s = saved
         if state.files is not None:
             s.chosen_files = files.Chosen(Path(state.source), state.files)
-            ui.say("LIST", S.CYAN, f"only the {len(s.chosen_files)} file(s) chosen for that run")
+            ui.say("LIST", S.CYAN, tr("only the {n} file(s) chosen for that run", n=len(s.chosen_files)))
         errors = s.errors()
         if errors:
             for line in errors:
-                ui.out(f"{S.RED}{line}{S.RESET} (in the saved state)", err=True)
+                ui.out(f"{S.RED}" + tr("{line}{reset} (in the saved state)", line=line, reset=S.RESET), err=True)
             return RC_BAD_SETTING
 
     if resuming:
         source = Path(state.source)
         output = Path(state.output) if state.output else None
         if not source.is_dir():
-            ui.out(f"{S.RED}Directory not found: {source}{S.RESET}", err=True)
+            ui.out(f"{S.RED}" + tr("Directory not found: {source}", source=source) + f"{S.RESET}", err=True)
             return RC_CANNOT_START
     else:
         src_text = req.source or ""
         if not src_text:
-            ui.out(f"{S.RED}No source directory given.{S.RESET}", err=True)
+            ui.out(f"{S.RED}" + tr("No source directory given.") + f"{S.RESET}", err=True)
             return RC_CANNOT_START
         source = user_path(src_text)
         if not source.is_dir():
-            ui.out(f"{S.RED}Directory not found: {source}{S.RESET}", err=True)
+            ui.out(f"{S.RED}" + tr("Directory not found: {source}", source=source) + f"{S.RESET}", err=True)
             return RC_CANNOT_START
         output = user_path(req.output) if req.output else None
         # Before the state is saved: a resumed run keeps the folder choice.
@@ -363,16 +374,17 @@ def run(req: Request) -> int:
 
     missing = proc.missing("cjxl", "cwebp", "gif2webp", "ffmpeg", "ffprobe")
     if missing:
-        ui.say("MISSING", S.RED, f"Required programs not found: {' '.join(missing)}", err=True)
-        ui.out(f"{S.RED}Please install the missing packages (libjxl-tools, webp, ffmpeg).{S.RESET}", err=True)
+        ui.say("MISSING", S.RED, tr("Required programs not found: {names}", names=' '.join(missing)), err=True)
+        ui.out(f"{S.RED}" + tr("Please install the missing packages (libjxl-tools, webp, ffmpeg).") + f"{S.RESET}",
+                               err=True)
         log.close(RC_CANNOT_START)
         return RC_CANNOT_START
     if not safety.trash_available():
-        ui.say("NOTE", S.YELLOW, "No trash available (send2trash, gio, trash-put). Originals are only "
-                                 "listed, unless --force-delete is given.")
+        ui.say("NOTE", S.YELLOW, tr("No trash available (send2trash, gio, trash-put). Originals are only listed, "
+                                    "unless --force-delete is given."))
     if req.dry_run:
         ui.out()
-        ui.say("DRY-RUN", S.CYAN, "No writes, no deletions.")
+        ui.say("DRY-RUN", S.CYAN, tr("No writes, no deletions."))
 
     journal.start(s.journal_file, dry_run=req.dry_run, source=source, target=output)
     events.run_start("run", source, output, req.dry_run)
@@ -402,15 +414,16 @@ def run(req: Request) -> int:
     if count_vid:
         resolve_legacy_caches(ctx)        # said now, converted by the video stage
 
+    kind = s.clip_format.upper()
+    # (name in the log, name, announcement, stage)
     titles = {
-        "images": ("Images", f"Starting image conversion ({count_img} files)...", ImageStage),
-        "gifs": ("GIFs", f"Starting GIF conversion ({count_gif} files)...", GifStage),
+        "images": ("Images", tr("Images"), tr("Starting image conversion ({n} files)...", n=count_img), ImageStage),
+        "gifs": _gif_title(count_gif),
         # The clip stage runs BEFORE HEVC: short silent clips should end up as
         # AVIF/WebP. The video stage then skips sources that already have one.
-        "clips": (f"Clips ({s.clip_format.upper()})", f"Starting clip stage: short silent videos to "
-                  f"{s.clip_format.upper()}...",
-                 ClipStage),
-        "video": ("Videos", f"Starting video encoding ({count_vid} files)...", VideoStage),
+        "clips": (f"Clips ({kind})", tr("Clips ({format})", format=kind),
+                  tr("Starting clip stage: short silent videos to {format}...", format=kind), ClipStage),
+        "video": ("Videos", tr("Videos"), tr("Starting video encoding ({n} files)...", n=count_vid), VideoStage),
     }
     failures: list[str] = []
     number = 0
@@ -421,9 +434,9 @@ def run(req: Request) -> int:
             number += 1
             if state.done[name]:
                 continue
-            label, message, stage_cls = titles[name]
+            logged, label, message, stage_cls = titles[name]
             ui.out(f"\n{S.CYAN}▶ [{number}/{total}] {message}{S.RESET}")
-            log.line("start", f"stage {label} ({counts[name]} candidates)")
+            log.line("start", f"stage {logged} ({counts[name]} candidates)")
             events.emit("stage_start", stage=name, total=counts[name])
             stage = stage_cls(ctx)
             rc = stage.run()
@@ -432,12 +445,13 @@ def run(req: Request) -> int:
                 raise KeyboardInterrupt
             if rc == RC_PARTIAL:
                 ui.out()
-                ui.say("WARNING", S.YELLOW, f"Stage '{label}' finished, but some files failed.", err=True)
+                ui.say("WARNING", S.YELLOW, tr("Stage '{label}' finished, but some files failed.", label=label),
+                                               err=True)
                 failures.append(label)
             elif rc != RC_OK:
                 ui.out()
-                ui.say("ERROR", S.RED, f"Stage '{label}' exited with code {rc}.", err=True)
-                ui.out(f"{S.CYAN}The state is kept, resume after fixing the problem.{S.RESET}", err=True)
+                ui.say("ERROR", S.RED, tr("Stage '{label}' exited with code {rc}.", label=label, rc=rc), err=True)
+                ui.out(f"{S.CYAN}" + tr("The state is kept, resume after fixing the problem.") + f"{S.RESET}", err=True)
                 log.close(rc)
                 journal.end(rc)
                 events.run_end(rc)
@@ -450,21 +464,22 @@ def run(req: Request) -> int:
                 if count_gif:
                     wanted["gifs"], state.done["gifs"], counts["gifs"] = True, False, count_gif
                     total += 1
-                    titles["gifs"] = ("GIFs", f"Starting GIF conversion ({count_gif} files)...", GifStage)
+                    titles["gifs"] = _gif_title(count_gif)
                     _plan(wanted, counts, state)
             state.save(req.dry_run, s.chosen_files)
     except KeyboardInterrupt:
         with proc.shielded():
             proc.stop_all()
-            ui.out(f"\n\n{S.YELLOW}[INTERRUPTED] Aborted by user.{S.RESET}")
+            ui.out(f"\n\n{S.YELLOW}" + tr("[INTERRUPTED] Aborted by user.") + f"{S.RESET}")
             log.line("abort", "Aborted by user")
             log.close(RC_INTERRUPTED)
             journal.end(RC_INTERRUPTED)
             events.run_end(RC_INTERRUPTED)
             state.status = "INTERRUPTED"
             state.save(req.dry_run, s.chosen_files)
-            ui.out(f"{S.CYAN}Progress and settings have been saved.{S.RESET}\n"
-                   f"{S.CYAN}The next start will resume where this stopped.{S.RESET}")
+            ui.out(f"{S.CYAN}" + tr("Progress and settings have been saved.{reset}\n{cyan}The next start will "
+                                    "resume where this stopped.",
+                                    reset=S.RESET, cyan=S.CYAN) + f"{S.RESET}")
         return RC_INTERRUPTED
 
     # Final check: only with a target directory, against the untouched
@@ -472,13 +487,13 @@ def run(req: Request) -> int:
     if s.enable_verify_output and not req.dry_run:
         if output is None:
             ui.out()
-            ui.say("NOTE", S.YELLOW, "verify-output needs a target directory; the originals")
-            ui.out("       would already be gone in place. Skipping the final check.")
+            ui.say("NOTE", S.YELLOW, tr("verify-output needs a target directory; the originals\n       would already "
+                                        "be gone in place. Skipping the final check."))
         elif count_vid == 0:
             ui.out()
-            ui.say("NOTE", S.YELLOW, "No videos in the source, nothing to re-check.")
+            ui.say("NOTE", S.YELLOW, tr("No videos in the source, nothing to re-check."))
         else:
-            ui.out(f"\n{S.CYAN}▶ Final check of the target directory...{S.RESET}")
+            ui.out(f"\n{S.CYAN}▶ " + tr("Final check of the target directory...") + f"{S.RESET}")
             log.line("verify", f"final check of {output}")
             events.emit("stage_start", stage="verify", total=None)
             stage = VerifyStage(ctx)
@@ -490,8 +505,9 @@ def run(req: Request) -> int:
                 events.run_end(rc)
                 return rc
             if rc != RC_OK:
-                ui.say("NOTE", S.YELLOW, "The check reported findings. Nothing was changed;")
-                ui.out(f"       repair with: media-optimizer verify {source} {output} --fix --run")
+                ui.say("NOTE", S.YELLOW, tr("The check reported findings. Nothing was changed;\n       repair with: "
+                                            "media-optimizer verify {source} {output} --fix --run",
+                                            source=source, output=output))
 
     if not req.dry_run:
         state.remove()
@@ -500,11 +516,15 @@ def run(req: Request) -> int:
     journal.end(rc)
     events.run_end(rc)
     if failures:
-        ui.box("ALL STAGES COMPLETED, WITH FAILURES", [("Failed files in:", " ".join(failures))], S.YELLOW)
+        ui.box(tr("ALL STAGES COMPLETED, WITH FAILURES"), [(tr("Failed files in:"), " ".join(failures))], S.YELLOW)
     else:
-        ui.box("ALL STAGES COMPLETED SUCCESSFULLY", [], S.GREEN)
+        ui.box(tr("ALL STAGES COMPLETED SUCCESSFULLY"), [], S.GREEN)
 
     return rc
+
+
+def _gif_title(n: int) -> tuple:
+    return "GIFs", tr("GIFs"), tr("Starting GIF conversion ({n} files)...", n=n), GifStage
 
 
 def _plan(wanted: dict, counts: dict, state: RunState) -> None:
@@ -515,4 +535,4 @@ def _plan(wanted: dict, counts: dict, state: RunState) -> None:
 
 
 def _open(done: dict, name: str) -> str:
-    return "done" if done.get(name) else "open"
+    return tr("done") if done.get(name) else tr("open")

@@ -19,16 +19,17 @@ from ..journal import journal
 from ..runlog import log
 from ..ui import StyleUI as S
 from .base import BatchStage, FileResult, Kind, verify_image, nonempty
+from ..i18n import mark, tr
 
 
 class GifStage(BatchStage):
     tag = "gif"
-    label = "GIF"
-    title = "GIF SUMMARY"
+    stopped = mark("GIF conversion stopped.")
+    title = mark("GIF SUMMARY")
     stats_name = ".gif_stats.json"
     pending_name = ".gif_pending_deletes.txt"
     leftovers = ["webp", "avif"]
-    dry_noun = "GIF(s)"
+    dry_noun = mark("GIF(s)")
     cache_name = ".gif_cache.txt"
     cache_settings = ("gif_target", "gif_method", "gif_kmin", "gif_avif_crf", "discard_if_larger")
 
@@ -36,18 +37,19 @@ class GifStage(BatchStage):
         s = self.s
         if s.gif_target == "avif":
             if proc.missing("ffmpeg"):
-                ui.say("MISSING", S.RED, "Required programs not found: ffmpeg", err=True)
+                ui.say("MISSING", S.RED, tr("Required programs not found: ffmpeg"), err=True)
                 return 1
             enc = media.av1_encoder()
             if enc is None:
-                ui.say("MISSING", S.RED, "No AV1 encoder for gif_target avif.", err=True)
+                ui.say("MISSING", S.RED, tr("No AV1 encoder for gif_target avif."), err=True)
                 return 1
-            ui.say("GIF", S.CYAN, f"target: AVIF ({enc[0]}, CRF {s.gif_avif_crf}) - lossy!")
+            ui.say("GIF", S.CYAN, tr("target: AVIF ({enc}, CRF {crf}) - lossy!",
+                                     enc=enc[0], crf=s.gif_avif_crf))
         elif proc.missing("gif2webp"):
-            ui.say("MISSING", S.RED, "Required programs not found: gif2webp", err=True)
+            ui.say("MISSING", S.RED, tr("Required programs not found: gif2webp"), err=True)
             return 1
         if self.ctx.dry_run:
-            ui.say("DRY-RUN", S.CYAN, "Nothing will be written or deleted.")
+            ui.say("DRY-RUN", S.CYAN, tr("Nothing will be written or deleted."))
         return None
 
     def files(self) -> Iterator[Path]:
@@ -56,7 +58,7 @@ class GifStage(BatchStage):
     def summary_rows(self) -> list:
         rows = super().summary_rows()
         if not any(r[0].startswith("Discarded") for r in rows):     # always shown for GIFs
-            rows.insert(3, ("Discarded (larger):", f"{self.counters.discarded} file(s)"))
+            rows.insert(3, (tr("Discarded (larger):"), tr("{n} file(s)", n=self.counters.discarded)))
         return rows
 
     def _encode(self, src: Path, tmp: Path) -> bool:
@@ -69,7 +71,7 @@ class GifStage(BatchStage):
                    "-an", "-f", "avif", "-loop", "0", str(tmp)]
             res = media.run_av1(cmd, (width or 0) * height)
             if res.ok and (media.damaged(res.stderr) or not files.gif_complete(src)):
-                raise safety.Failed("the GIF is damaged or cut off, original kept")
+                raise safety.Failed(tr("the GIF is damaged or cut off, original kept"))
             return res.ok
         cmd = ["gif2webp", "-m", str(s.gif_method), "-kmin", str(s.gif_kmin), "-metadata", "all",
                "-quiet", str(src), "-o", str(tmp)]
@@ -93,28 +95,30 @@ class GifStage(BatchStage):
         real = files.real_type(src)
         if real and real != "gif":
             log.file(self.tag, "UNSUPPORTED", src)
-            ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}' is not a GIF but {real.upper()}, original kept "
-                                            "(--preflight corrects the name).", err=True)
+            ui.say("UNSUPPORTED", S.YELLOW, tr("'{name}' is not a GIF but {real}, original kept (--preflight "
+                                               "corrects the name).",
+                                               name=src.name, real=real.upper()), err=True)
             return FileResult(Kind.SKIP, cache="not-a-gif")
         if not real:
             # As the image stage; a WebM named .gif lost its sound.
-            raise safety.Failed(f"not a GIF ({files.describe(src)})")
+            raise safety.Failed(tr("not a GIF ({kind})", kind=files.describe(src)))
         orig = src.stat().st_size
         if s.gif_target == "avif" and media.av1_encoder(files.gif_width(src)) is None:
-            ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': narrower than {media.SVT_MIN_WIDTH} px, which "
-                                            "libsvtav1 cannot encode, and libaom-av1 is missing.", err=True)
+            ui.say("UNSUPPORTED", S.YELLOW, tr("'{name}': narrower than {width} px, which libsvtav1 "
+                                               "cannot encode, and libaom-av1 is missing.",
+                                               name=src.name, width=media.SVT_MIN_WIDTH), err=True)
             return FileResult(Kind.SKIP, cache="unsupported")
         with safety.Claim(src, folder, stem, dest, self.cache.made) as claim:
             tmp = claim.temp()
             # verify_image checks WebP; for AVIF only the size.
             if not (self._encode(src, tmp) and nonempty(tmp) and verify_image(tmp, s.verify_deep)):
-                raise safety.Failed("conversion failed")
+                raise safety.Failed(tr("conversion failed"))
             new = tmp.stat().st_size
             if s.discard_if_larger and new >= orig:
                 log.file(self.tag, "DISCARDED", src, "", orig, new)
                 ui.say("DISCARDED", S.YELLOW,
-                       f"'{src.name}': {ext.upper()} would be {ui.format_bytes(new - orig)} larger, "
-                       "original kept.")
+                       tr("'{name}': {format} would be {size} larger, original kept.",
+                          name=src.name, format=ext.upper(), size=ui.format_bytes(new - orig)))
                 return FileResult(Kind.DISCARD, cache="discarded")
             before = claim.commit(tmp)
         # gif2webp keeps every frame and its duration (measured); AV1 is lossy.

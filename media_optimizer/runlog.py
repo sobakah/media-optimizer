@@ -19,6 +19,7 @@ from . import ui
 from .config import default_log_file, user_path
 from .events import events
 from .ui import StyleUI as S
+from .i18n import tr
 
 RULE = "-" * 64
 
@@ -50,7 +51,7 @@ class RunLog:
             with open(path, "a", encoding="utf-8"):
                 pass
         except OSError:
-            ui.say("LOG", S.YELLOW, f"not writable, skipping: {path}", err=True)
+            ui.say("LOG", S.YELLOW, tr("not writable, skipping: {path}", path=path), err=True)
             return
         self.path = path
         self.run_id = f"{time.strftime('%y%m%d-%H%M%S')}-{os.getpid()}-{secrets.randbelow(100000)}"

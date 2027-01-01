@@ -30,6 +30,8 @@
   "cache_write": true,
   "_check_for_updates": "Look for a newer media-optimizer at every start, in the background (git asks GitHub, with the same access as pipx); the page offers it.",
   "check_for_updates": true,
+  "_language": "The language of the page and of the messages in the terminal. system = the system's language, or English where there is no translation.",
+  "language": "system",
   "_log": "Write the run log.",
   "log": true,
   "_log_file": "Path of the run log. null = media-optimizer.log in the project folder (checkout) or the state folder (installed).",

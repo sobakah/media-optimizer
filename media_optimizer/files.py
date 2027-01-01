@@ -33,6 +33,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
+from .i18n import tr
+
 SYSTEM_DIRS = (".Trash", ".Trash-*", "$RECYCLE.BIN", "@eaDir", "#recycle", "#snapshot",
                "System Volume Information", "lost+found")
 
@@ -58,7 +60,7 @@ def _walk(root: Path, include_hidden: bool, maxdepth: int | None, report,
                 entries = sorted(it, key=lambda e: e.name)
         except OSError as exc:
             if report:
-                print(f"cannot read folder '{folder}': {exc.strerror}", file=sys.stderr)
+                print(tr("cannot read folder '{folder}': {error}", folder=folder, error=exc.strerror), file=sys.stderr)
             continue
         subdirs = []
         for entry in entries:
@@ -198,14 +200,14 @@ def choose(source: Path, paths: Iterable[str], settings) -> tuple[Chosen, list[t
         rel = os.path.normpath(os.path.join(os.path.relpath(os.path.realpath(path.parent), real_source), path.name))
         parts = Path(rel).parts
         if rel.startswith(".." + os.sep):
-            problem = "not inside the source folder"
+            problem = tr("not inside the source folder")
         elif path.is_symlink() or not path.is_file():
-            problem = "no such file"
+            problem = tr("no such file")
         elif any(_skip_dir(part, settings.include_hidden) for part in parts[:-1]) or parts[-1].startswith("._") or (
                 parts[-1].startswith(".") and not settings.include_hidden):
-            problem = "hidden, or in a folder that is always skipped"
+            problem = tr("hidden, or in a folder that is always skipped")
         elif not wanted(parts[-1]):
-            problem = "not a picture, GIF or video this converts"
+            problem = tr("not a picture, GIF or video this converts")
         else:
             good.append(rel)
             continue
@@ -489,8 +491,8 @@ def describe(path: Path) -> str:
     try:
         size = path.stat().st_size
     except OSError:
-        return "unreadable"
-    return "empty file" if size == 0 else "unknown content"
+        return tr("unreadable")
+    return tr("empty file") if size == 0 else tr("unknown content")
 
 
 @dataclass

@@ -37,6 +37,7 @@ from typing import Callable
 from . import files, trashview, ui
 from .journal import journal
 from .ui import StyleUI as S
+from .i18n import tr
 
 
 # --- per-file outcomes ---------------------------------------------------------
@@ -71,7 +72,7 @@ class RunLock:
         except BlockingIOError:
             os.close(self.fd)
             self.fd = None
-            raise Busy(f"Another media-optimizer run is working on '{self.folder}'.") from None
+            raise Busy(tr("Another media-optimizer run is working on '{folder}'.", folder=self.folder)) from None
 
     def release(self) -> None:
         if self.fd is not None:
@@ -94,7 +95,7 @@ def make_target(folder: Path, dry_run: bool) -> str:
         elif folder.exists() and not folder.is_dir():
             raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST))
     except OSError as exc:
-        return f"Cannot create the target folder {folder}: {exc.strerror}"
+        return tr("Cannot create the target folder {folder}: {error}", folder=folder, error=exc.strerror)
     return ""
 
 
@@ -158,7 +159,7 @@ def cleanup_leftovers(folder: Path, extensions: list[str] | None = None) -> int:
                 except OSError:
                     pass
     if removed:
-        ui.say("CLEANUP", S.CYAN, f"{removed} leftover(s) from an aborted run removed.")
+        ui.say("CLEANUP", S.CYAN, tr("{removed} leftover(s) from an aborted run removed.", removed=removed))
     return removed
 
 
@@ -195,20 +196,20 @@ class Claim:
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
         except OSError:
-            raise Failed(f"cannot create target folder '{self.folder}'") from None
+            raise Failed(tr("cannot create target folder '{folder}'", folder=self.folder)) from None
         try:
             self.lock.mkdir()
         except FileExistsError:
-            raise Conflict(f"target name '{self.dest.name}' already claimed") from None
+            raise Conflict(tr("target name '{name}' already claimed", name=self.dest.name)) from None
         except OSError:
-            raise Failed(f"cannot create a lock in '{self.folder}'") from None
+            raise Failed(tr("cannot create a lock in '{folder}'", folder=self.folder)) from None
         self.held = True
         # Checked again under the lock: another worker may have finished it
         # since the caller's unlocked check. __exit__ does not run when
         # __enter__ raises, so release the lock here.
         if self.dest.exists() or self.dest.is_symlink():
             self.__exit__(None, None, None)
-            raise Conflict(f"'{self.dest.name}' already exists")
+            raise Conflict(tr("'{name}' already exists", name=self.dest.name))
         self.before = _identity(self.src)
         return self
 
@@ -217,7 +218,7 @@ class Claim:
         was made from: one saved by its editor or still being copied was
         removed with content no output had. Returns its size and mtime."""
         if self.before is None or _identity(self.src) != self.before:
-            raise Failed("the file changed while it was converted")
+            raise Failed(tr("the file changed while it was converted"))
         commit(self.src, tmp, dest or self.dest)
         if self.committed is not None:
             self.committed(dest or self.dest, self.src, self.before[0])
@@ -326,9 +327,9 @@ def commit(src: Path, tmp: Path, dest: Path) -> None:
     try:
         move_no_replace(tmp, dest)
     except FileExistsError:
-        raise Conflict(f"'{dest.name}' already exists") from None
+        raise Conflict(tr("'{result}' already exists", result=dest.name)) from None
     except OSError as exc:
-        raise Failed(f"could not move the output into place ({exc.strerror})") from None
+        raise Failed(tr("could not move the output into place ({error})", error=exc.strerror)) from None
 
 
 # --- trash ---------------------------------------------------------------------
@@ -431,7 +432,7 @@ class Trash:
                         fh.write(f"{path}\n")
                 except OSError:
                     pass
-        ui.say("TRASH", S.YELLOW, f"failed, original kept for now: {path.name}")
+        ui.say("TRASH", S.YELLOW, tr("failed, original kept for now: {name}", name=path.name))
         return False
 
     def _replaced(self, path: Path) -> bool:
@@ -458,17 +459,17 @@ class Trash:
         if not queued:
             self.pending.unlink(missing_ok=True)
             return []
-        ui.card(S.YELLOW, [f"{S.BOLD}TRASH NOT AVAILABLE{S.RESET}",
-                           f"{len(queued)} original(s) could not be moved to the trash.",
-                           "They were deliberately NOT deleted."])
+        ui.card(S.YELLOW, [f"{S.BOLD}" + tr("TRASH NOT AVAILABLE") + f"{S.RESET}",
+                           tr("{n} original(s) could not be moved to the trash.", n=len(queued)),
+                           tr("They were deliberately NOT deleted.")])
         for f in queued[:15]:
             ui.out(f"    {f}")
         if len(queued) > 15:
-            ui.out(f"    ... and {len(queued) - 15} more (see {self.pending})")
+            ui.out("    ... " + tr("and {n} more (see {pending})", n=len(queued) - 15, pending=self.pending))
         if self.force:
-            ui.out("  --force-delete given: deleting permanently.")
+            ui.out("  " + tr("--force-delete given: deleting permanently."))
         else:
-            ui.out(f"  Originals are kept. List: {self.pending}")
+            ui.out("  " + tr("Originals are kept. List: {pending}", pending=self.pending))
             return []
         deleted = []
         left = []
@@ -487,13 +488,14 @@ class Trash:
             else:
                 deleted.append(f)
                 journal.removed(f, before, how="permanent", reason="converted", kept=self.kept.get(str(f)))
-        line = f"  {S.GREEN}{ok} deleted{S.RESET}"
+        line = f"  {S.GREEN}" + tr("{ok} deleted", ok=ok) + f"{S.RESET}"
         if err:
-            line += f", {S.RED}{err} failed{S.RESET}"
+            line += tr(", {red}{err} failed", red=S.RED, err=err) + f"{S.RESET}"
         ui.out(line)
         if len(left) > err:
-            ui.say("KEPT", S.YELLOW, f"{len(left) - err} original(s) whose result is gone or older than the original. "
-                                     f"They stay in {self.pending}")
+            ui.say("KEPT", S.YELLOW, tr("{n} original(s) whose result is gone or older than the original. They "
+                                        "stay in {pending}",
+                                        n=len(left) - err, pending=self.pending))
         if left:
             self._rewrite(left)
         else:

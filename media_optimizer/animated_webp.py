@@ -48,13 +48,14 @@ from typing import Iterator
 
 from . import files, folders, media, proc, safety, ui
 from .cli import install_signal_handlers
-from .config import (NAME, RC_BAD_SETTING, RC_CANNOT_START, Settings, SettingsError, __version__,
+from .config import (NAME, RC_BAD_SETTING, RC_CANNOT_START, Settings, SettingsError, __version__, choose_language,
                      default_journal_file, load_settings, user_path)
 from .files import WebpContainer, read_webp
 from .journal import journal
 from .runlog import log
 from .stages.base import BatchStage, Context, FileResult, Kind, nonempty
 from .ui import StyleUI as S
+from .i18n import mark, tr
 
 MAX_GIF_COLOURS = 256
 SHOWN = 30                       # of a list in the report, without --verbose
@@ -97,9 +98,9 @@ def not_really_animated(info: WebpContainer, picture: Look | None) -> str:
     if not info.frames:
         return "no frames"
     if len(info.frames) == 1:
-        return "one frame"
+        return tr("one frame")
     if picture is not None and picture.identical:
-        return f"{len(info.frames)} frames, all the same picture"
+        return tr("{n} frames, all the same picture", n=len(info.frames))
     return ""
 
 
@@ -130,12 +131,12 @@ def gif_outputs(path: Path) -> set[tuple[int, int]]:
 # --- the stage -------------------------------------------------------------------------
 class AnimatedWebpStage(BatchStage):
     tag = "webp-avif"
-    label = "WebP"
-    title = "WEBP TO AVIF SUMMARY"
+    stopped = mark("WebP conversion stopped.")
+    title = mark("WEBP TO AVIF SUMMARY")
     stats_name = ".webp_avif_stats.json"
     pending_name = ".webp_avif_pending_deletes.txt"
     leftovers = ["avif"]
-    dry_noun = "WebP(s)"
+    dry_noun = mark("WebP(s)")
     cache_name = ".webp_avif_cache.txt"
     cache_settings = ("gif_avif_crf", "discard_if_larger")
 
@@ -156,14 +157,14 @@ class AnimatedWebpStage(BatchStage):
     def prepare(self) -> int | None:
         missing = proc.missing("ffmpeg", "ffprobe")
         if missing:
-            ui.say("MISSING", S.RED, f"Required programs not found: {' '.join(missing)}", err=True)
+            ui.say("MISSING", S.RED, tr("Required programs not found: {names}", names=' '.join(missing)), err=True)
             return 1
         if not self.ctx.dry_run:
             if media.av1_encoder() is None:
-                ui.say("MISSING", S.RED, "No AV1 encoder (libsvtav1 or libaom-av1) in ffmpeg.", err=True)
+                ui.say("MISSING", S.RED, tr("No AV1 encoder (libsvtav1 or libaom-av1) in ffmpeg."), err=True)
                 return 1
             if " webp_anim " not in proc.run(["ffmpeg", "-hide_banner", "-decoders"]).stdout:
-                ui.say("MISSING", S.RED, "This ffmpeg can't decode animated WebP (9.0 can).", err=True)
+                ui.say("MISSING", S.RED, tr("This ffmpeg can't decode animated WebP (9.0 can)."), err=True)
                 return 1
         return None
 
@@ -197,24 +198,24 @@ class AnimatedWebpStage(BatchStage):
         if basis:
             self.from_gif.append((src, basis))
             if basis != "journal" and self.only_journal:
-                self.kept.append((src, "not in the journal"))
+                self.kept.append((src, tr("not in the journal")))
                 return FileResult(Kind.SKIP)
         elif all(f.duration % 10 == 0 for f in info.frames):
-            self.maybe.append((src, "many colours" if all(f.lossless for f in info.frames) else "lossy"))
+            self.maybe.append((src, tr("many colours") if all(f.lossless for f in info.frames) else tr("lossy")))
             if not self.include_maybe:
                 return FileResult(Kind.SKIP)
         else:
             self.other += 1
             return FileResult(Kind.SKIP)
         if picture.transparent:
-            self.kept.append((src, "transparent"))
+            self.kept.append((src, tr("transparent")))
             return FileResult(Kind.SKIP)
         if info.metadata:
-            self.kept.append((src, "has EXIF or XMP"))
+            self.kept.append((src, tr("has EXIF or XMP")))
             return FileResult(Kind.SKIP)
         dest = self.output_name(src, src.parent, files.stem(src.name), "avif")
         if dest is None:
-            self.kept.append((src, f"{files.stem(src.name)}.avif exists"))
+            self.kept.append((src, tr("{name}.avif exists", name=files.stem(src.name))))
             return FileResult(Kind.SKIP)
         if self.ctx.dry_run:
             return FileResult(Kind.DRY)
@@ -234,14 +235,14 @@ class AnimatedWebpStage(BatchStage):
         videos = [v for v in result.streams if v.get("codec_type") == "video"]
         count = videos[result.main_video].get("nb_frames") if videos else None
         if str(count) != str(len(info.frames)):
-            return f"{count} frames instead of {len(info.frames)}", ""
+            return tr("{count} frames instead of {n}", count=count, n=len(info.frames)), ""
         total = sum(f.duration for f in info.frames) / 1000
         if result.duration is None or abs(result.duration - total) > max(info.frames[-1].duration / 1000, 0.05) \
                 + total * self.s.duration_tolerance_pct / 100:
-            return f"runs {result.duration} s instead of {total:g} s", ""
+            return tr("runs {duration} s instead of {total} s", duration=result.duration, total=f"{total:g}"), ""
         visual = media.verify_from_webp(src, tmp, len(info.frames), self.s.visual_psnr_min, self.s.visual_samples)
         if not visual.ok:
-            return f"picture check: {visual.samples or 'nothing compared'}", ""
+            return tr("picture check: {samples}", samples=visual.samples or tr("nothing compared")), ""
         return "", visual.best_text
 
     def _convert(self, src: Path, dest: Path, info: WebpContainer) -> FileResult:
@@ -249,27 +250,29 @@ class AnimatedWebpStage(BatchStage):
         orig = src.stat().st_size
         size = _canvas(src)
         if media.av1_encoder(size[0]) is None:
-            self.kept.append((src, f"narrower than {media.SVT_MIN_WIDTH} px, and no libaom-av1"))
+            self.kept.append((src, tr("narrower than {width} px, and no libaom-av1",
+                                      width=media.SVT_MIN_WIDTH)))
             return FileResult(Kind.SKIP, cache="unsupported")
         with safety.Claim(src, src.parent, files.stem(src.name), dest, self.cache.made) as claim:
             tmp = claim.temp()
             if not (self._encode(src, tmp, size) and nonempty(tmp)):
-                raise safety.Failed("conversion failed")
+                raise safety.Failed(tr("conversion failed"))
             new = tmp.stat().st_size
             if s.discard_if_larger and new >= orig:
                 log.file(self.tag, "DISCARDED", src, "", orig, new)
-                ui.say("DISCARDED", S.YELLOW, f"'{src.name}': AVIF would be {ui.format_bytes(new - orig)} larger, "
-                                              "WebP kept.")
+                ui.say("DISCARDED", S.YELLOW, tr("'{name}': AVIF would be {size} larger, WebP kept.",
+                                                 name=src.name, size=ui.format_bytes(new - orig)))
                 return FileResult(Kind.DISCARD, cache="discarded")
             problem, picture = self._check(src, tmp, info)
             if problem:
-                raise safety.Failed(f"not kept, {problem}")
+                raise safety.Failed(tr("not kept, {problem}", problem=problem))
             before = claim.commit(tmp)
         journal.converted(self.tag, src, before, dest, False)
         log.file(self.tag, "OK", src, dest.name, orig, new)
         pct = new * 100 // orig if orig else 0
-        ui.out(f"{S.GREEN}[AVIF]{S.RESET} '{src.name}' -> '{dest.name}'  "
-               f"({ui.format_bytes(new)}, {pct}%, picture {picture} dB)")
+        ui.out(f"{S.GREEN}[AVIF]{S.RESET} " + tr("'{name}' -> '{result}'  ({size}, {pct}%, picture {picture} dB)",
+                                                 name=src.name, result=dest.name, size=ui.format_bytes(new),
+                                 pct=pct, picture=picture))
         self.remove_original(src, dest)
         return FileResult(Kind.SUCCESS, orig, new)
 
@@ -281,27 +284,30 @@ class AnimatedWebpStage(BatchStage):
             for path, note in rows if self.verbose else rows[:SHOWN]:
                 ui.out(f"  {path.relative_to(root)}  {S.CYAN}({note}){S.RESET}")
             if not self.verbose and len(rows) > SHOWN:
-                ui.out(f"  ... and {len(rows) - SHOWN} more (--verbose lists them)")
+                ui.out("  ... " + tr("and {n} more (--verbose lists them)", n=len(rows) - SHOWN))
 
         by_journal = sum(1 for _, basis in self.from_gif if basis == "journal")
         ui.out()
-        ui.say("FROM GIF", S.CYAN, f"{len(self.from_gif)} animated WebP(s) came from GIFs: {by_journal} by the "
-                                   f"journal, {len(self.from_gif) - by_journal} by their look.")
-        show(self.from_gif)
+        ui.say("FROM GIF", S.CYAN, tr("{n} animated WebP(s) came from GIFs: {by_journal} by the journal, {by_look} by "
+                                      "their look.",
+                                      n=len(self.from_gif), by_journal=by_journal,
+                                      by_look=len(self.from_gif) - by_journal))
+        show([(p, tr("journal") if basis == "journal" else tr("look")) for p, basis in self.from_gif])
         if self.maybe:
-            ui.say("MAYBE", S.CYAN, f"{len(self.maybe)} more have a GIF's timing, but nothing proves it "
-                                    f"({'converted too' if self.include_maybe else '--include-maybe converts them'}):")
+            ui.say("MAYBE", S.CYAN, tr("{n} more have a GIF's timing, but nothing proves it ({note}):",
+                                       n=len(self.maybe), note=tr("converted too") if self.include_maybe
+                                       else tr("--include-maybe converts them")))
             show(self.maybe)
         if self.kept:
-            ui.say("KEPT", S.YELLOW, f"{len(self.kept)} of them stay WebP:")
+            ui.say("KEPT", S.YELLOW, tr("{n} of them stay WebP:", n=len(self.kept)))
             show(self.kept)
         ui.say("NOT ANIMATED", S.YELLOW if self.fake else S.CYAN,
-               f"{len(self.fake)} WebP(s) are labelled animated, but aren't:")
+               tr("{n} WebP(s) are labelled animated, but aren't:", n=len(self.fake)))
         show(self.fake)
         if self.damaged:
-            ui.say("DAMAGED", S.RED, f"{len(self.damaged)} WebP(s) could not be read:")
-            show([(p, "not read") for p in self.damaged])
-        ui.out(f"{self.other} other animated WebP(s) don't have a GIF's timing and were left alone.")
+            ui.say("DAMAGED", S.RED, tr("{n} WebP(s) could not be read:", n=len(self.damaged)))
+            show([(p, tr("not read")) for p in self.damaged])
+        ui.out(tr("{n} other animated WebP(s) don't have a GIF's timing and were left alone.", n=self.other))
 
 
 def _canvas(path: Path) -> tuple[int, int]:
@@ -334,6 +340,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     ui.tolerant_output()
     args = build_parser().parse_args(argv)
+    choose_language(args.config)
     install_signal_handlers()
     try:
         settings, _, _ = load_settings(args.config)
@@ -348,7 +355,7 @@ def main(argv: list[str] | None = None) -> int:
             ui.out(f"{S.RED}{line}{S.RESET}", err=True)
         return RC_BAD_SETTING
     if not source.is_dir():
-        ui.out(f"Source directory not found: {source}", err=True)
+        ui.out(tr("Source directory not found: {source}", source=source), err=True)
         return RC_CANNOT_START
     folders.resolve(settings)
     return _run(args, settings, source)

@@ -28,11 +28,13 @@ from . import ui
 from .config import NAME, __version__
 from .events import events
 from .ui import StyleUI as S
+from .i18n import mark, tr
 
 VERSION = 1
 
-STAGE_TITLES = {"images": "Images", "gifs": "GIFs", "clips": "Short clips", "video": "Videos",
-                "verify": "Final check"}
+# In the file always in English; the page translates them.
+STAGE_TITLES = mark({"images": "Images", "gifs": "GIFs", "clips": "Short clips", "video": "Videos",
+                "verify": "Final check"})
 
 
 class Tally:
@@ -134,7 +136,8 @@ class Results(Tally):
             except OSError:
                 pass
             # Not through say(): it runs inside an event, and its message would be one.
-            ui.out(f"{ui.badge('RESULTS', S.YELLOW)} cannot write {self.path} ({exc.strerror}).", err=True)
+            ui.out(f"{ui.badge('RESULTS', S.YELLOW)} " + tr("cannot write {path} ({error}).",
+                                                            path=self.path, error=exc.strerror), err=True)
 
 
 results = Results()

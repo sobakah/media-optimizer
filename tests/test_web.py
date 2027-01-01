@@ -865,7 +865,7 @@ def test_the_page_can_name_every_reason():
     import re as regex
     page = (PYDIR / "media_optimizer" / "static" / "app.js").read_text()
     table = page[page.index("const WHY = {"):page.index("function whyText")]
-    known = set(regex.findall(r"'?([a-z+-]+)'?: '", table))
+    known = set(regex.findall(r"'?([a-z+-]+)'?: tr\(", table))
     assert {"existing", "small", "codec", "probe", "discarded", "not-a-gif", "unsupported", "taken-over", "jxl-failed",
             "salvaged", "done", "output", "not-selected", "clip-long", "clip-sound", "clip-long+sound", "clip-codec",
             "clip-codec+long", "clip-codec+sound", "clip-codec+long+sound", "tracks", "clip-tracks"} <= known

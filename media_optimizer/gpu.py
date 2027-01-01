@@ -25,6 +25,7 @@ from pathlib import Path
 from . import container, media, proc, ui
 from .config import Settings
 from .ui import StyleUI as S
+from .i18n import mark, tr
 
 
 @dataclass(frozen=True)
@@ -82,9 +83,9 @@ def probe_device(s: Settings, device: str) -> str | None:
     uses. Returns None when it works, else the reason."""
     if s.gpu_codec != "hevc_vulkan":
         if not os.path.exists(device):
-            return "device does not exist"
+            return tr("device does not exist")
         if not os.access(device, os.R_OK | os.W_OK):
-            return "no read/write permission (group 'render'?)"
+            return tr("no read/write permission (group 'render'?)")
     args = gpu_args(s, device)
     res = proc.run(["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", *args.hw,
                     "-f", "lavfi", "-i", "testsrc=s=1280x720:r=30", "-frames:v", "5",
@@ -106,7 +107,7 @@ def error_reason(stderr: str) -> str:
     memory addresses ("[hevc_vaapi @ 0x55...]" -> "[hevc_vaapi]")."""
     lines = [line.strip() for line in stderr.splitlines() if line.strip()]
     if not lines:
-        return "ffmpeg failed"
+        return tr("ffmpeg failed")
     cause = next((line for line in lines if not any(c in line for c in _CONSEQUENCES)), lines[-1])
     return _ADDRESS.sub("]", cause)
 
@@ -124,17 +125,18 @@ def detect_device(s: Settings) -> tuple[str | None, str]:
     first_error = ""
     for dev in candidates:
         if not os.path.exists(dev):
-            first_error = first_error or f"{dev}: device does not exist"
+            first_error = first_error or tr("{dev}: device does not exist", dev=dev)
             continue
         err = probe_device(s, dev)
         if err is None:
             if wanted.lower() != "auto" and dev != wanted:
-                ui.say("GPU", S.YELLOW, f"{wanted} provides no {s.gpu_codec}, but {S.BOLD}{dev}{S.RESET} does. "
-                                        "Using that one.")
-                ui.out(f'      Set permanently: "vaapi_device": "{dev}" in the config file')
+                ui.say("GPU", S.YELLOW, tr("{wanted} provides no {codec}, but {bold}{dev}{reset} does. Using "
+                                           "that one.",
+                                           wanted=wanted, codec=s.gpu_codec, bold=S.BOLD, dev=dev, reset=S.RESET))
+                ui.out("      " + tr("Set permanently: \"vaapi_device\": \"{dev}\" in the config file", dev=dev))
             return dev, ""
         first_error = first_error or f"{dev}: {err}"
-    return None, first_error or "no render nodes found under /dev/dri/"
+    return None, first_error or tr("no render nodes found under /dev/dri/")
 
 
 def _distro() -> str:
@@ -154,32 +156,34 @@ def driver_hint(reason: str) -> list[str]:
     when Fedora's Mesa is older than RPM Fusion's build."""
     if "No usable encoding profile" not in reason and "does not support encoding" not in reason:
         return []
-    lines = [f"      {S.BOLD}The video driver offers no HEVC encoder.{S.RESET} Distributions that build",
-             "      Mesa without patented codecs need a separate driver package."]
+    lines = ["      " + tr("{bold}The video driver offers no HEVC encoder.{reset} Distributions that build\n"
+                            "      Mesa without patented codecs need a separate driver package.",
+                            bold=S.BOLD, reset=S.RESET)]
+    restart, check = tr("then restart the computer"), tr("removed by a release upgrade?")
     if _distro() == "fedora" and "No usable encoding profile" in reason and container.image_based_host():
-        lines += ["      Fedora Silverblue and other image-based systems (RPM Fusion):",
-                  "        rpm-ostree install mesa-va-drivers-freeworld    # then restart the computer",
-                  "        rpm -q mesa-va-drivers-freeworld    # removed by a release upgrade?"]
+        lines += ["      " + tr("Fedora Silverblue and other image-based systems (RPM Fusion):"),
+                  f"        rpm-ostree install mesa-va-drivers-freeworld    # {restart}",
+                  f"        rpm -q mesa-va-drivers-freeworld    # {check}"]
     elif _distro() == "fedora" and "No usable encoding profile" in reason:
         lines += ["      Fedora (RPM Fusion):",
                   "        sudo dnf install mesa-va-drivers-freeworld",
-                  "        rpm -q mesa-va-drivers-freeworld    # removed by a release upgrade?",
-                  '      If dnf answers "nothing provides mesa-filesystem = <version>", Fedora\'s',
-                  "      Mesa is older than RPM Fusion's build: wait for the Mesa update, or take",
-                  "      it from updates-testing first:",
+                  f"        rpm -q mesa-va-drivers-freeworld    # {check}",
+                  "      " + tr("If dnf answers \"nothing provides mesa-filesystem = <version>\", Fedora's\n      Mesa is "
+                                "older than RPM Fusion's build: wait for the Mesa update, or take\n      it from "
+                                "updates-testing first:"),
                   "        sudo dnf upgrade --refresh --enablerepo=updates-testing 'mesa*'"]
     return lines
 
 
 def diagnose(reason: str = "") -> None:
     lines = driver_hint(reason)
-    lines += [f"      {S.BOLD}Diagnostics:{S.RESET}",
-              "        ls -l /dev/dri/by-path/          # which node is the dGPU"]
+    lines += [f"      {S.BOLD}" + tr("Diagnostics:") + S.RESET,
+              "        ls -l /dev/dri/by-path/          # " + tr("which node is the dGPU")]
     lines += [f"        vainfo --display drm --device {d} | grep -i 'hevc.*enc'   # libva-utils"
               for d in render_nodes()]
-    lines += ["        id | grep -o render               # group membership",
+    lines += ["        id | grep -o render               # " + tr("group membership"),
               "        ffmpeg -hide_banner -encoders | grep hevc_vaapi",
-              "      RDNA4 (VCN 5) needs Mesa 25.0+ and kernel 6.13+."]
+              "      " + tr("RDNA4 (VCN 5) needs Mesa 25.0+ and kernel 6.13+.")]
     ui.out("\n".join(lines), err=True)
 
 
@@ -189,15 +193,16 @@ def diagnose(reason: str = "") -> None:
 # from outside, indistinguishable from success; only the picture tells.
 # "original" is the minimal combination; each following variant adds exactly
 # ONE option, so a single failing one names its trigger.
+# The descriptions are at most 34 columns wide, in every language.
 VARIANTS = [
-    ("original", "original command, device after -i"),
-    ("device-first", "like original, device before -i"),
-    ("bf0", "like original + -bf 0"),
-    ("hvc1", "like original + -tag:v hvc1"),
-    ("faststart", "like original + faststart"),
-    ("current", "current settings"),
-    ("av1", "av1_vaapi instead of hevc_vaapi"),
-    ("vulkan", "hevc_vulkan via RADV"),
+    ("original", mark("original command, device after -i")),
+    ("device-first", mark("like original, device before -i")),
+    ("bf0", mark("like original + -bf 0")),
+    ("hvc1", mark("like original + -tag:v hvc1")),
+    ("faststart", mark("like original + faststart")),
+    ("current", mark("current settings")),
+    ("av1", mark("av1_vaapi instead of hevc_vaapi")),
+    ("vulkan", mark("hevc_vulkan via RADV")),
 ]
 
 
@@ -219,45 +224,50 @@ def selftest_advice(winners: list[str]) -> str:
     variants run before them, and a working machine was told its settings
     were the problem."""
     if "current" in winners:
-        return "  The current settings work, nothing to change."
+        return ("  " + tr("The current settings work, nothing to change."))
     if any(name in winners for name in ("original", "device-first", "bf0", "hvc1", "faststart")):
-        return "  hevc_vaapi works in principle. The current settings\n  are the problem, not the driver."
+        return ("  " + tr("hevc_vaapi works in principle. The current settings\n  are the problem, not the driver."))
     if "av1" in winners:
-        return ('  For the config file:\n\n    "gpu_codec": "av1_vaapi"\n\n'
-                "  AV1 saves more space than HEVC but is not played by older\n  players and TVs.")
-    return '  For the config file:\n\n    "gpu_codec": "hevc_vulkan"'
+        return ("  " + tr("For the config file:\n\n    \"gpu_codec\": \"av1_vaapi\"\n\n  AV1 saves more space "
+                          "than HEVC but is not played by older\n  players and TVs."))
+    return "  " + tr("For the config file:\n\n    \"gpu_codec\": \"hevc_vulkan\"")
 
 
 def selftest(s: Settings, src: Path) -> int:
     if not src.is_file():
-        ui.out(f"Test file not found: {src}", err=True)
+        ui.out(tr("Test file not found: {path}", path=src), err=True)
         return 1
     device = selftest_device(s)
     duration = media.probe(src).duration
     seclen = 6
     start = max(0, int((duration - seclen) / 2)) if duration else 0
 
-    ui.banner("GPU SELF-TEST")
-    ui.out(f"  File:   {src.name}\n  Device: {device}\n  Slice:  {seclen}s at {start}s\n")
+    ui.banner(tr("GPU SELF-TEST"))
+    ui.out("  " + tr("File:   {name}\n  Device: {device}\n  Slice:  {length}s at {start}s",
+                     name=src.name, device=device, length=seclen, start=start) + "\n")
 
     with tempfile.TemporaryDirectory(prefix="mo_selftest_") as tmpdir:
         # MKV takes any codec; "-c copy" of an AVI's or WMV's video into MP4 fails.
         ref = Path(tmpdir) / "ref.mkv"
         if not proc.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-ss", str(start), "-t", str(seclen),
                          "-i", str(src), "-map", "0:v:0", "-an", "-c", "copy", str(ref)]).ok:
-            ui.out("Could not create the reference slice.", err=True)
+            ui.out(tr("Could not create the reference slice."), err=True)
             return 1
 
         base = ["-vf", "format=nv12,hwupload", "-c:v", "hevc_vaapi", "-rc_mode", "CQP",
                 "-global_quality", str(s.gpu_qp)]
         cut = ["-ss", str(start), "-t", str(seclen), "-i", str(src)]
         winners = []
-        ui.out(f"  {'Variant':<13} {'Description':<34} {'Result':<10} PSNR")
+
+        def line(name: str, label: str, result: str, note: str) -> None:
+            ui.out(f"  {name:<13} {ui.pad_width(label, 34)} {ui.pad_width(result, 10)} {note}")
+
+        line(tr("Variant"), tr("Description"), tr("Result"), "PSNR")
         ui.out("  " + "-" * 75)
         for name, label in VARIANTS:
             needed = {"av1": "av1_vaapi", "vulkan": "hevc_vulkan"}.get(name, "hevc_vaapi")
             if not media.has_encoder(needed):
-                ui.out(f"  {name:<13} {label:<34} {'n/a':<10} encoder missing")
+                line(name, tr(label), tr("n/a"), tr("encoder missing"))
                 continue
             out = Path(tmpdir) / f"{name}.mp4"
             cmd = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error"]
@@ -283,23 +293,23 @@ def selftest(s: Settings, src: Path) -> int:
             if proc.run(cmd).ok and out.is_file() and out.stat().st_size > 0:
                 visual = media.verify_visual(ref, out, s.visual_psnr_min, s.visual_samples)
                 if visual.ok:
-                    result, psnr = "usable", f"{visual.best_text} dB"
+                    result, psnr = tr("usable"), f"{visual.best_text} dB"
                     winners.append(name)
                 else:
-                    result, psnr = "BROKEN", f"{visual.best_text} dB"
+                    result, psnr = tr("BROKEN"), f"{visual.best_text} dB"
             else:
-                result, psnr = "error", "-"
-            ui.out(f"  {name:<13} {label:<34} {result:<10} {psnr}")
+                result, psnr = tr("error"), "-"
+            line(name, tr(label), result, psnr)
 
     ui.out()
     if not winners:
-        ui.say("RESULT", S.RED, "No combination produced a usable picture.")
-        ui.out("           On Fedora check that the full VA drivers are active:\n"
-               "             rpm -q mesa-va-drivers-freeworld\n"
-               f"             vainfo --display drm --device {device} | grep -i 'hevc.*enc'\n"
-               "           Until then: --encoder cpu")
+        ui.say("RESULT", S.RED, tr("No combination produced a usable picture."))
+        ui.out("           " + tr("On Fedora check that the full VA drivers are active:\n             rpm -q "
+                                  "mesa-va-drivers-freeworld\n             vainfo --display drm --device "
+                                  "{device} | grep -i 'hevc.*enc'\n           Until then: --encoder cpu",
+                                  device=device))
         return 1
-    ui.say("RESULT", S.GREEN, f"Usable: {' '.join(winners)}\n")
+    ui.say("RESULT", S.GREEN, tr("Usable: {names}", names=' '.join(winners)) + "\n")
     ui.out(selftest_advice(winners))
     ui.out()
     return 0

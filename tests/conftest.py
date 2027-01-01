@@ -119,14 +119,19 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("MO_LOG", "false")
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setenv("TMPDIR", str(tmp_path))
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):       # English, whatever this computer speaks
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", "C.UTF-8")
     for name in list(os.environ):
         if name.startswith("MO_") and name not in ("MO_STATE_DIR", "MO_CONFIG", "MO_TRASH", "MO_LOG"):
             monkeypatch.delenv(name)
     # The update check asks a repository that isn't there, never GitHub (tests/test_updates.py makes one).
     monkeypatch.setenv("MO_UPDATE_REPO", str(tmp_path / "no-releases"))
-    from media_optimizer import proc
+    from media_optimizer import i18n, proc
     from media_optimizer.events import events
     from media_optimizer.journal import journal
+    i18n.set_default(i18n.SOURCE)
+    i18n.use("")
     # In-process runs: nothing left open by another test, and no stop of an
     # interrupted one still in force for tests that run tools directly.
     journal.path = journal.run_id = None

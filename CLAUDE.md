@@ -141,15 +141,19 @@ results.py       --results FILE: the run's numbers at its end, for keepbest; Tal
 questions.py     the full run's questions as data, the page's settings schema
 web.py           the page's server: rules copied from cdport and lyrembed
 animated_webp.py media-optimizer-webp, its own command: animated WebPs from GIFs -> AVIF (a BatchStage)
-static/          the page: app.js, style.css, base.css and icons.js (lyrembed's), logo.svg,
+static/          the page: app.js, style.css, base.css, icons.js and i18n.js (lyrembed's), logo.svg,
                  icon.svg, index.html, vendor/ with LICENSES.txt
 desktop.py       the app-menu entry (--install-desktop-entry), as in keepbest and lyrembed
 container.py     toolbox and distrobox (lyrembed's, unchanged; see the family block)
 servermode.py    server mode (--listen): lyrembed's, unchanged (login, Host/Origin, the root)
 trashview.py     server mode's Trash view and the NAS's recycle bin; the same file as keepbest's, unchanged
+i18n.py          languages: tr(), trn(), mark(), reads translations/*.po (lyrembed's, unchanged; static/i18n.js
+                 is the page's)
+translations/    de.po, the German texts (package data)
 notify.py        a desktop notification (notify-send with an "Open" button, else gdbus)
 selfupdate.py    a newer release: git ls-remote tags, at every start in a thread (known: the last
                  answer), pipx commands, restart (exec)
+tools/translations.py   keeps translations/*.po in step with the source and checks them (lyrembed's, adapted)
 Dockerfile       server mode's image (docs/SERVER.md), with BtbN's ffmpeg pinned (a month's last build,
                  kept for two years); keepbest's can build on it, and nas-services builds the NAS's from
                  both. .dockerignore lets only the listed files in
@@ -164,10 +168,11 @@ docs/            CONVERTING, CONFIGURATION, INTERFACES, SERVER (for users), DOCU
 pipx install .                                   # or: python3 -m pip install --user send2trash Pillow
 ./run.py DIR                                     # the page on DIR, from the checkout
 ./run.py -y -n SRC DST                           # a dry run without the page
-python3 -m pytest                                # all, about 530 tests, several minutes
+python3 -m pytest                                # all, about 630 tests, several minutes
 python3 -m pytest -m "not slow"                  # without the encodes and signal tests
 python3 -m pytest tests/test_video.py -k cache
-python3 -m pyflakes media_optimizer tests run.py # the linter (dev extra)
+python3 -m pyflakes media_optimizer tests run.py tools   # the linter (dev extra)
+python3 tools/translations.py                    # new and changed texts into translations/*.po, to translate there
 media-optimizer gpu-selftest /path/to/video.mp4  # which GPU options work on this machine
 djxl out.jxl dec.png && cmp dec.png source.png   # really lossless?
 ```
@@ -348,7 +353,7 @@ Breaking any of these has caused data loss or silent corruption before.
 
 ## Conventions
 
-- Everything is English: messages, comments, docs.
+- Source, comments and docs are English; texts for people are translated (see Languages below).
 - **New settings**: a field in `Settings` with rule and doc, then regenerate `config.example.json`.
   Its topic on the page follows from its place among the fields (`config.GROUP_STARTS`). A setting
   the full run asks about goes into `questions.FULL_RUN`; a condition there is data
@@ -412,6 +417,24 @@ Breaking any of these has caused data loss or silent corruption before.
 - Box output uses fixed columns (`ui.box`): don't pad labels by hand. Terminal width is counted in
   columns (`ui.fit_width`): CJK and emoji take two.
 
+### Languages
+
+- **Every text a person reads stands in English in `tr()` or `trn()`**, in Python and on the page (HTML files:
+  `{{text}}`): a whole sentence with `{names}`. Constants read before a language is chosen are wrapped in
+  `mark()` and go through `tr()` where they are used. Settings' docs, questions and presets need no `mark()`:
+  `tools/translations.py` knows them (`MARKED`).
+- **A commit that adds or changes a text also has its German.** `tools/translations.py` puts the texts into the
+  catalogue and names what is missing; `test_every_text_is_translated` fails meanwhile.
+- **What programs read stays English**: `--help` and argparse's errors, the run log, `web.ADDRESS_LINE`, the
+  journal, and in the events and results all but a message's `text`. Status tags too (`OK`, `SALVAGED`):
+  `app.js` compares them, and the terminal's badges are the same words.
+- Code never compares translated words: a stage has its key, a reason its code.
+- The process has one language (`config.choose_language`); the server answers each request in its own
+  (`i18n.use`), and a run gets its page's as `MO_LANGUAGE`. A thread that says something starts through
+  `i18n.bound`.
+- German uses "Sie"; the head of `de.po` lists the words used. German is longer: box labels have 21 columns,
+  the self-test's descriptions 34, and a changed layout is looked at in German too.
+
 ## Testing
 
 - `run_cli` runs the real program in a subprocess; `main` runs it in-process so a test can
@@ -419,7 +442,7 @@ Breaking any of these has caused data loss or silent corruption before.
   (`without_page`). `stub(tool, script)` puts a stand-in for an external tool first in PATH, which
   does its damage and runs the real tool via `PATH="${PATH#*:}"`. `vanishing_path(tool)` makes an
   encoder disappear mid-run.
-- Every test has its own home, config and state folder. `MO_TRASH=none` makes the trash fail; tests
+- Every test has its own home, config and state folder, and English as its language. `MO_TRASH=none` makes the trash fail; tests
   delete with `--force-delete`. Never let a test reach a real trash: on /tmp, send2trash creates
   `/tmp/.Trash-<uid>`. `MO_UPDATE_REPO` points the update check at a missing repository.
 - Guards in `conftest.py`: a test fails if it writes the checkout's `media-optimizer.log` or the

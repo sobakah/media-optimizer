@@ -4,7 +4,7 @@
 
 Converts pictures, GIFs and videos to formats that take less space, and checks every result before an original goes.
 
-You choose the folder and the settings on a page in your browser that only your own computer can open, and watch the run there. Originals go to the trash, and a dry run shows everything before anything happens.
+You choose the folder and the settings on a page in your browser that only your own computer can open, and watch the run there. Originals go to the trash, and a dry run shows everything before anything happens. The page and the terminal speak English and German.
 
 ## Features
 

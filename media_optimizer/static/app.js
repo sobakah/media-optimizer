@@ -3,6 +3,7 @@
 // program (run -y); the page only starts it, shows it and can stop it.
 import { html, render, useState, useEffect, useRef } from '/static/vendor/preact-htm.js';
 import { Icon } from '/static/icons.js';
+import { tr, trn, language } from '/static/i18n.js';
 
 async function api(path, body) {
   const options = {};
@@ -15,7 +16,7 @@ async function api(path, body) {
   try {
     response = await fetch('/api' + path, options);
   } catch (err) {
-    throw new Error('media-optimizer is not responding. Is it still running?');
+    throw new Error(tr('media-optimizer is not responding. Is it still running?'));
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -43,8 +44,11 @@ function formatBytes(n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  return `${n.toFixed(i ? 1 : 0)} ${units[i]}`;
+  return `${numbers[i ? 1 : 0].format(n)} ${units[i]}`;
 }
+// With the language's decimal sign, and no grouping: 1023.5 KB.
+const numbers = [0, 1].map((digits) => new Intl.NumberFormat(language === 'en' ? 'en-GB' : language,
+  { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }));
 
 function saving(before, after) {
   if (!before || !after) return '';
@@ -85,7 +89,7 @@ function AnsiLine({ text }) {
 }
 
 // --- the form ------------------------------------------------------------------------
-const ORIGINS = { config: 'from the config file', env: 'from the environment', cli: 'from the command line' };
+const ORIGINS = { config: tr('from the config file'), env: tr('from the environment'), cli: tr('from the command line') };
 const FOLDER_FIELDS = ['subfolders', 'exclude_folders'];     // the Folders section's, for one folder
 
 function shown(when, values, hasTarget) {
@@ -109,10 +113,10 @@ function Field({ field, value, onChange, label, error, prefix = 'f-', reset }) {
   }
   if (field.kind === 'choice') {
     input = html`<select id=${id} value=${value} onChange=${(e) => onChange(e.target.value)}>
-      ${field.choices.map((c) => html`<option value=${c}>${c}</option>`)}</select>`;
+      ${field.choices.map((c) => html`<option value=${c}>${field.labels ? field.labels[c] : c}</option>`)}</select>`;
   } else if (field.kind === 'int' || field.kind === 'num') {
     input = html`<input type="number" id=${id} min=${field.min} max=${field.max} step=${field.kind === 'int' ? 1 : 'any'}
-      placeholder=${field.nullable ? 'automatic' : ''} value=${value === null ? '' : value}
+      placeholder=${field.nullable ? tr('automatic') : ''} value=${value === null ? '' : value}
       onChange=${(e) => {
         const text = e.target.value.trim();
         if (text === '') onChange(field.nullable ? null : text);
@@ -127,8 +131,8 @@ function Field({ field, value, onChange, label, error, prefix = 'f-', reset }) {
   } else if (field.kind === 'file_or_off') {
     input = html`<span class="row">
       <label class="inline"><input type="checkbox" checked=${value === false}
-        onChange=${(e) => onChange(e.target.checked ? false : null)} /> off</label>
-      <input type="text" id=${id} disabled=${value === false} placeholder="default file"
+        onChange=${(e) => onChange(e.target.checked ? false : null)} /> ${tr('off')}</label>
+      <input type="text" id=${id} disabled=${value === false} placeholder=${tr('default file')}
         value=${typeof value === 'string' ? value : ''} onInput=${(e) => onChange(e.target.value.trim() || null)} /></span>`;
   } else {
     input = html`<input type="text" id=${id} value=${value === null ? '' : value}
@@ -159,7 +163,7 @@ function Question({ q, field, values, setValue, hasTarget, error, prefix, reset 
 // The files directly in a folder, listed when it is opened, each with its own
 // checkbox. picked: {only: names} or {without: names}, or nothing for a folder
 // that counts as a whole. A file the run would leave alone says why.
-const SKIPPED_FILE = { cached: 'done before: skipped', small: 'smaller than the minimum size: skipped' };
+const SKIPPED_FILE = { cached: tr('done before: skipped'), small: tr('smaller than the minimum size: skipped') };
 
 function FolderFiles({ rel, values, isOn, toggle }) {
   const [files, setFiles] = useState(null);
@@ -173,13 +177,13 @@ function FolderFiles({ rel, values, isOn, toggle }) {
     return () => { alive = false; clearTimeout(timer); };
   }, [rel, values]);
   if (failed) return html`<p class="error">${failed}</p>`;
-  if (!files) return html`<p class="small muted">Loading the list…</p>`;
+  if (!files) return html`<p class="small muted">${tr('Loading the list…')}</p>`;
   return html`<ul class="tree-files">${files.slice(0, limit).map((f) => html`<li key=${f.name}>
       <label><input type="checkbox" checked=${isOn(f.name)} onChange=${() => toggle(f.name)} />
         <span class="mono">${f.name}</span></label>
       <span class="muted small">${formatBytes(f.size)}</span>
       ${f.why && html`<span class="cached">${SKIPPED_FILE[f.why]}</span>`}</li>`)}</ul>
-    ${files.length > limit && html`<button class="btn-link small" onClick=${() => setLimit(limit + GROUP_STEP)}>Show ${Math.min(GROUP_STEP, files.length - limit)} more of the ${files.length - limit} left</button>`}`;
+    ${files.length > limit && html`<button class="btn-link small" onClick=${() => setLimit(limit + GROUP_STEP)}>${showMore(files.length - limit)}</button>`}`;
 }
 
 // The folders and files a run covers: a folder's checkbox covers
@@ -224,12 +228,12 @@ function FolderTree({ folder, excluded, setExcluded, picked, setPicked, values, 
     onChange=${() => toggle(rel, along)} />`;
   const filesButton = (rel, total) => total > 0 && html`<button class="btn-link" aria-expanded=${opened.has(rel)}
     onClick=${() => setOpened((o) => { const n = new Set(o); n.has(rel) ? n.delete(rel) : n.add(rel); return n; })}>${
-    opened.has(rel) ? 'hide files' : 'choose files'}</button>`;
-  const some = (rel, total) => picked[rel] && html`<span class="chosen">${
-    picked[rel].only ? picked[rel].only.length : total - picked[rel].without.length} of ${total} chosen</span>`;
+    opened.has(rel) ? tr('hide files') : tr('choose files')}</button>`;
+  const some = (rel, total) => picked[rel] && html`<span class="chosen">${tr('{n} of {total} chosen', {
+    n: picked[rel].only ? picked[rel].only.length : total - picked[rel].without.length, total })}</span>`;
   const list = (rel, total) => opened.has(rel) && total > 0 && html`<${FolderFiles} key=${`files:${rel}`} rel=${rel} values=${values}
     isOn=${isOn(rel)} toggle=${toggleFile(rel, total)} />`;
-  const counts = (i, v) => [i && `${i} image${i === 1 ? '' : 's'}`, v && `${v} video${v === 1 ? '' : 's'}`]
+  const counts = (i, v) => [i && trn('{n} image', '{n} images', i), v && trn('{n} video', '{n} videos', v)]
     .filter(Boolean).join(' · ');
   const skippedOf = (rel) => (useCache ? (rel === '.' ? cached.root : cached.tree[rel]) || [0, 0] : [0, 0]);
   // "2 images · 1 video, 1 done before: skipped" / "(nothing new: done before)"
@@ -237,23 +241,24 @@ function FolderTree({ folder, excluded, setExcluded, picked, setPicked, values, 
     const [si, sv] = skippedOf(rel);
     const skipped = si + sv;
     if (!skipped) return html`<span class="muted">${counts(i, v)}</span>`;
-    if (skipped === i + v) return html`<span class="muted">${counts(i, v)}</span> <span class="cached">all done before: skipped</span>`;
-    return html`<span class="muted">${counts(i, v)}</span> <span class="cached">${skipped} done before: skipped</span>`;
+    if (skipped === i + v) return html`<span class="muted">${counts(i, v)}</span> <span class="cached">${tr('all done before: skipped')}</span>`;
+    return html`<span class="muted">${counts(i, v)}</span> <span class="cached">${tr('{n} done before: skipped', { n: skipped })}</span>`;
   };
   const allDone = (rel, i, v) => { const [si, sv] = skippedOf(rel); return i + v > 0 && si + sv === i + v; };
   const total = [cached.root, ...Object.values(cached.tree)].reduce((n, [i, v]) => n + i + v, 0);
   return html`<section class="section">
-    <h2>Folders and files</h2>
-    <p class="muted small">A folder's checkbox covers its own files. Switching a folder switches the folders below it too.${' '}
-      <i>Choose files</i> lists a folder's files, to convert only some of them.</p>
+    <h2>${tr('Folders and files')}</h2>
+    <p class="muted small">${tr("A folder's checkbox covers its own files. Switching a folder switches the folders below it too. {choose} lists a folder's files, to convert only some of them.",
+      { choose: html`<i>${tr('Choose files')}</i>` })}</p>
     ${total > 0 && (useCache
-      ? html`<p class="note note-info">${total} file${total === 1 ? ' was' : 's were'} handled by earlier runs and ${total === 1 ? 'is' : 'are'} skipped
-          (marked below): the caches keep their result while a file and the settings that decided it stay the same.
-          To check them again, choose <i>Scan all files again</i> below.</p>`
-      : html`<p class="note note-info">The caches are ignored for this run: the ${total} file${total === 1 ? '' : 's'} earlier runs handled ${total === 1 ? 'is' : 'are'} checked again.</p>`)}
+      ? html`<p class="note note-info">${trn('{n} file was handled by earlier runs and is skipped (marked below): the caches keep its result while it and the settings that decided it stay the same. To check it again, choose {rescan} below.',
+          '{n} files were handled by earlier runs and are skipped (marked below): the caches keep their result while a file and the settings that decided it stay the same. To check them again, choose {rescan} below.',
+          total, { rescan: html`<i>${tr('Scan all files again')}</i>` })}</p>`
+      : html`<p class="note note-info">${trn('The caches are ignored for this run: the {n} file earlier runs handled is checked again.',
+          'The caches are ignored for this run: the {n} files earlier runs handled are checked again.', total)}</p>`)}
     <ul class="tree">
       <li class=${allDone('.', ri, rv) ? 'done-before' : ''}><label>${box('.', false)}
-        <span class="mono">${baseName(folder.source)}</span> <span class="muted">(directly in it${ri || rv ? ': ' : ''}</span>${ri || rv ? amount('.', ri, rv) : ''}<span class="muted">)</span></label>
+        <span class="mono">${baseName(folder.source)}</span> <span class="muted">(${tr('directly in it')}${ri || rv ? ': ' : ''}</span>${ri || rv ? amount('.', ri, rv) : ''}<span class="muted">)</span></label>
         ${some('.', ri + rv)} ${filesButton('.', ri + rv)}${list('.', ri + rv)}</li>
       ${entries.map((e) => {
         const depth = e.rel.split('/').length;
@@ -261,7 +266,7 @@ function FolderTree({ folder, excluded, setExcluded, picked, setPicked, values, 
         return html`<li class=${allDone(e.rel, e.images, e.videos) ? 'done-before' : ''} style=${`padding-left:${depth * 20}px`}>
           <label>${box(e.rel, true)}
             <span class="mono">${e.rel.split('/').pop()}</span> ${amount(e.rel, e.images, e.videos)}</label>
-          ${kids > 0 && html` <button class="btn-link" onClick=${() => toggle(e.rel, false)}>only this folder</button>`}
+          ${kids > 0 && html` <button class="btn-link" onClick=${() => toggle(e.rel, false)}>${tr('only this folder')}</button>`}
           ${some(e.rel, e.images + e.videos)} ${filesButton(e.rel, e.images + e.videos)}${list(e.rel, e.images + e.videos)}
         </li>`;
       })}
@@ -275,7 +280,7 @@ function FoldedSection({ sec, failed, children }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (failed) setOpen(true); }, [failed]);
   return html`<details class="section folded" open=${open} onToggle=${(e) => setOpen(e.target.open)}>
-    <summary><h2>${sec.title}</h2><span class="muted small">${sec.hint}</span></summary>
+    <summary data-show=${tr('Show')} data-hide=${tr('Hide')}><h2>${sec.title}</h2><span class="muted small">${sec.hint}</span></summary>
     ${children}
   </details>`;
 }
@@ -307,19 +312,19 @@ function PresetPicker({ kind, label, items, values, setValue, prefix }) {
   const id = `${prefix}preset-${kind}`;
   return html`<div class="field"><label for=${id}>${label}</label>
     <select id=${id} value=${current ? current.name : ''} onChange=${(e) => choose(e.target.value)}>
-      ${own.current && html`<option value="">Your own settings</option>`}
+      ${own.current && html`<option value="">${tr('Your own settings')}</option>`}
       ${items.map((item) => html`<option value=${item.name}>${item.label}</option>`)}</select>
-    <p class="doc">${current ? current.hint : 'None of the presets: the settings below differ from them.'}</p></div>`;
+    <p class="doc">${current ? current.hint : tr('None of the presets: the settings below differ from them.')}</p></div>`;
 }
-const PRESET_LABELS = { image: 'Pictures', video: 'Videos' };
+const PRESET_LABELS = { image: tr('Pictures'), video: tr('Videos') };
 
 function SettingsForm({ schema, fields, values, setValue, hasTarget, errors, prefix = 'f-', defaults = false }) {
   // A switch not chosen yet follows the mode, as the question about it shows.
   const byMode = (f) => (f.kind === 'bool' && values[f.name] === null ? !hasTarget : values[f.name]);
   const reset = (f) => defaults && !same(values[f.name], f.default)
-    && html`<button class="btn-link small" onClick=${() => setValue(f.name, f.default)}>Back to the built-in default</button>`;
-  return html`<section class="section"><h2>Presets</h2>
-      <p class="muted small">A preset fills in the settings below. You can change each of them afterwards.</p>
+    && html`<button class="btn-link small" onClick=${() => setValue(f.name, f.default)}>${tr('Back to the built-in default')}</button>`;
+  return html`<section class="section"><h2>${tr('Presets')}</h2>
+      <p class="muted small">${tr('A preset fills in the settings below. You can change each of them afterwards.')}</p>
       ${schema.presets.map((p) => html`<${PresetPicker} key=${p.kind} kind=${p.kind} label=${PRESET_LABELS[p.kind]} items=${p.items}
         values=${values} setValue=${setValue} prefix=${prefix} />`)}</section>
     ${schema.questionnaire.map((sec) => {
@@ -330,10 +335,10 @@ function SettingsForm({ schema, fields, values, setValue, hasTarget, errors, pre
       return html`<section class="section"><h2>${sec.title}</h2>${questions}</section>`;
     })}
     <details class="section all">
-      <summary><h2>All settings</h2></summary>
+      <summary><h2>${tr('All settings')}</h2></summary>
       ${schema.groups.map((g) => html`<div class="group">
         <h3>${g.title}</h3>
-        ${g.fields.filter((f) => !FOLDER_FIELDS.includes(f.name)).map((f) => html`<${Field} key=${f.name} prefix=${prefix}
+        ${g.fields.filter((f) => !FOLDER_FIELDS.includes(f.name) && (defaults || f.name !== 'language')).map((f) => html`<${Field} key=${f.name} prefix=${prefix}
           field=${f} value=${byMode(f)} onChange=${(v) => setValue(f.name, v)} error=${errors[f.name]} reset=${reset(f)} />`)}
       </div>`)}
     </details>`;
@@ -358,27 +363,27 @@ function FolderPicker({ start, source, onChoose, onInPlace, onCancel, busy }) {
   const refused = source && listing && listing.protected;
   return html`<div class="picker">
     <form onSubmit=${(e) => { e.preventDefault(); open(typed); }}>
-      <input type="text" class="mono" aria-label="Folder" value=${typed} spellcheck="false" onInput=${(e) => setTyped(e.target.value)} />
-      <button class="btn" type="submit"><${Icon} name="right" /> Go</button>
+      <input type="text" class="mono" aria-label=${tr('Folder')} value=${typed} spellcheck="false" onInput=${(e) => setTyped(e.target.value)} />
+      <button class="btn" type="submit"><${Icon} name="right" /> ${tr('Go')}</button>
     </form>
     ${error && html`<p class="error">${error}</p>`}
     ${listing && html`
       <div class="row">
-        <button class="btn btn-small" disabled=${!listing.parent} onClick=${() => open(listing.parent)}><${Icon} name="up" size=${14} /> Up</button>
-        <button class="btn btn-small" onClick=${() => open(listing.home)}><${Icon} name="home" size=${14} /> Home</button>
-        <span class="small muted">${listing.mediaFiles} picture/video file(s) directly in this folder</span>
+        <button class="btn btn-small" disabled=${!listing.parent} onClick=${() => open(listing.parent)}><${Icon} name="up" size=${14} /> ${tr('Up')}</button>
+        <button class="btn btn-small" onClick=${() => open(listing.home)}><${Icon} name="home" size=${14} /> ${tr('Home')}</button>
+        <span class="small muted">${trn('{n} picture or video directly in this folder', '{n} pictures and videos directly in this folder', listing.mediaFiles)}</span>
       </div>
       <ul class="dirs">${listing.dirs.map((d) => html`<li key=${d.path}><button onClick=${() => open(d.path)}>
         <${Icon} name="folder" /> ${d.name}</button></li>`)}
-        ${!listing.dirs.length && html`<li class="muted small">No subfolders.</li>`}</ul>
-      ${listing.truncated && html`<p class="small muted">Only the first folders are listed; type a path to go further.</p>`}`}
+        ${!listing.dirs.length && html`<li class="muted small">${tr('No subfolders.')}</li>`}</ul>
+      ${listing.truncated && html`<p class="small muted">${tr('Only the first folders are listed; type a path to go further.')}</p>`}`}
     <div class="row">
       ${listing && html`<button class="btn btn-primary" disabled=${busy || refused} onClick=${() => onChoose(listing.path)}>
-        <${Icon} name="check" /> Use this folder</button>`}
-      ${onInPlace && html`<button class="btn" disabled=${busy} onClick=${onInPlace}>Same folder (in place)</button>`}
-      ${onCancel && html`<button class="btn" onClick=${onCancel}>Cancel</button>`}
+        <${Icon} name="check" /> ${tr('Use this folder')}</button>`}
+      ${onInPlace && html`<button class="btn" disabled=${busy} onClick=${onInPlace}>${tr('Same folder (in place)')}</button>`}
+      ${onCancel && html`<button class="btn" onClick=${onCancel}>${tr('Cancel')}</button>`}
     </div>
-    ${refused && html`<p class="small muted">The home folder, the folders above it and system folders can't be chosen here.</p>`}
+    ${refused && html`<p class="small muted">${tr("The home folder, the folders above it and system folders can't be chosen here.")}</p>`}
   </div>`;
 }
 
@@ -457,39 +462,41 @@ function SetupView({ setup, onSetup, onError }) {
   const deleting = deleteSetting === null ? !runTarget : deleteSetting;
   return html`
     <section class="section">
-      <h2>Folder</h2>
-      <div class="field"><label for="source">Convert the files in</label>
+      <h2>${tr('Folder')}</h2>
+      <div class="field"><label for="source">${tr('Convert the files in')}</label>
         <div class="pathfield"><input type="text" id="source" class="mono" value=${source} onInput=${(e) => setSource(e.target.value)} />
-          <button class="btn" disabled=${busy} aria-expanded=${picking === 'source'} onClick=${() => setPicking(picking === 'source' ? '' : 'source')}><${Icon} name="folder" /> Browse</button></div>
+          <button class="btn" disabled=${busy} aria-expanded=${picking === 'source'} onClick=${() => setPicking(picking === 'source' ? '' : 'source')}><${Icon} name="folder" /> ${tr('Browse')}</button></div>
         ${picking === 'source' && html`<${FolderPicker} key="source" start=${source} source=${true} busy=${busy}
           onChoose=${(path) => useFolder(path, target)} onCancel=${folder.source ? () => setPicking('') : null} />`}</div>
-      <div class="field"><label for="target">Write the results to</label>
-        <div class="pathfield"><input type="text" id="target" class="mono" placeholder="the same folder (in place)" value=${target}
+      <div class="field"><label for="target">${tr('Write the results to')}</label>
+        <div class="pathfield"><input type="text" id="target" class="mono" placeholder=${tr('the same folder (in place)')} value=${target}
           onInput=${(e) => setTarget(e.target.value)} />
-          <button class="btn" disabled=${busy} aria-expanded=${picking === 'target'} onClick=${() => setPicking(picking === 'target' ? '' : 'target')}><${Icon} name="folder" /> Browse</button></div>
+          <button class="btn" disabled=${busy} aria-expanded=${picking === 'target'} onClick=${() => setPicking(picking === 'target' ? '' : 'target')}><${Icon} name="folder" /> ${tr('Browse')}</button></div>
         ${picking === 'target' && html`<${FolderPicker} key="target" start=${target || source} busy=${busy}
           onChoose=${(path) => useFolder(source, path)} onInPlace=${() => useFolder(source, '')} onCancel=${() => setPicking('')} />`}</div>
       <div class="row">
-        <button class="btn" disabled=${busy || !typed} onClick=${() => useFolder()}><${Icon} name="check" /> Use these folders</button>
+        <button class="btn" disabled=${busy || !typed} onClick=${() => useFolder()}><${Icon} name="check" /> ${tr('Use these folders')}</button>
       </div>
       ${folder.error && html`<p class="error">${folder.error}</p>`}
       ${folder.busy && html`<p class="error">${folder.busy}</p>`}
-      ${!folder.error && html`<p class="muted">${resumeLocked ? `The interrupted run continues ${runTarget ? `into ${runTarget}` : 'in place'}. ` : ''}${runTarget
-        ? 'With a target folder the source is never changed.'
-        : deleting ? 'In place: originals go to the trash once their result is verified.'
-                   : 'In place: results are written next to the originals, which are kept.'}</p>`}
+      ${!folder.error && html`<p class="muted">${!resumeLocked ? '' : runTarget
+        ? tr('The interrupted run continues into {folder}.', { folder: runTarget }) : tr('The interrupted run continues in place.')}${resumeLocked ? ' ' : ''}${runTarget
+        ? tr('With a target folder the source is never changed.')
+        : deleting ? tr('In place: originals go to the trash once their result is verified.')
+                   : tr('In place: results are written next to the originals, which are kept.')}</p>`}
       ${folder.notes.map((n) => html`<p class="note note-warn">${n}</p>`)}
     </section>
     ${folder.resume && html`<section class="section resume">
-      <h2>An interrupted run of this folder</h2>
-      <p class="muted">Finished stages: ${Object.entries(folder.resume.done).filter(([, d]) => d).map(([s]) => s).join(', ') || 'none yet'}.
+      <h2>${tr('An interrupted run of this folder')}</h2>
+      <p class="muted">${tr('Finished stages: {stages}.', { stages: Object.entries(folder.resume.done).filter(([, d]) => d)
+          .map(([s]) => STAGE_NAMES[s] || s).join(', ') || tr('none yet') })}${' '}
         ${Object.keys(folder.resume.changed).length
-          ? ` Its settings differ from the defaults in: ${Object.entries(folder.resume.changed).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')}.`
-          : ' It used the default settings.'}
-        ${folder.resume.files !== null && ` It covers only the ${plural(folder.resume.files, 'file')} chosen for it.`}</p>
+          ? tr('Its settings differ from the defaults in: {settings}.', { settings: Object.entries(folder.resume.changed).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ') })
+          : tr('It used the default settings.')}${' '}
+        ${folder.resume.files !== null && trn('It covers only the {n} file chosen for it.', 'It covers only the {n} files chosen for it.', folder.resume.files)}</p>
       <div class="row">
-        <label class="choice"><input type="radio" name="mode" checked=${mode === 'resume'} onChange=${() => setMode('resume')} /> Resume with its saved settings</label>
-        <label class="choice"><input type="radio" name="mode" checked=${mode === 'reset'} onChange=${() => setMode('reset')} /> Start over with the settings below</label>
+        <label class="choice"><input type="radio" name="mode" checked=${mode === 'resume'} onChange=${() => setMode('resume')} /> ${tr('Resume with its saved settings')}</label>
+        <label class="choice"><input type="radio" name="mode" checked=${mode === 'reset'} onChange=${() => setMode('reset')} /> ${tr('Start over with the settings below')}</label>
       </div>
     </section>`}
     ${!folder.error && !resumeLocked && html`<${FolderTree} folder=${folder} excluded=${excluded} setExcluded=${setExcluded}
@@ -498,12 +505,12 @@ function SetupView({ setup, onSetup, onError }) {
       <${SettingsForm} schema=${setup.schema} fields=${fields} values=${values} setValue=${setValue} hasTarget=${hasTarget} errors=${errors} />
     </fieldset>
     <section class="section start">
-      <label class="check"><span>Preview only (dry run): show what would happen, change nothing</span>
+      <label class="check"><span>${tr('Preview only (dry run): show what would happen, change nothing')}</span>
         <input class="switch" type="checkbox" checked=${dryRun} onChange=${(e) => setDryRun(e.target.checked)} /></label>
-      ${folder.resume && mode === '' && html`<p class="note note-warn">Choose above whether to resume or start over.</p>`}
-      ${typed && html`<p class="note note-warn">The folders above were changed: choose “Use these folders” first.</p>`}
+      ${folder.resume && mode === '' && html`<p class="note note-warn">${tr('Choose above whether to resume or start over.')}</p>`}
+      ${typed && html`<p class="note note-warn">${tr('The folders above were changed: choose “Use these folders” first.')}</p>`}
       <div class="row"><button class="btn btn-primary" disabled=${busy || !ready} onClick=${start}>
-        <${Icon} name=${dryRun ? 'search' : 'check'} /> ${dryRun ? 'Start the preview' : mode === 'resume' ? 'Resume the run' : 'Start'}</button></div>
+        <${Icon} name=${dryRun ? 'search' : 'check'} /> ${dryRun ? tr('Start the preview') : mode === 'resume' ? tr('Resume the run') : tr('Start')}</button></div>
     </section>`;
 }
 
@@ -521,7 +528,7 @@ function DefaultsView({ onSaved, onClose, onError }) {
     setValues(Object.fromEntries(fresh.schema.groups.flatMap((g) => g.fields).map((f) => [f.name, f.value])));
   };
   useEffect(() => { api('/defaults').then(load).catch((err) => onError(err.message)); }, []);
-  if (!data) return html`<p class="muted">Reading the config file…</p>`;
+  if (!data) return html`<p class="muted">${tr('Reading the config file…')}</p>`;
   const list = data.schema.groups.flatMap((g) => g.fields);
   const fields = Object.fromEntries(list.map((f) => [f.name, f]));
   const dirty = list.some((f) => !same(values[f.name], f.value));
@@ -531,8 +538,10 @@ function DefaultsView({ onSaved, onClose, onError }) {
     setErrors({});
     try {
       const done = await api('/defaults', { settings: Object.fromEntries(list.filter((f) => !FOLDER_FIELDS.includes(f.name)).map((f) => [f.name, values[f.name]])) });
+      // The page's own texts come with it: loaded again in the new language.
+      if (done.changed.includes('language')) { location.reload(); return; }
       load(await api('/defaults'));
-      setSaved(`Saved ${plural(done.changed.length, 'setting')}.`);
+      setSaved(trn('Saved {n} setting.', 'Saved {n} settings.', done.changed.length));
       onSaved();
       onError('');
     } catch (err) {
@@ -542,16 +551,17 @@ function DefaultsView({ onSaved, onClose, onError }) {
     setBusy(false);
   };
   return html`<section class="section">
-      <h2>Default settings</h2>
-      <p class="muted">Every run starts from these, on this page and with -y. What you change on a run's form lasts for that run and doesn't show here. Saved in <span class="mono">${data.path}</span>; only what differs from the built-in defaults is written there.</p>
-      ${data.overridden.length > 0 && html`<p class="note note-info">This start overrides ${data.overridden.join(', ')} from the command line or the environment, so those stay as they are until it ends.</p>`}
+      <h2>${tr('Default settings')}</h2>
+      <p class="muted">${tr("Every run starts from these, on this page and with -y. What you change on a run's form lasts for that run and doesn't show here. Saved in {file}; only what differs from the built-in defaults is written there.",
+        { file: html`<span class="mono">${data.path}</span>` })}</p>
+      ${data.overridden.length > 0 && html`<p class="note note-info">${tr('This start overrides {settings} from the command line or the environment, so those stay as they are until it ends.', { settings: data.overridden.join(', ') })}</p>`}
     </section>
     <${SettingsForm} schema=${data.schema} fields=${fields} values=${values} setValue=${setValue} hasTarget=${false}
       errors=${errors} prefix="d-" defaults=${true} />
     <section class="section start">
       <div class="row">
-        <button class="btn btn-primary" disabled=${busy || !dirty} onClick=${save}><${Icon} name="check" /> Save as defaults</button>
-        <button class="btn" onClick=${onClose}><${Icon} name="left" /> Back</button>
+        <button class="btn btn-primary" disabled=${busy || !dirty} onClick=${save}><${Icon} name="check" /> ${tr('Save as defaults')}</button>
+        <button class="btn" onClick=${onClose}><${Icon} name="left" /> ${tr('Back')}</button>
         ${saved && !dirty && html`<span class="muted small" role="status">${saved}</span>`}
       </div>
     </section>`;
@@ -563,12 +573,13 @@ function DefaultsView({ onSaved, onClose, onError }) {
 // folds its files away and keeps only what needs a look in view, so the end
 // of a long run is near its summary.
 const STAGE_ICONS = { images: 'image', gifs: 'layers', clips: 'film', video: 'film', verify: 'check' };
-const OUTCOME_LABELS = { converted: 'converted', skipped: 'skipped', cached: 'known from earlier runs', failed: 'failed',
-                         discarded: 'discarded (larger)', conflict: 'name conflict', dry: 'would be converted',
-                         finished: 'finished' };
+const OUTCOME_LABELS = { converted: tr('converted'), skipped: tr('skipped'), cached: tr('known from earlier runs'), failed: tr('failed'),
+                         discarded: tr('discarded (larger)'), conflict: tr('name conflict'), dry: tr('would be converted'),
+                         finished: tr('finished') };
 const SHOWN_MESSAGES = 5;
 const RUNNING_FILES = 6;
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const fileCount = (n) => trn('{n} file', '{n} files', n);
+const plannedCount = (n) => trn('{n} file that would be converted', '{n} files that would be converted', n);
 
 function FileList({ files }) {
   return html`<ul class="files">${files.map((f, i) => html`<li key=${i}
@@ -589,24 +600,25 @@ function Folded({ items, shown, more, render: draw }) {
 // at a time on the page: what a preview would convert, what a run left alone
 // and why. A stage still running is fetched again at its end.
 const GROUP_STEP = 500;
-const WHY = { existing: 'a file with the same picture is already there', small: 'smaller than the minimum size (min_size_mb)',
-              codec: 'already in an efficient format (source_codecs)', probe: 'a test encode predicted too little saving',
-              discarded: 'the result would be larger than the original', 'not-a-gif': 'not really a GIF',
-              unsupported: 'a variant the encoder can\'t read', 'taken-over': 'already in the right format',
-              'jxl-failed': 'JXL failed, and the WebP fallback already exists',
-              salvaged: 'salvaged from a damaged video', done: 'converted before', output: 'a converted video',
-              'not-selected': 'not a short clip: too long, with sound, or another codec',
-              'clip-long': 'too long for a short clip (clip_max_seconds)', 'clip-sound': 'has sound, which AVIF and WebP can\'t store',
-              'clip-long+sound': 'too long, and has sound', 'clip-codec': 'a codec the clip stage doesn\'t take',
-              'clip-codec+long': 'too long, and a codec it doesn\'t take', 'clip-codec+sound': 'has sound, and a codec it doesn\'t take',
-              still: 'nothing moves in it, so the WebP would be a still',
-              tracks: 'more than one video track, of which only one would be kept', 'clip-tracks': 'more than one video track',
-              'clip-codec+long+sound': 'too long, has sound, and a codec it doesn\'t take' };
+const showMore = (left) => tr('Show {n} more of the {left} left', { n: Math.min(GROUP_STEP, left), left });
+const WHY = { existing: tr('a file with the same picture is already there'), small: tr('smaller than the minimum size (min_size_mb)'),
+              codec: tr('already in an efficient format (source_codecs)'), probe: tr('a test encode predicted too little saving'),
+              discarded: tr('the result would be larger than the original'), 'not-a-gif': tr('not really a GIF'),
+              unsupported: tr("a variant the encoder can't read"), 'taken-over': tr('already in the right format'),
+              'jxl-failed': tr('JXL failed, and the WebP fallback already exists'),
+              salvaged: tr('salvaged from a damaged video'), done: tr('converted before'), output: tr('a converted video'),
+              'not-selected': tr('not a short clip: too long, with sound, or another codec'),
+              'clip-long': tr('too long for a short clip (clip_max_seconds)'), 'clip-sound': tr("has sound, which AVIF and WebP can't store"),
+              'clip-long+sound': tr('too long, and has sound'), 'clip-codec': tr("a codec the clip stage doesn't take"),
+              'clip-codec+long': tr("too long, and a codec it doesn't take"), 'clip-codec+sound': tr("has sound, and a codec it doesn't take"),
+              still: tr('nothing moves in it, so the WebP would be a still'),
+              tracks: tr('more than one video track, of which only one would be kept'), 'clip-tracks': tr('more than one video track'),
+              'clip-codec+long+sound': tr("too long, has sound, and a codec it doesn't take") };
 
 function whyText(which) {
   const [outcome, reason] = which.split(/:(.*)/s);
-  const text = WHY[reason || outcome] || reason || 'no reason given';
-  return outcome === 'cached' ? `${text} (known from an earlier run)` : text;
+  const text = WHY[reason || outcome] || reason || tr('no reason given');
+  return outcome === 'cached' ? tr('{reason} (known from an earlier run)', { reason: text }) : text;
 }
 
 function FileGroup({ stage, which, label }) {
@@ -625,22 +637,23 @@ function FileGroup({ stage, which, label }) {
   return html`<details class="planned" onToggle=${(e) => setOpen(e.target.open)}>
     <summary class="small">${label}</summary>
     ${failed && html`<p class="error">${failed}</p>`}
-    ${!failed && !files && html`<p class="small muted">Loading the list…</p>`}
+    ${!failed && !files && html`<p class="small muted">${tr('Loading the list…')}</p>`}
     ${files && html`<ul class="files">${files.slice(0, limit).map((f) => html`<li key=${f}><span class="path" title=${f}>${f}</span></li>`)}</ul>
-      ${files.length > limit && html`<button class="btn-link small" onClick=${() => setLimit(limit + GROUP_STEP)}>Show ${Math.min(GROUP_STEP, files.length - limit)} more of the ${files.length - limit} left</button>`}`}
+      ${files.length > limit && html`<button class="btn-link small" onClick=${() => setLimit(limit + GROUP_STEP)}>${showMore(files.length - limit)}</button>`}`}
   </details>`;
 }
 
 function Messages({ messages }) {
-  return html`<${Folded} items=${messages} shown=${SHOWN_MESSAGES} more=${(n) => `${plural(n, 'more message')}`}
+  return html`<${Folded} items=${messages} shown=${SHOWN_MESSAGES} more=${(n) => trn('{n} more message', '{n} more messages', n)}
     render=${(list) => list.map((m) => html`<p class=${'msg ' + m.level}><span class="tag">${m.tag}</span> ${m.text}</p>`)} />`;
 }
 
 function StageCard({ stage, encodes, messages, current }) {
   const running = stage.state === 'running';
   const pct = stage.total ? Math.min(100, Math.round(stage.done * 100 / stage.total)) : null;
-  const state = { waiting: 'waiting', running: 'running', done: stage.code === 0 ? 'done' : `ended with code ${stage.code}`,
-                  earlier: 'done in the interrupted run' }[stage.state];
+  const state = { waiting: tr('waiting'), running: tr('running'),
+                  done: stage.code === 0 ? tr('done') : tr('ended with code {code}', { code: stage.code }),
+                  earlier: tr('done in the interrupted run') }[stage.state];
   const old = stage.state === 'done' && !current;
   const files = stage.files || [];
   return html`<section class=${'section stage ' + stage.state + (stage.code ? ' bad' : '') + (old ? ' old' : '')}>
@@ -649,9 +662,9 @@ function StageCard({ stage, encodes, messages, current }) {
       ? html`<span class="spinner" aria-hidden="true"></span> ` : ''}${state}</span></div>
     ${running && stage.total !== null && html`<div class="bar" role="progressbar" aria-valuenow=${pct || 0}
       aria-valuemin="0" aria-valuemax="100"><div style=${`width:${pct || 0}%`}></div></div>
-      <p class="small muted">${stage.done} of ${plural(stage.total, 'file')}</p>`}
-    ${stage.state === 'done' && stage.done > 0 && html`<p class="small muted">${plural(stage.done, 'file')}${stage.elapsed >= 1
-      ? ` in ${duration(Math.round(stage.elapsed))}` : ''}</p>`}
+      <p class="small muted">${trn('{done} of {n} file', '{done} of {n} files', stage.total, { done: stage.done })}</p>`}
+    ${stage.state === 'done' && stage.done > 0 && html`<p class="small muted">${stage.elapsed >= 1
+      ? trn('{n} file in {time}', '{n} files in {time}', stage.done, { time: duration(Math.round(stage.elapsed)) }) : fileCount(stage.done)}</p>`}
     ${Object.keys(stage.outcomes).length > 0 && html`<p class="small">${Object.entries(stage.outcomes)
       .map(([k, n]) => `${n} ${OUTCOME_LABELS[k] || k}`).join(' · ')}</p>`}
     ${stage.before > 0 && html`<p class="small">${saving(stage.before, stage.after)}</p>`}
@@ -659,17 +672,17 @@ function StageCard({ stage, encodes, messages, current }) {
       <span class="mono small">#${e.idx}${e.total ? '/' + e.total : ''} ${e.encoder.toUpperCase()}</span>
       <span class="path small">${baseName(e.src)}</span>
       <div class="bar thin"><div style=${`width:${e.percent || 0}%`}></div></div>
-      <span class="small muted">${e.percent !== null ? Math.round(e.percent) + '%' : ''} ${e.speed || ''} ${e.eta !== null ? duration(e.eta) + ' left' : ''}</span>
+      <span class="small muted">${e.percent !== null ? Math.round(e.percent) + '%' : ''} ${e.speed || ''} ${e.eta !== null ? tr('{time} left', { time: duration(e.eta) }) : ''}</span>
     </div>`)}
     ${messages.length > 0 && html`<${Messages} messages=${messages} />`}
     ${Object.keys(stage.reasons || {}).length > 0 && html`<div class="reasons">
-      <p class="small muted">Why these files were left as they are:</p>
+      <p class="small muted">${tr('Why these files were left as they are:')}</p>
       ${Object.entries(stage.reasons).sort((a, b) => b[1] - a[1]).map(([which, n]) => html`<${FileGroup} key=${which} stage=${stage}
         which=${which} label=${`${n} – ${whyText(which)}`} />`)}</div>`}
-    ${stage.outcomes.dry > 0 && html`<${FileGroup} stage=${stage} which="dry" label=${`Show ${plural(stage.outcomes.dry, 'file')} that would be converted`} />`}
+    ${stage.outcomes.dry > 0 && html`<${FileGroup} stage=${stage} which="dry" label=${trn('Show {n} file that would be converted', 'Show {n} files that would be converted', stage.outcomes.dry)} />`}
     ${running && files.length > 0 && html`<${FileList} files=${files.slice(-RUNNING_FILES)} />`}
     ${!running && files.length > 0 && html`<details><summary class="small muted">${stage.listed > files.length
-      ? `Files: the last ${files.length} of ${stage.listed} (all are in the log)` : `Files (${files.length})`}</summary>
+      ? tr('Files: the last {n} of {total} (all are in the log)', { n: files.length, total: stage.listed }) : tr('Files ({n})', { n: files.length })}</summary>
       <${FileList} files=${files} /></details>`}
   </section>`;
 }
@@ -683,27 +696,27 @@ function Summary({ progress, code }) {
   const sum = (key) => progress.stages.reduce((n, s) => n + (s.outcomes[key] || 0), 0);
   const elapsed = progress.stages.reduce((n, s) => n + (s.elapsed || 0), 0);
   const dry = progress.dryRun;
-  const tiles = [[dry ? 'Would be converted' : 'Converted', dry ? sum('dry') : t.converted]];
+  const tiles = [[dry ? tr('Would be converted') : tr('Converted'), dry ? sum('dry') : t.converted]];
   if (t.before > 0) {
-    tiles.push([t.after <= t.before ? 'Space saved' : 'Space added', formatBytes(Math.abs(t.before - t.after)),
+    tiles.push([t.after <= t.before ? tr('Space saved') : tr('Space added'), formatBytes(Math.abs(t.before - t.after)),
                 saving(t.before, t.after)]);
   }
   const skipped = sum('skipped') + sum('cached');
-  tiles.push(['Skipped', skipped]);
-  if (sum('discarded')) tiles.push(['Kept: result larger', sum('discarded')]);
-  if (sum('conflict')) tiles.push(['Name conflicts', sum('conflict')]);
-  tiles.push(['Failed', t.failed]);
-  if (elapsed >= 1) tiles.push(['Time', duration(Math.round(elapsed))]);
+  tiles.push([tr('Skipped'), skipped]);
+  if (sum('discarded')) tiles.push([tr('Kept: result larger'), sum('discarded')]);
+  if (sum('conflict')) tiles.push([tr('Name conflicts'), sum('conflict')]);
+  tiles.push([tr('Failed'), t.failed]);
+  if (elapsed >= 1) tiles.push([tr('Time'), duration(Math.round(elapsed))]);
   return html`<section class="section">
-    <h2><span class="dot"><${Icon} name="flag" size=${14} /></span>${dry ? 'Summary – preview' : code === 130 ? 'Summary – until it was stopped' : 'Summary'}</h2>
+    <h2><span class="dot"><${Icon} name="flag" size=${14} /></span>${dry ? tr('Summary – preview') : code === 130 ? tr('Summary – until it was stopped') : tr('Summary')}</h2>
     <dl class="tiles">${tiles.map(([label, value, sub]) => html`<div class="tile" key=${label}><dt>${label}</dt><dd>${value}</dd>
       ${sub && html`<dd class="sub">${sub}</dd>`}</div>`)}</dl>
-    ${sum('cached') > 0 && html`<p class="small muted">${plural(sum('cached'), 'file')} of the skipped ${sum('cached') === 1
-      ? 'was' : 'were'} handled by earlier runs.</p>`}
-    ${skipped + sum('discarded') > 0 && html`<p class="small muted">Each stage above says why files were left as they are.</p>`}
-    ${t.failed > 0 && html`<p class="small muted">The originals of the failed files are kept; the log tab says why.</p>`}
-    ${dry && html`<p class="small muted">Nothing was written or deleted.</p>`}
-    ${dry && progress.stages.filter((s) => s.outcomes.dry > 0).map((s) => html`<${FileGroup} key=${s.stage} stage=${s} which="dry" label=${`${s.title}: ${plural(s.outcomes.dry, 'file')} that would be converted`} />`)}
+    ${sum('cached') > 0 && html`<p class="small muted">${trn('{n} file of the skipped was handled by earlier runs.',
+      '{n} files of the skipped were handled by earlier runs.', sum('cached'))}</p>`}
+    ${skipped + sum('discarded') > 0 && html`<p class="small muted">${tr('Each stage above says why files were left as they are.')}</p>`}
+    ${t.failed > 0 && html`<p class="small muted">${tr('The originals of the failed files are kept; the log tab says why.')}</p>`}
+    ${dry && html`<p class="small muted">${tr('Nothing was written or deleted.')}</p>`}
+    ${dry && progress.stages.filter((s) => s.outcomes.dry > 0).map((s) => html`<${FileGroup} key=${s.stage} stage=${s} which="dry" label=${`${s.title}: ${plannedCount(s.outcomes.dry)}`} />`)}
   </section>`;
 }
 
@@ -731,11 +744,10 @@ function RunView({ state, log, tab }) {
   const running = state.phase === 'running';
   const early = p.messages.filter((m) => !m.stage);
   return html`
-    ${p.dryRun && html`<p class="note note-info">Preview only: nothing is written or deleted.</p>`}
-    ${running && state.background && html`<p class="note note-info">Keeps running when you close this tab. A desktop
-      notification says when it is done; its "Open" button brings this page back.</p>`}
+    ${p.dryRun && html`<p class="note note-info">${tr('Preview only: nothing is written or deleted.')}</p>`}
+    ${running && state.background && html`<p class="note note-info">${tr('Keeps running when you close this tab. A desktop notification says when it is done; its “Open” button brings this page back.')}</p>`}
     ${tab === 'log' ? html`<${LogView} lines=${log.lines} partial=${log.partial} />` : html`
-      ${early.length > 0 && html`<section class="section"><h2>Before the stages</h2><${Messages} messages=${early} /></section>`}
+      ${early.length > 0 && html`<section class="section"><h2>${tr('Before the stages')}</h2><${Messages} messages=${early} /></section>`}
       ${p.stages.map((s) => html`<${StageCard} key=${s.stage} stage=${s} current=${s.stage === p.current && running}
         encodes=${s.stage === 'video' ? p.encodes : []} messages=${p.messages.filter((m) => m.stage === s.stage)} />`)}
       ${state.phase === 'finished' && ran(p) && html`<${Summary} progress=${p} code=${state.code} />`}`}`;
@@ -743,7 +755,8 @@ function RunView({ state, log, tab }) {
 
 // The workflow in the top bar: the settings, the stages, the summary, as
 // keepbest's. The form doesn't know the run's stages yet: all of them.
-const STAGES = [['images', 'Images'], ['gifs', 'GIFs'], ['clips', 'Short clips'], ['video', 'Videos']];
+const STAGES = [['images', tr('Images')], ['gifs', tr('GIFs')], ['clips', tr('Short clips')], ['video', tr('Videos')]];
+const STAGE_NAMES = Object.fromEntries(STAGES);
 
 function Steps({ state }) {
   const p = state.progress;
@@ -751,34 +764,35 @@ function Steps({ state }) {
   const setup = state.phase === 'setup' || !p;
   const stages = setup ? STAGES.map(([id, title]) => [id, title, ''])
     : p.stages.map((s) => [s.stage, s.title, s.state === 'running' && !finished ? 'now' : s.state === 'done' || s.state === 'earlier' ? 'done' : '']);
-  const steps = [['settings', 'Settings', setup ? 'now' : 'done'], ...stages, ['summary', 'Summary', finished ? 'now' : '']];
-  return html`<ol class="steps" aria-label="Workflow">${steps.map(([id, name, cls]) => html`<li key=${id}
+  const steps = [['settings', tr('Settings'), setup ? 'now' : 'done'], ...stages, ['summary', tr('Summary'), finished ? 'now' : '']];
+  return html`<ol class="steps" aria-label=${tr('Workflow')}>${steps.map(([id, name, cls]) => html`<li key=${id}
     class=${'step ' + cls} aria-current=${cls === 'now' ? 'step' : undefined}><span class="step-go">
     <span class="dot"><${StepIcon} name=${cls === 'done' ? 'check' : id === 'settings' ? 'settings' : id === 'summary' ? 'flag' : STAGE_ICONS[id] || 'right'} /></span>
     <span class="step-name">${name}</span></span></li>`)}</ol>`;
 }
 
-const ENDINGS = { 0: 'The run has finished.', 1: 'The run could not start.', 2: 'A setting was not valid.',
-                  3: 'The run has finished, but some files failed; their originals are kept.',
-                  130: 'The run was stopped. Its progress is saved: the next start offers to resume it.',
-                  255: 'The run stopped: an encoder vanished.' };
+const ENDINGS = { 0: tr('The run has finished.'), 1: tr('The run could not start.'), 2: tr('A setting was not valid.'),
+                  3: tr('The run has finished, but some files failed; their originals are kept.'),
+                  130: tr('The run was stopped. Its progress is saved: the next start offers to resume it.'),
+                  255: tr('The run stopped: an encoder vanished.') };
 
 // After a preview the next step is usually the same run for real, with what
 // the preview ran with; the form holds those values too, to change them first.
 function Finished({ state, onAgain, onClose, onReal, onBack }) {
   const real = state.realRun;
-  const leave = state.returnUrl ? `Back to ${state.returnName}` : 'Close';
+  const leave = state.returnUrl ? tr('Back to {name}', { name: state.returnName }) : tr('Close');
   return html`<section class="section finished status">
     <img class="status-icon" src="/static/icon.svg" alt="" />
-    <h1>${real ? 'The preview has finished.' : ENDINGS[state.code] || `The run ended with code ${state.code}.`}</h1>
-    ${real && html`<p class="muted">Nothing was changed. A real run uses the same settings and folders${
-      real.target ? `: the results go to ${real.target}` : ''}. ${real.deletes
-      ? 'Originals go to the trash once their result is verified.' : 'The originals are kept.'}</p>`}
-    ${!real && state.returnUrl && ran(state.progress) && html`<p class="muted">${state.returnName} shows these results next to its own.</p>`}
+    <h1>${real ? tr('The preview has finished.') : ENDINGS[state.code] || tr('The run ended with code {code}.', { code: state.code })}</h1>
+    ${real && html`<p class="muted">${real.target
+      ? tr('Nothing was changed. A real run uses the same settings and folders: the results go to {folder}.', { folder: real.target })
+      : tr('Nothing was changed. A real run uses the same settings and folders.')} ${real.deletes
+      ? tr('Originals go to the trash once their result is verified.') : tr('The originals are kept.')}</p>`}
+    ${!real && state.returnUrl && ran(state.progress) && html`<p class="muted">${tr('{name} shows these results next to its own.', { name: state.returnName })}</p>`}
     <div class="row">
-      ${real && html`<button class="btn btn-primary" onClick=${onReal}><${Icon} name="check" /> Run it for real</button>
-        <button class="btn" onClick=${onBack}><${Icon} name="settings" /> Change settings or folder</button>`}
-      ${!real && !state.returnUrl && html`<button class="btn" onClick=${onAgain}><${Icon} name="folder" /> Process another folder</button>`}
+      ${real && html`<button class="btn btn-primary" onClick=${onReal}><${Icon} name="check" /> ${tr('Run it for real')}</button>
+        <button class="btn" onClick=${onBack}><${Icon} name="settings" /> ${tr('Change settings or folder')}</button>`}
+      ${!real && !state.returnUrl && html`<button class="btn" onClick=${onAgain}><${Icon} name="folder" /> ${tr('Process another folder')}</button>`}
       ${onClose && html`<button class=${'btn' + (real ? '' : ' btn-primary')} onClick=${onClose}><${Icon} name=${state.returnUrl ? 'left' : 'check'} /> ${leave}</button>`}
     </div>
   </section>`;
@@ -800,13 +814,14 @@ function TrashView({ onClose, onError, busyRun }) {
   });
   const act = async (what) => {
     const ids = [...chosen];
-    if (what === 'delete' && !confirm(`Delete ${plural(ids.length, 'file')} for good? They can't be brought back.`)) return;
+    if (what === 'delete' && !confirm(trn("Delete {n} file for good? It can't be brought back.", "Delete {n} files for good? They can't be brought back.", ids.length))) return;
     setBusy(true);
     try {
       const r = await api(`/trash/${what}`, { ids });
       setData(r);
       setChosen(new Set());
-      setNote([what === 'restore' ? `${plural(r.count, 'file')} restored.` : `${plural(r.count, 'file')} deleted for good.`,
+      setNote([what === 'restore' ? trn('{n} file restored.', '{n} files restored.', r.count)
+               : trn('{n} file deleted for good.', '{n} files deleted for good.', r.count),
                ...r.problems].join(' '));
     } catch (err) { onError(err.message); }
     setBusy(false);
@@ -814,27 +829,28 @@ function TrashView({ onClose, onError, busyRun }) {
   const entries = data ? data.entries : [];
   const all = entries.length > 0 && chosen.size === entries.length;
   return html`<section class="stack">
-    <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> Back</button></div>
-    <h1>Trash</h1>
-    <p class="muted">Files media-optimizer and keepbest moved to the trash from ${data ? data.root : 'this folder'}.
-      ${data && data.recycleBin ? 'Those in the NAS\'s recycle bin are listed too.'
-        : 'The NAS\'s own recycle bin doesn\'t hold them: restore them here, or delete them for good.'}</p>
+    <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> ${tr('Back')}</button></div>
+    <h1>${tr('Trash')}</h1>
+    <p class="muted">${data ? tr('Files media-optimizer and keepbest moved to the trash from {folder}.', { folder: data.root })
+      : tr('Files media-optimizer and keepbest moved to the trash from this folder.')}${' '}
+      ${data && data.recycleBin ? tr("Those in the NAS's recycle bin are listed too.")
+        : tr("The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good.")}</p>
     ${data && (data.days
-      ? html`<p class="note note-info"><strong>Automatic clean-up is on:</strong> media-optimizer deletes files for good after ${data.days === 1 ? 'a day' : `${data.days} days`} in the trash.</p>`
-      : html`<p class="note note-gray"><strong>Automatic clean-up is off:</strong> media-optimizer deletes nothing here by itself. The option <code>--trash-days</code> switches it on.</p>`)}
-    ${data && data.recycleBin && html`<p class="note note-gray">The NAS empties its recycle bin itself, as set there.</p>`}
-    ${busyRun && html`<p class="note note-warn">A run is going on: change the trash when it has finished.</p>`}
+      ? html`<p class="note note-info"><strong>${tr('Automatic clean-up is on:')}</strong> ${trn('media-optimizer deletes files for good after a day in the trash.', 'media-optimizer deletes files for good after {n} days in the trash.', data.days)}</p>`
+      : html`<p class="note note-gray"><strong>${tr('Automatic clean-up is off:')}</strong> ${tr('media-optimizer deletes nothing here by itself. The option {option} switches it on.', { option: html`<code>--trash-days</code>` })}</p>`)}
+    ${data && data.recycleBin && html`<p class="note note-gray">${tr('The NAS empties its recycle bin itself, as set there.')}</p>`}
+    ${busyRun && html`<p class="note note-warn">${tr('A run is going on: change the trash when it has finished.')}</p>`}
     ${note && html`<p class="note note-info">${note}</p>`}
-    ${!data ? html`<p class="muted">Looking in the trash…</p>` : entries.length === 0 ? html`<p class="muted">The trash is empty.</p>` : html`
+    ${!data ? html`<p class="muted">${tr('Looking in the trash…')}</p>` : entries.length === 0 ? html`<p class="muted">${tr('The trash is empty.')}</p>` : html`
       <div class="row">
-        <label><input type="checkbox" checked=${all} onChange=${() => setChosen(all ? new Set() : new Set(entries.map((e) => e.id)))} /> All (${entries.length})</label>
-        <button class="btn btn-primary" disabled=${busy || busyRun || !chosen.size} onClick=${() => act('restore')}><${Icon} name="undo" /> Restore</button>
-        <button class="btn btn-danger" disabled=${busy || busyRun || !chosen.size} onClick=${() => act('delete')}><${Icon} name="trash" /> Delete for good</button>
+        <label><input type="checkbox" checked=${all} onChange=${() => setChosen(all ? new Set() : new Set(entries.map((e) => e.id)))} /> ${tr('All ({n})', { n: entries.length })}</label>
+        <button class="btn btn-primary" disabled=${busy || busyRun || !chosen.size} onClick=${() => act('restore')}><${Icon} name="undo" /> ${tr('Restore')}</button>
+        <button class="btn btn-danger" disabled=${busy || busyRun || !chosen.size} onClick=${() => act('delete')}><${Icon} name="trash" /> ${tr('Delete for good')}</button>
       </div>
       <div class="card">${entries.map((e) => html`<label class="list-row" key=${e.id}>
         <input type="checkbox" checked=${chosen.has(e.id)} onChange=${() => toggle(e.id)} />
         <span class="grow"><span class="mono">${e.path}</span><br />
-          <span class="small muted">${e.deleted.replace('T', ' ')}${e.folder ? ' · a folder' : ` · ${formatBytes(e.size)}`}</span></span>
+          <span class="small muted">${e.deleted.replace('T', ' ')}${e.folder ? ` · ${tr('a folder')}` : ` · ${formatBytes(e.size)}`}</span></span>
       </label>`)}</div>`}
   </section>`;
 }
@@ -855,27 +871,27 @@ function UpdateNotice({ update, onError }) {
   };
   if (state === 'installing' || state === 'restarting') {
     return html`<div class="update" role="status">${state === 'installing'
-      ? `Installing media-optimizer ${version}; this takes a minute or two, then it starts again.`
-      : `media-optimizer ${version} is installed and starts again…`}</div>`;
+      ? tr('Installing media-optimizer {version}; this takes a minute or two, then it starts again.', { version })
+      : tr('media-optimizer {version} is installed and starts again…', { version })}</div>`;
   }
   const failed = state === 'failed';
-  const where = 'Possible when no run is going on';
+  const where = tr('Possible when no run is going on');
   return html`<div class="update" role="status">
     <div class="row">
       ${failed
-        ? html`<span class="update-bad">The update to media-optimizer ${version} didn't work (exit code ${update.code}).</span>`
-        : html`<span><b>media-optimizer ${version} is available</b> <span class="muted">(this is ${update.current})</span></span>`}
+        ? html`<span class="update-bad">${tr("The update to media-optimizer {version} didn't work (exit code {code}).", { version, code: update.code })}</span>`
+        : html`<span><b>${tr('media-optimizer {version} is available', { version })}</b> <span class="muted">${tr('(this is {version})', { version: update.current })}</span></span>`}
       ${update.installable && html`<button class="btn btn-small" disabled=${!update.ready || sending}
-        title=${update.ready ? 'Install it with pipx, then media-optimizer starts again here' : where}
-        onClick=${install}><${Icon} name="down" size=${14} /> ${failed ? 'Try again' : 'Update'}</button>`}
-      <a class="small" href=${update.notes} target="_blank" rel="noopener noreferrer">What's new <${Icon} name="link" size=${13} /></a>
-      ${!failed && html`<button class="btn btn-small" onClick=${() => setHidden(true)}>Not now</button>`}
-      ${update.installable && !update.ready && html`<span class="small muted">Update: when the run has finished</span>`}
+        title=${update.ready ? tr('Install it with pipx, then media-optimizer starts again here') : where}
+        onClick=${install}><${Icon} name="down" size=${14} /> ${failed ? tr('Try again') : tr('Update')}</button>`}
+      <a class="small" href=${update.notes} target="_blank" rel="noopener noreferrer">${tr("What's new")} <${Icon} name="link" size=${13} /></a>
+      ${!failed && html`<button class="btn btn-small" onClick=${() => setHidden(true)}>${tr('Not now')}</button>`}
+      ${update.installable && !update.ready && html`<span class="small muted">${tr('Update: when the run has finished')}</span>`}
     </div>
     ${failed && html`<pre class="update-command mono">${update.output}</pre>
-      <p class="small muted">All of pipx's output is in update.log in the state folder.</p>`}
+      <p class="small muted">${tr("All of pipx's output is in update.log in the state folder.")}</p>`}
     <details class="small" open=${failed}>
-      <summary>${update.installable ? 'The command, to run it in a terminal' : 'How to update'}</summary>
+      <summary>${update.installable ? tr('The command, to run it in a terminal') : tr('How to update')}</summary>
       <pre class="update-command mono">${update.command}</pre>
     </details>
   </div>`;
@@ -992,7 +1008,7 @@ function App() {
   useEffect(follow);
 
   const stop = async () => {
-    if (!confirm('Stop the run? Its progress is saved; the next start offers to resume it.')) return;
+    if (!confirm(tr('Stop the run? Its progress is saved; the next start offers to resume it.'))) return;
     try { await api('/stop', {}); } catch (err) { setError(err.message); }
   };
   const keepRunning = async () => {
@@ -1013,7 +1029,7 @@ function App() {
     location.replace('/');
   };
 
-  if (!state) return html`<main><p class="muted">Connecting…</p></main>`;
+  if (!state) return html`<main><p class="muted">${tr('Connecting…')}</p></main>`;
   const running = phase === 'running';
   const server = state.server;
   // A server ends only when another program's page (keepbest) opened it: its "Back to".
@@ -1026,23 +1042,23 @@ function App() {
       <${Steps} state=${state} />
       <div class="topbar-end">
         ${phase !== 'setup' && state.progress && html`<div class="segmented" role="tablist">
-          <button role="tab" aria-selected=${tab === 'progress'} class=${tab === 'progress' ? 'on' : ''} title="Progress" aria-label="Progress"
+          <button role="tab" aria-selected=${tab === 'progress'} class=${tab === 'progress' ? 'on' : ''} title=${tr('Progress')} aria-label=${tr('Progress')}
             onClick=${() => setTab('progress')}><${Icon} name="layers" /></button>
-          <button role="tab" aria-selected=${tab === 'log'} class=${tab === 'log' ? 'on' : ''} title="Log" aria-label="Log"
+          <button role="tab" aria-selected=${tab === 'log'} class=${tab === 'log' ? 'on' : ''} title=${tr('Log')} aria-label=${tr('Log')}
             onClick=${() => setTab('log')}><${Icon} name="list" /></button>
         </div>`}
-        ${server && !running && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title="What went to the trash"
-          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">Trash</span></button>`}
-        ${running && !background && html`<button class="btn" disabled=${state.stopping} title="Keep running in the background"
-          onClick=${keepRunning}><${Icon} name="down" /><span class="btn-text">In the background</span></button>`}
-        ${running && html`<button class="btn btn-danger" disabled=${state.stopping} title="Stop the run" onClick=${stop}>
-          <${Icon} name="stop" /><span class="btn-text">${state.stopping ? 'Stopping…' : 'Stop'}</span></button>`}
-        ${phase === 'setup' && !editing && html`<button class="btn" title="Change what every run starts from" onClick=${() => setEditing(true)}>
-          <${Icon} name="settings" /><span class="btn-text">Defaults</span></button>`}
-        ${phase === 'setup' && canClose && html`<button class="btn" title=${state.returnUrl ? `Back to ${state.returnName}` : 'Close media-optimizer'} onClick=${close}>
-          <${Icon} name=${state.returnUrl ? 'left' : 'power'} /><span class="btn-text">${state.returnUrl ? `Back to ${state.returnName}` : 'Close'}</span></button>`}
-        ${server && server.logout && html`<button class="btn" title="Log out of media-optimizer" onClick=${logout}>
-          <${Icon} name="power" /><span class="btn-text">Log Out</span></button>`}
+        ${server && !running && html`<button class=${'btn' + (trashing ? ' btn-on' : '')} title=${tr('What went to the trash')}
+          onClick=${() => setTrashing(!trashing)}><${Icon} name="trash" /><span class="btn-text">${tr('Trash')}</span></button>`}
+        ${running && !background && html`<button class="btn" disabled=${state.stopping} title=${tr('Keep running in the background')}
+          onClick=${keepRunning}><${Icon} name="down" /><span class="btn-text">${tr('In the background')}</span></button>`}
+        ${running && html`<button class="btn btn-danger" disabled=${state.stopping} title=${tr('Stop the run')} onClick=${stop}>
+          <${Icon} name="stop" /><span class="btn-text">${state.stopping ? tr('Stopping…') : tr('Stop')}</span></button>`}
+        ${phase === 'setup' && !editing && html`<button class="btn" title=${tr('Change what every run starts from')} onClick=${() => setEditing(true)}>
+          <${Icon} name="settings" /><span class="btn-text">${tr('Defaults')}</span></button>`}
+        ${phase === 'setup' && canClose && html`<button class="btn" title=${state.returnUrl ? tr('Back to {name}', { name: state.returnName }) : tr('Close media-optimizer')} onClick=${close}>
+          <${Icon} name=${state.returnUrl ? 'left' : 'power'} /><span class="btn-text">${state.returnUrl ? tr('Back to {name}', { name: state.returnName }) : tr('Close')}</span></button>`}
+        ${server && server.logout && html`<button class="btn" title=${tr('Log out of media-optimizer')} onClick=${logout}>
+          <${Icon} name="power" /><span class="btn-text">${tr('Log Out')}</span></button>`}
       </div>
     </header>
     <${UpdateNotice} update=${state.update} onError=${setError} /></div>
@@ -1052,7 +1068,7 @@ function App() {
       ${phase === 'setup' && editing && html`<${DefaultsView} onClose=${() => setEditing(false)} onError=${setError}
         onSaved=${() => loadSetup().then(() => setFormRun((n) => n + 1))} />`}
       ${phase === 'setup' && (setup ? html`<div class="form" hidden=${editing}><${SetupView} key=${setup.folder.source + '|' + setup.folder.target + '|' + formRun}
-        setup=${setup} onSetup=${setSetup} onError=${setError} /></div>` : html`<p class="muted" hidden=${editing}>Looking at the folder…</p>`)}
+        setup=${setup} onSetup=${setSetup} onError=${setError} /></div>` : html`<p class="muted" hidden=${editing}>${tr('Looking at the folder…')}</p>`)}
       ${phase !== 'setup' && state.progress && html`<${RunView} state=${state} log=${log} tab=${tab} />`}
       ${phase === 'finished' && html`<${Finished} state=${state} onAgain=${again} onClose=${canClose ? close : null} onReal=${real} onBack=${back} />`}
       </div>
@@ -1060,8 +1076,8 @@ function App() {
     ${error && !closed && html`<div class="toasts"><div class="toast toast-error" role="alert"><span>${error}</span></div></div>`}
     <div class="overlay" hidden=${!closed}><div class="card status">
       <img class="status-icon" src="/static/icon.svg" alt="" />
-      <h1>media-optimizer has ended</h1>
-      <p class="muted">You can close this tab.</p>
+      <h1>${tr('media-optimizer has ended')}</h1>
+      <p class="muted">${tr('You can close this tab.')}</p>
     </div></div>
   `;
 }

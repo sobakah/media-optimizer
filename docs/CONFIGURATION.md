@@ -22,6 +22,14 @@ Where a value comes from, the first one found wins:
 4. the config file
 5. the default
 
+## Language
+
+The page and the messages in the terminal follow the system's language, in English or German. `language` chooses one instead: `en` or `de`.
+
+- On the page, the setting is under **Defaults**. In server mode, each browser gets its own language unless the setting names one.
+- `MO_LANGUAGE=en` gives English for one run, for example for a script that reads the terminal's output.
+- `--help`, the log, the file journal and the exit codes are the same in every language.
+
 ## Settings that follow the mode
 
 `delete_original` and `rename_inplace` are `null` unless you set them. With a target folder they are off, in place they are on. Any value you give, anywhere, counts instead.

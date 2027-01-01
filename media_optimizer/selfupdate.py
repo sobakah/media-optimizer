@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import NAME, PROJECT_URL, __version__, state_dir
+from .i18n import tr
 
 REPO = PROJECT_URL
 # Another repository to ask (a local one in the tests, so they never reach GitHub).
@@ -177,7 +178,7 @@ def install(commands: list[list[str]], log: Path | None, timeout: float = 900) -
                                timeout=timeout, env=_git_env(), start_new_session=True)
         except subprocess.TimeoutExpired:
             code = 124
-            out.append(f"stopped after {timeout:.0f} seconds")
+            out.append(tr("stopped after {n} seconds", n=f"{timeout:.0f}"))
         except OSError as exc:
             code = 127
             out.append(str(exc))
