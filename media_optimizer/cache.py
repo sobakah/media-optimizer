@@ -80,17 +80,33 @@ def canonical(path: Path | str) -> str:
     return os.path.join(real, name)
 
 
-def fingerprint(settings, names: tuple[str, ...], optional: tuple[str, ...] = ()) -> str:
-    """Short hash of the settings a stage's results depend on. ``optional``
-    names count only when they differ from their default: settings added to
-    a stage's list later, so that the caches of everyone who never changed
-    them stay valid."""
+def fingerprints(settings, names: tuple[str, ...], optional: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """Short hash of the settings a stage's results depend on, then an older
+    one that stays valid, if there is one. ``optional`` names count only when
+    they differ from their default: settings added to a stage's list later, so
+    that the caches of everyone who never changed them stay valid.
+
+    x265's ``asm`` only picks the processor's instructions, the video is the
+    same: it doesn't count, or two computers with one folder would each check
+    the other's videos again. Up to 1.2.1 it did count: the second hash."""
     defaults = type(settings)()
     values = {n: _as_default_type(getattr(settings, n), getattr(defaults, n)) for n in names}
     values.update({n: _as_default_type(getattr(settings, n), getattr(defaults, n))
                    for n in optional if getattr(settings, n) != getattr(defaults, n)})
-    data = json.dumps(values, sort_keys=True)
-    return hashlib.sha1(data.encode()).hexdigest()[:10]
+    former = _hash(values)
+    if "cpu_x265_params" in values:
+        values["cpu_x265_params"] = ":".join(p for p in str(values["cpu_x265_params"]).split(":")
+                                             if p.partition("=")[0].strip() not in ("asm", "no-asm"))
+    return tuple(dict.fromkeys((_hash(values), former)))
+
+
+def _hash(values: dict) -> str:
+    return hashlib.sha1(json.dumps(values, sort_keys=True).encode()).hexdigest()[:10]
+
+
+def fingerprint(settings, names: tuple[str, ...], optional: tuple[str, ...] = ()) -> str:
+    """The one new entries get (fingerprints)."""
+    return fingerprints(settings, names, optional)[0]
 
 
 def _as_default_type(value, default):
@@ -209,16 +225,18 @@ class Entry:
 class StageCache:
     """read_only: only looked at (the browser page's folder picker): never
     compacted or written, no messages. record False (cache_write): read as
-    usual, but this run's outcomes stay in memory, for this run only."""
+    usual, but this run's outcomes stay in memory, for this run only.
+    formerly: older fingerprints of the same settings, whose entries count too."""
 
     def __init__(self, path: Path, *, enabled: bool, dry_run: bool, fingerprint: str, read_only: bool = False,
-                 record: bool = True):
+                 record: bool = True, formerly: tuple[str, ...] = ()):
         self.path = path
         self.enabled = enabled
         self.read_only = read_only
         self.record = record
         self.dry_run = dry_run or read_only
         self.fp = fingerprint
+        self.valid = (ANY, fingerprint, *formerly)
         self.entries: dict[str, Entry] = {}
         self.legacy: set[str] | None = None      # old format, used as before
         self._elsewhere: list[tuple[str, Entry]] = []   # gone or left out: for relocate
@@ -373,15 +391,15 @@ class StageCache:
     def _pick(self, found: list[Entry]) -> Entry | None:
         """The entry a moved file takes: one for this stage's settings if
         there is one; none when copies of it ended differently."""
-        fitting = [e for e in found if e.fingerprint in (ANY, self.fp)] or found
+        fitting = [e for e in found if e.fingerprint in self.valid] or found
         if len({e.outcome for e in fitting}) != 1:
             return None
         return fitting[-1]
 
     # --- use -------------------------------------------------------------------------
-    def lookup(self, path: Path, fingerprint: str | None = None) -> str | None:
+    def lookup(self, path: Path, prints: tuple[str, ...] | None = None) -> str | None:
         """The cached outcome, or None when the file needs handling.
-        fingerprint: of other settings than the stage's own (the page's form)."""
+        prints: of other settings than the stage's own (the page's form)."""
         if not self.enabled:
             return None
         key = canonical(path)
@@ -397,7 +415,7 @@ class StageCache:
         st = _stat(key)
         if st is None or st != (entry.size, entry.mtime):
             return None
-        if entry.fingerprint not in (ANY, fingerprint or self.fp):
+        if entry.fingerprint not in (self.valid if prints is None else (ANY, *prints)):
             return None
         with self._lock:
             self.hits += 1

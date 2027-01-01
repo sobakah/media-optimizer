@@ -560,6 +560,49 @@ def test_gpu_settings_count_for_the_cache_only_when_changed():
     assert cache.fingerprint(s, video.CACHE_SETTINGS, video.CACHE_SETTINGS_OPTIONAL) != plain
 
 
+def test_x265_asm_does_not_count_for_the_cache():
+    """asm only changes the speed. It counted: the desktop with asm=avx512 and the
+    NAS without it checked each other's videos again in the folder they share."""
+    from media_optimizer import cache
+    from media_optimizer.stages import video
+
+    def prints(params):
+        return cache.fingerprints(Settings(cpu_x265_params=params), video.CACHE_SETTINGS, video.CACHE_SETTINGS_OPTIONAL)
+    plain = prints("aq-mode=3:no-sao=1")
+    assert plain == ("682c779ada",), "the hash 1.2.1 wrote: existing caches stay valid"
+    for params in ("asm=avx512:aq-mode=3:no-sao=1", "aq-mode=3:asm=avx2,fma3:no-sao=1", "aq-mode=3:no-sao=1:no-asm=1"):
+        assert prints(params)[0] == plain[0], params
+    assert prints("asm=avx512:aq-mode=3:no-sao=1")[1:] == ("1ef631e254",), "what 1.2.1 wrote with asm"
+    for params in ("aq-mode=2:no-sao=1", "asm=avx512:aq-mode=3", ""):
+        assert plain[0] not in prints(params), params
+
+
+def test_videos_are_not_checked_again_with_another_asm(folder, run_cli):
+    d = folder("asm", "l.mp4=long.mp4")
+    args = ["video", d, *FAST, "--crf", "1"]                     # larger than the source: discarded
+    first = run_cli(*args, "--x265-params", "aq-mode=3:no-sao=1")
+    assert "Cache (this scan):    0" in first, first
+    again = run_cli(*args, "--x265-params", "asm=avx2:aq-mode=3:no-sao=1")
+    assert "Cache (this scan):    1" in again, again
+    other = run_cli(*args, "--x265-params", "aq-mode=2:no-sao=1")
+    assert "Cache (this scan):    0" in other, other
+
+
+def test_entries_written_with_asm_stay_valid(tmp_path):
+    from media_optimizer import cache
+    from media_optimizer.stages import video
+    f = tmp_path / "a.mp4"
+    f.write_bytes(b"x")
+    st = f.stat()
+    current, former = cache.fingerprints(Settings(cpu_x265_params="asm=avx512:aq-mode=3"), video.CACHE_SETTINGS)
+    c = tmp_path / cache.VIDEO_CACHE
+    c.write_text(f"{cache.HEADER}\n{st.st_size}\t{st.st_mtime_ns}\t{former}\tlarger\t{f}\n")
+    sc = cache.StageCache(c, enabled=True, dry_run=False, fingerprint=current, formerly=(former,))
+    sc.load()
+    assert sc.lookup(f) == "larger" and sc.lookup(f, (current, former)) == "larger"
+    assert sc.lookup(f, (current,)) is None
+
+
 def test_from_list_leaves_the_settings_alone(folder, tmp_path):
     from media_optimizer.stages.base import Context
     from media_optimizer.stages.video import VideoStage

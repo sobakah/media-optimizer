@@ -359,7 +359,8 @@ Breaking any of these has caused data loss or silent corruption before.
   `BatchStage._guarded` looks entries up before `handle` and records them after it, only for
   outcomes that leave no output to find next time. Old-format video caches are converted under the
   run lock (`convert_legacy_caches`). `cache.fingerprint` counts a number in its default's type
-  (the page and the environment give 22.0 for 22). Paths are compared with symlinks resolved
+  (the page and the environment give 22.0 for 22) and leaves out x265's `asm`, which only changes the speed;
+  hashes written with it (up to 1.2.1) stay valid (`cache.fingerprints`). Paths are compared with symlinks resolved
   (`cache.canonical`). The page's folder tree reads the caches with `folders.CacheView`
   (`StageCache(read_only=True)`, never compacted or written); a new stage cache belongs there too.
   Entries follow moved files (`StageCache.relocate`, after `load` and `merge_subfolders`, before

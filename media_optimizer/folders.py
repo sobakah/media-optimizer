@@ -83,7 +83,7 @@ class CacheView:
         """(images, videos) per folder that the stages would skip with *settings*."""
         from . import cache
 
-        prints = {name: cache.fingerprint(settings, keys, optional) for name, keys, optional, _ in self._stages}
+        prints = {name: cache.fingerprints(settings, keys, optional) for name, keys, optional, _ in self._stages}
         skipped: dict[str, tuple[int, int]] = {}
         for rel, path, is_video in self.found:
             name, _, _, stage = self._stage_for(path, is_video)

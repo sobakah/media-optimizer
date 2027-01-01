@@ -77,7 +77,7 @@ Every run adds its settings, a line per converted, failed or discarded file, and
 
 ## Hardware
 
-- `asm=avx512` in `cpu_x265_params` makes CPU encodes faster on processors with full AVX-512, such as Zen 5. Leave it out on Zen 4 and on Intel processors that slow down for it.
+- `asm=avx512` in `cpu_x265_params` makes CPU encodes faster on processors with full AVX-512, such as Zen 5. Leave it out on Zen 4 and on Intel processors that slow down for it. The videos come out the same either way, so the video cache is valid with and without it.
 - Leave `cjxl_threads` at 1: every parallel `cjxl` would otherwise start a thread per core.
 - `gpu-selftest` shows which graphics card settings work, see [When the graphics card fails](CONVERTING.md#when-the-graphics-card-fails).
 

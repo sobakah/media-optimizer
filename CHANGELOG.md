@@ -14,6 +14,12 @@ All notable changes to media-optimizer are documented here. The format follows
   trash for more than 30 days are deleted for good. Without the option nothing is, as before. The Trash
   view says whether it is on.
 
+### Fixed
+
+- **Videos aren't checked again because of `asm` in `cpu_x265_params`:** it only changes the speed, yet
+  adding or removing it made every cached video count as new, also when two computers with different
+  settings work on the same folder. Existing caches stay valid.
+
 ## [1.2.1] — 2026-12-27
 
 ### Fixed
