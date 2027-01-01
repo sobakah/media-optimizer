@@ -23,7 +23,7 @@ from typing import Any
 from . import i18n
 from .i18n import mark, tr
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 NAME = "media-optimizer"
 PROJECT_URL = "https://github.com/sobakah/media-optimizer"
 ENV_PREFIX = "MO_"
