@@ -26,6 +26,7 @@ class GifStage(BatchStage):
     tag = "gif"
     stopped = mark("GIF conversion stopped.")
     title = mark("GIF SUMMARY")
+    names_discarded = True
     stats_name = ".gif_stats.json"
     pending_name = ".gif_pending_deletes.txt"
     leftovers = ["webp", "avif"]
@@ -54,12 +55,6 @@ class GifStage(BatchStage):
 
     def files(self) -> Iterator[Path]:
         return files.source_files(self.ctx.source, files.extension_matcher(["gif"]), self.s)
-
-    def summary_rows(self) -> list:
-        rows = super().summary_rows()
-        if not any(r[0].startswith("Discarded") for r in rows):     # always shown for GIFs
-            rows.insert(3, (tr("Discarded (larger):"), tr("{n} file(s)", n=self.counters.discarded)))
-        return rows
 
     def _encode(self, src: Path, tmp: Path) -> bool:
         s = self.s

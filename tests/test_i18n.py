@@ -12,6 +12,9 @@ import test_server
 
 from media_optimizer import config, desktop, gpu, i18n, ui, web
 from media_optimizer.config import Settings, SettingsError
+from media_optimizer.stages.base import Context
+from media_optimizer.stages.clips import ClipStage
+from media_optimizer.stages.gifs import GifStage
 
 from conftest import PYDIR
 from test_server import _net, _start
@@ -193,6 +196,16 @@ def test_every_stage_in_german(main, media, tmp_path, german, untranslated, comm
     main(*command, src, tmp_path / "out")
     main(*command, "-n", src) if command != ["verify"] else None
     assert untranslated == []
+
+
+@pytest.mark.parametrize("stage", [GifStage, ClipStage])
+@pytest.mark.parametrize("discarded", [0, 2])
+def test_the_summary_names_the_discarded_once(stage, discarded, tmp_path):
+    """The row was looked for by its English word, and added again."""
+    i18n.use("de")
+    made = stage(Context(Settings(), tmp_path, None))
+    made.counters.discarded = discarded
+    assert [value for label, value in made.summary_rows() if label.startswith("Verworfen")] == [f"{discarded} Datei(en)"]
 
 
 def test_the_setting_chooses_english_on_a_german_system(run_cli, media, tmp_path, german):

@@ -68,6 +68,7 @@ def why_not(info: media.MediaInfo, s) -> str:
 class ClipStage(BatchStage):
     tag = "clips"
     stopped = mark("Short clip conversion stopped.")
+    names_discarded = True
     stats_name = ".clip_stats.json"
     pending_name = ".clip_pending_deletes.txt"
     leftovers = ["avif", "webp"]
@@ -120,12 +121,6 @@ class ClipStage(BatchStage):
     def files(self) -> Iterator[Path]:
         match = files.extension_matcher(self.s.video_extensions, exclude_parts=True)
         return files.source_files(self.ctx.source, match, self.s)
-
-    def summary_rows(self) -> list:
-        rows = super().summary_rows()
-        if not any(r[0].startswith("Discarded") for r in rows):
-            rows.insert(3, (tr("Discarded (larger):"), tr("{n} file(s)", n=self.counters.discarded)))
-        return rows
 
     def _encode(self, src: Path, tmp: Path, level: int, info: media.MediaInfo) -> bool:
         """level: CRF for AVIF, quality for WebP."""

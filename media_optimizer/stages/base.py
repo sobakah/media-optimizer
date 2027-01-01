@@ -219,6 +219,7 @@ class BatchStage:
     tag = ""                  # log tag
     stopped = ""              # said when a run is stopped here
     title = ""                # summary box title
+    names_discarded = False   # the summary box has that row even for none
     stats_name = ""
     pending_name = ""
     leftovers: list[str] = []      # output extensions whose temp files a hard abort left
@@ -265,7 +266,7 @@ class BatchStage:
         if self.cache.hits:
             rows.append((tr("Cache (this scan):"), tr("{n} file(s)", n=self.cache.hits)))
         rows.append((tr("Skipped:"), tr("{n} file(s)", n=c.skipped)))
-        if c.discarded:
+        if c.discarded or self.names_discarded:
             rows.append((tr("Discarded (larger):"), tr("{n} file(s)", n=c.discarded)))
         if c.suspect:
             rows.append((tr("Picture suspicious:"), tr("{n} file(s)", n=c.suspect)))
