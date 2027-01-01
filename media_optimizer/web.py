@@ -53,8 +53,9 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import container, files, folders, i18n, proc, questions, safety, selfupdate, servermode, trashview
 from .results import Tally
-from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_OK, RULES, Settings, SettingsError, __version__,
-                     check_value, config_file, load_settings, save_config, state_dir, to_env, user_path)
+from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_CANNOT_START, RC_INTERRUPTED, RC_OK, RULES, Settings,
+                     SettingsError, __version__, check_value, config_file, load_settings, save_config, state_dir, to_env,
+                     user_path)
 from .config import _describe as describe
 from .i18n import tr, trn
 
@@ -774,7 +775,7 @@ class Session:
         reader.join(timeout=5)
         tail.join(timeout=5)
         with self._cond:
-            self.code, self.phase, self.stopping = code, "finished", False
+            self.code, self.phase, self.stopping = _exit_code(code, self.stopping), "finished", False
             if self._tmp is not None:
                 self._tmp.cleanup()
                 self._tmp = None
@@ -803,13 +804,13 @@ class Session:
             if child is None or child.poll() is not None:
                 self.code = 130 if self.code is None else self.code
                 return
-            self.stop()
+            stopped = self.stop()
             try:
                 child.wait(timeout=120)
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
-            self.code = child.returncode
+            self.code = _exit_code(child.returncode, stopped)
 
     def again(self) -> None:
         """Back to the form for another folder."""
@@ -832,6 +833,13 @@ class Session:
 
 
 LOG_COLUMNS = 110
+
+
+def _exit_code(code: int, stopped: bool) -> int:
+    """A run stopped while it was still starting, before its own handlers
+    (cli.install_signal_handlers), is ended by the signal itself, or by
+    Python with 1 while that loads its modules."""
+    return RC_INTERRUPTED if stopped and code in (-signal.SIGINT, RC_CANNOT_START) else code
 
 
 def _outside(path: Path, mode: servermode.ServerMode) -> ApiError:

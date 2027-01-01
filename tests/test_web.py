@@ -432,6 +432,26 @@ def test_stop_saves_the_state(folder, tmp_path):
     assert _session(d).folder_info()["resume"] is not None
 
 
+@pytest.mark.parametrize("how", ["stop", "end_run"])
+def test_a_run_stopped_while_it_starts_counts_as_stopped(folder, monkeypatch, how):
+    """Before it handles Ctrl+C itself the signal ends it: the page said "exit code -2", or that
+    the run could not start."""
+    session = _session(folder("w7", "photo.jpg"))
+    monkeypatch.setattr(session, "command", lambda *a: [sys.executable, "-c", "import time; time.sleep(30)"])
+    session.start({})
+    getattr(session, how)()
+    if how == "end_run":
+        assert session.code == 130
+    _wait_finished(session)
+    assert session.code == 130
+
+
+@pytest.mark.parametrize("code, stopped, expected", [(-2, True, 130), (1, True, 130), (1, False, 1), (0, True, 0),
+                                                     (3, True, 3), (255, True, 255), (-9, True, -9)])
+def test_only_a_stop_turns_an_exit_code_into_stopped(code, stopped, expected):
+    assert web._exit_code(code, stopped) == expected
+
+
 def test_log_keeps_the_newest_state_of_a_redrawn_line():
     log = web.Log()
     log.feed(b"one\n  [1/3] 0 skipped\r  [2/3] 0 skipped\r\x1b[K")

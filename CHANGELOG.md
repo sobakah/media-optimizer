@@ -12,6 +12,10 @@ All notable changes to media-optimizer are documented here. The format follows
   your browser tells you while you do something else. For that, media-optimizer's page now keeps the same address
   from one start to the next.
 
+### Fixed
+
+- A run stopped right after its start is shown as stopped. The page said it had ended with exit code -2.
+
 ## [1.3.1] — 2027-01-01
 
 ### Changed
