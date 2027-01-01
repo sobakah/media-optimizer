@@ -104,7 +104,7 @@ class GifStage(BatchStage):
             ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': narrower than {media.SVT_MIN_WIDTH} px, which "
                                             "libsvtav1 cannot encode, and libaom-av1 is missing.", err=True)
             return FileResult(Kind.SKIP, cache="unsupported")
-        with safety.Claim(src, folder, stem, dest) as claim:
+        with safety.Claim(src, folder, stem, dest, self.cache.made) as claim:
             tmp = claim.temp()
             # verify_image checks WebP; for AVIF only the size.
             if not (self._encode(src, tmp) and nonempty(tmp) and verify_image(tmp, s.verify_deep)):

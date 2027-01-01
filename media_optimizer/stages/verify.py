@@ -6,9 +6,10 @@ Every video output is checked in three steps; the first mismatch wins:
   PICTURE?    the best PSNR sample stays below visual_psnr_min
 
 Outputs are matched to originals by folder and base name (the container may
-differ: an .avi becomes an .mkv) and by the modification time, which an
-output takes from its original. A match without the time is only reported:
-the file may come from another video that is gone by now.
+differ: an .avi becomes an .mkv), by what the video cache says they were
+made from, and else by the modification time, which an output takes from its
+original. A match without either is only reported: the file may come from
+another video that is gone by now.
 
 A low PSNR is a suspicion, not proof. Without --fix nothing is changed.
 --fix deletes the broken outputs and removes their originals from every
@@ -54,6 +55,9 @@ class VerifyStage:
         self.run_repair = run_repair
         assert ctx.output is not None
         self.output: Path = ctx.output
+        # Read only for what the outputs were made from.
+        self.known = cache.StageCache(self.output / CACHE_NAME, enabled=False, dry_run=True, fingerprint="",
+                                      read_only=True)
 
     def _original(self, out: Path) -> tuple[Path | None, bool]:
         """The video *out* was made from, and whether that is certain."""
@@ -68,6 +72,10 @@ class VerifyStage:
                           if p.is_file() and files.stem(p.name) == stem and is_video(p.name)]
         except OSError:
             return None, False
+        made = {p: self.known.made_from(out, p) for p in candidates}
+        if certain := [p for p in candidates if made[p]]:
+            return certain[0], True
+        candidates = [p for p in candidates if made[p] is not False]
         timed = [p for p in candidates if files.about_same_time(p, out)]
         extension = files.extension(out)
         # Without the time (a target copied without it, a damaged output), one
@@ -133,6 +141,7 @@ class VerifyStage:
             self.keep_dir = None
         migrate_name(self.output / ".defekte_videos.txt", self.output / BROKEN_LIST, ctx.dry_run)
         broken_list = self.output / BROKEN_LIST
+        self.known.load()
 
         ui.banner("OUTPUT CHECK (VIDEO)")
         picture = "off"

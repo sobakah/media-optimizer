@@ -180,8 +180,10 @@ class Claim:
     uncommitted temp file removed, whatever happened in between.
     """
 
-    def __init__(self, src: Path, folder: Path, stem: str, dest: Path):
+    def __init__(self, src: Path, folder: Path, stem: str, dest: Path, committed: Callable | None = None):
+        """committed(output, source, source's size) after each commit."""
         self.src = src
+        self.committed = committed
         self.before: tuple[int, int] | None = None
         self.folder = folder
         self.lock = folder / f".{stem}.molock"
@@ -217,6 +219,8 @@ class Claim:
         if self.before is None or _identity(self.src) != self.before:
             raise Failed("the file changed while it was converted")
         commit(self.src, tmp, dest or self.dest)
+        if self.committed is not None:
+            self.committed(dest or self.dest, self.src, self.before[0])
         return self.before
 
     def temp(self, dest: Path | None = None) -> Path:

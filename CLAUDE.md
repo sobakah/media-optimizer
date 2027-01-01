@@ -312,8 +312,8 @@ Breaking any of these has caused data loss or silent corruption before.
   `gpu_allow_10bit` count for the fingerprint only when changed, so existing caches stay valid.
 - `verify --fix` takes only videos as originals: ffprobe reports a JPEG as 0.04 s, so a live
   photo's JPEG failed as `[DURATION]` and `--fix` deleted the output.
-- `verify` recognises an original by name and modification time (`safety.commit` copies it); with the
-  name alone `--fix` deletes nothing but unreadable files. `a.webm` once counted as the original of
+- `verify` recognises an original by the cache's record, else by name and modification time
+  (`safety.commit` copies it); with the name alone `--fix` deletes nothing but unreadable files. `a.webm` once counted as the original of
   the gone `a.mov`'s `a.mp4`.
 - The home folder, those above it, `/` and system folders are never preset as the source nor
   chosen in the page's picker (keepbest's rule): a launcher starts in the home folder.
@@ -371,9 +371,13 @@ Breaking any of these has caused data loss or silent corruption before.
   Entries of gone files are removed only there, so a stop during its scan loses none. An outcome
   about the folder, not the file, goes into `cache.PLACE_BOUND`. A subfolder cache's entry whose
   file still exists was left out on purpose (another target) and is never offered.
+- **What an output was made from** is a line in the stage's cache (`StageCache.made`, written by
+  `Claim.commit`; `made_from`). None means unknown: never a reason to delete. Before an original goes for
+  good without one, the pictures are compared (`base.surely_from`). Read with `use_cache` off too.
 - **An output name that is taken** (`BatchStage.output_name`): a stage never asks `nonempty(dest)`
-  itself. `media.same_picture` says whether the file there is src's output (same modification time,
-  unless another source of that name shares it: `_shares_time`) or shows the same; else the next
+  itself. `_is_output` says whether the file there is src's output (the cache's record, else the same
+  modification time unless another source of that name shares it), `media.same_picture` whether it shows
+  the same; else the next
   `stem_N.ext` is tried. A new way of writing outputs must keep the time (`safety.commit`), or a
   kept original gets a new number on every run. The video stage doesn't do this. Workers with one
   stem run one at a time (`_one_per_name`).

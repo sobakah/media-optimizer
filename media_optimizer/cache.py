@@ -34,6 +34,15 @@ out on purpose (a run into another target). Outcomes that depend
 on the files next to it (``PLACE_BOUND``) don't move along. Entries of gone
 files are removed only after that, so an interrupted scan loses none.
 
+ORIGINS: a second kind of line says which file an output was made from, as
+the name and the modification time alone can't (foo.jpg and foo.png of the
+same moment):
+    <size>\t<mtime_ns>\tfrom\t<source's size>:<source's name, quoted>\t<path>
+Size, time and path are the output's; the path is relative to the cache
+file's folder, so the line holds on another computer and after a move. It is
+only asked about outputs that are there (``made_from``); one that is gone or
+was changed has no origin. Without one, callers go by the older checks.
+
 The video cache of the Bash version holds bare paths.
 It is converted to v2 only after asking (``find_legacy``, ``convert``);
 converted entries get the fingerprint "*" (matches any settings), because
@@ -51,12 +60,14 @@ import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 from . import files, ui
 from .ui import StyleUI as S
 
 HEADER = "# media-optimizer cache v2"
 ANY = "*"
+ORIGIN = "from"
 VIDEO_CACHE = ".video_conversion_cache.txt"
 # Outcomes that say something about the folder, not the file: an output was
 # found next to it (video "existing", the image stage's "taken-over" and
@@ -153,6 +164,11 @@ def _stat(path: str) -> tuple[int, int] | None:
     return st.st_size, st.st_mtime_ns
 
 
+def _maker(src: Path, size: int) -> str:
+    """An output's source, by size and name. Quoted: a name may hold tabs."""
+    return f"{size}:{quote(os.fsencode(src.name))}"
+
+
 def convert(path: Path) -> tuple[int, int]:
     """Rewrite an old cache in v2 format, keeping a copy as <name>.v1.bak.
     Entries for files that exist now get their current size and time.
@@ -242,12 +258,18 @@ class StageCache:
         self._elsewhere: list[tuple[str, Entry]] = []   # gone or left out: for relocate
         self._stale = 0                                  # gone, removed by relocate
         self.hits = 0
+        self.origins: dict[str, tuple[int, int, str]] = {}   # output -> its size and time, its source
         self._lock = threading.Lock()
 
     # --- loading -------------------------------------------------------------------
     def load(self) -> None:
         _real_dirs.clear()          # a symlink may point elsewhere than at the last run
-        if not self.enabled or not self.path.is_file():
+        if not self.path.is_file():
+            return
+        if not self.enabled:            # only what its outputs were made from: that holds for any run
+            if not is_legacy(self.path):
+                for line in _read_lines(self.path):
+                    self._read_origin(line)
             return
         if is_legacy(self.path):
             # Not converted (declined, or a dry run): matched by path only.
@@ -256,7 +278,7 @@ class StageCache:
             return
         stale = count = aliased = 0
         for line in _read_lines(self.path):
-            if not line or line.startswith("#"):
+            if not line or line.startswith("#") or self._read_origin(line):
                 continue
             count += 1
             parsed = self._parse(line)
@@ -289,10 +311,52 @@ class StageCache:
         except ValueError:
             return None
 
+    # --- what the outputs were made from ------------------------------------------------
+    def _read_origin(self, line: str, folder: str = "") -> bool:
+        """Takes an origin's line in; False for any other. folder: the
+        cache's, relative to this one's."""
+        parts = line.split("\t", 4)
+        if len(parts) != 5 or parts[2] != ORIGIN:
+            return False
+        try:
+            self.origins[os.path.normpath(os.path.join(folder, parts[4]))] = (int(parts[0]), int(parts[1]), parts[3])
+        except ValueError:
+            pass
+        return True
+
+    def _key(self, output: Path) -> str:
+        return os.path.relpath(canonical(output), os.path.realpath(self.path.parent))
+
+    def made(self, output: Path, src: Path, src_size: int) -> None:
+        """Remember that *output*, just put in place, was made from *src*.
+        Without a cache file to write (use_cache, cache_write) for this run."""
+        st = _stat(str(output))
+        if st is None:
+            return
+        key, maker = self._key(output), _maker(src, src_size)
+        with self._lock:
+            self.origins[key] = (*st, maker)
+            if self.enabled and self.record and not self.dry_run and self.legacy is None:
+                self._append_entry(f"{st[0]}\t{st[1]}\t{ORIGIN}\t{maker}\t{key}")
+
+    def made_from(self, output: Path, src: Path) -> bool | None:
+        """Whether *output* was made from *src* as it is now. None: unknown."""
+        found = self.origins.get(self._key(output))
+        if found is None or _stat(str(output)) != found[:2]:
+            return None
+        st = _stat(str(src))
+        if st is None:
+            return None
+        if found[2] != _maker(src, st[0]):
+            return False
+        return True if files.about_same_time(src, output) else None
+
     def _compact(self) -> None:
         try:
             _write(self.path, [HEADER] + [f"{e.size}\t{e.mtime}\t{e.fingerprint}\t{e.outcome}\t{p}"
-                                          for p, e in sorted(self.entries.items())])
+                                          for p, e in sorted(self.entries.items())]
+                   + [f"{size}\t{mtime}\t{ORIGIN}\t{maker}\t{p}"
+                      for p, (size, mtime, maker) in sorted(self.origins.items())])
         except OSError:
             pass
 
@@ -309,6 +373,7 @@ class StageCache:
             legacy = is_legacy(sub)
             # Later lines win, as in load: a file listed twice got its older line.
             found: dict[str, Entry] = {}
+            own = dict(self.origins)
             for line in _read_lines(sub):
                 if not line or line.startswith("#"):
                     continue
@@ -317,12 +382,15 @@ class StageCache:
                     if st is None:
                         continue
                     path, entry = line, Entry(st[0], st[1], ANY, "done")
+                elif self._read_origin(line, str(sub.parent.relative_to(work_dir))):
+                    continue
                 else:
                     parsed = self._parse(line)
                     if parsed is None:
                         continue
                     path, entry = parsed
                 found[canonical(path)] = entry
+            self.origins.update(own)           # this cache's own say more about the same output
             n = 0
             for path, entry in found.items():
                 if path in self.entries:
@@ -450,9 +518,12 @@ class StageCache:
                 self.entries[key] = entry
                 return
             self.entries[key] = entry
-            if not self.path.exists() or self.path.stat().st_size == 0:
-                self._append(HEADER)
-            self._append(f"{entry.size}\t{entry.mtime}\t{entry.fingerprint}\t{entry.outcome}\t{key}")
+            self._append_entry(f"{entry.size}\t{entry.mtime}\t{entry.fingerprint}\t{entry.outcome}\t{key}")
+
+    def _append_entry(self, line: str) -> None:
+        if not self.path.exists() or self.path.stat().st_size == 0:
+            self._append(HEADER)
+        self._append(line)
 
     def _append(self, line: str) -> None:
         try:

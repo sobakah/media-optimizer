@@ -40,7 +40,7 @@ Each stage remembers the files that need no work next time, so a run on a large 
 - Failures are never remembered.
 - A folder you moved or copied keeps what was remembered about it. Copy with `cp -a` or `rsync -a`, which keep the modification time.
 - `--no-cache`, or **Scan all files again** on the page, checks every file. `--no-cache-write` skips what is remembered but adds nothing.
-- Deleting the files below only costs time.
+- Deleting the files below costs time. media-optimizer then also has to tell by name, time and picture which original a result belongs to.
 
 ## Where files are kept
 
@@ -48,7 +48,7 @@ In the working folder (the target folder, or the source when in place), hidden:
 
 | File | What it is |
 |---|---|
-| `.img_cache.txt`, `.gif_cache.txt`, `.clip_cache.txt`, `.video_conversion_cache.txt` | What each stage remembers |
+| `.img_cache.txt`, `.gif_cache.txt`, `.clip_cache.txt`, `.video_conversion_cache.txt` | What each stage remembers, and which file each result was made from |
 | `.img_stats.json` and the like | The counts of a run that was stopped |
 | `.<stage>_pending_deletes.txt` | Originals the trash refused. They stay until a run of that stage with `--force-delete` deletes them, each only while its result is there and the original is unchanged |
 | `.broken_videos.txt` | The originals of results `verify` found broken. `video --from-list auto` converts just these |

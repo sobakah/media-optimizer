@@ -22,6 +22,14 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Videos aren't checked again because of `asm` in `cpu_x265_params`:** it only changes the speed, yet
   adding or removing it made every cached video count as new, also when two computers with different
   settings work on the same folder. Existing caches stay valid.
+- **An original no longer goes for another file's result:** of `photo.jpg` and `photo.png` saved at the
+  same moment, one whose own result was gone could be deleted by `--force-delete`, because the other's
+  result has the same name and time. The caches now say which file a result was made from. Without such an
+  entry, the two have to show the same picture.
+- The second of two such pictures is converted in a later run too. Once the first one had been converted
+  and removed, it counted as done.
+- `verify --fix` goes by the same entries, so it no longer deletes a result because another video has its
+  name and time.
 
 ## [1.2.1] — 2026-12-27
 

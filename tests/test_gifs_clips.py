@@ -463,7 +463,7 @@ def test_a_kept_original_is_not_converted_again_and_again(tmp_path, run_cli):
     for _ in range(3):
         r = run_cli("images", d, "-y", "--no-log", "--no-delete")
         assert r.rc == 0, r
-    assert sorted(p.name for p in d.iterdir()) == ["foo.jxl", "foo.png", "foo.webp", "foo_1.jxl"]
+    assert sorted(p.name for p in d.glob("foo*")) == ["foo.jxl", "foo.png", "foo.webp", "foo_1.jxl"]
 
 
 def test_the_same_picture_in_another_format_stays_as_it_is(tmp_path, run_cli):

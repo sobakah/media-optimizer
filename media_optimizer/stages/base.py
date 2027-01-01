@@ -199,6 +199,14 @@ def nonempty(path: Path) -> bool:
         return False
 
 
+def surely_from(known: cache.StageCache, src: Path, output: Path, s: Settings) -> bool:
+    """Whether *src* may go for good because *output* was made from it. What
+    the cache doesn't know has to show the same picture: a name and a time
+    can be another file's."""
+    made = known.made_from(output, src)
+    return made if made is not None else media.same_picture(src, output, s.visual_psnr_min, unsure=False)
+
+
 # --- the parallel batch stage ----------------------------------------------------------
 class BatchStage:
     """Base for the image, GIF and clip stages. Subclasses set the class
@@ -226,13 +234,14 @@ class BatchStage:
         self.started = time.monotonic()
         self.names: dict[tuple[Path, str], threading.Lock] = {}
         self.names_lock = threading.Lock()
-        self.made: dict[Path, Path] = {}          # this run's outputs and what they were made from
 
     def _outputs(self, src: Path) -> list[Path]:
+        """What a queued original has become (safety.Trash)."""
         try:
-            return files.outputs_of(src, self.ctx.target_folder(src), self.leftovers)
+            named = files.outputs_of(src, self.ctx.target_folder(src), self.leftovers)
         except ValueError:                        # not below this source
             return []
+        return [p for p in named if surely_from(self.cache, src, p, self.s)]
 
     # subclass hooks
     def prepare(self) -> int | None:
@@ -268,12 +277,15 @@ class BatchStage:
         with self.names_lock:
             return self.names.setdefault((src.parent, files.stem(src.name)), threading.Lock())
 
-    def _shares_time(self, src: Path, dest: Path) -> bool:
-        """foo.jpg and foo.png saved at the same moment: dest's time doesn't
-        tell whose output it is."""
-        maker = self.made.get(dest)
-        if maker is not None:
-            return maker != src
+    def _is_output(self, src: Path, dest: Path) -> bool:
+        """Whether dest was made from src: as the cache has it, else by the
+        time, unless another source of that name has the same."""
+        known = self.cache.made_from(dest, src)
+        return known if known is not None else media.same_time(src, dest) and not self._shares_time(src)
+
+    def _shares_time(self, src: Path) -> bool:
+        """foo.jpg and foo.png saved at the same moment: an output's time
+        doesn't tell whose it is."""
         stem = files.stem(src.name)
         others = {src.with_name(f"{stem}.{e}") for ext in self.inputs for e in (ext, ext.upper())} - {src}
         return any(media.same_time(src, p) and not p.samefile(src) for p in others)
@@ -285,7 +297,7 @@ class BatchStage:
         first = dest = folder / f"{stem}.{ext}"
         number = 0
         while nonempty(dest):
-            if media.same_picture(src, dest, self.s.visual_psnr_min, by_time=not self._shares_time(src, dest)):
+            if self._is_output(src, dest) or media.same_picture(src, dest, self.s.visual_psnr_min, unsure=True):
                 return None
             number += 1
             dest = folder / f"{stem}_{number}.{ext}"
@@ -305,7 +317,6 @@ class BatchStage:
 
     def remove_original(self, src: Path, kept: Path) -> None:
         """Only ever called after the output kept is verified and in place."""
-        self.made[kept] = src
         if self.ctx.delete:
             self.trash.remove(src, kept)
 

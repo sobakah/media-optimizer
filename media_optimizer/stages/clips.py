@@ -167,7 +167,7 @@ class ClipStage(BatchStage):
         stem = files.stem(src.name)
         folder = ctx.target_folder(src)
         dest = folder / f"{stem}.{self.ext}"
-        if nonempty(dest) and media.same_time(src, dest) and not self._shares_time(src, dest):
+        if nonempty(dest) and self._is_output(src, dest):
             return FileResult(Kind.SKIP, why="existing")
 
         # Not selected: remembered, so long videos are not probed on every run.
@@ -186,7 +186,7 @@ class ClipStage(BatchStage):
             ui.say("UNSUPPORTED", S.YELLOW, f"'{src.name}': narrower than {media.SVT_MIN_WIDTH} px, which "
                                             "libsvtav1 cannot encode, and libaom-av1 is missing.", err=True)
             return FileResult(Kind.SKIP, cache="unsupported")
-        with safety.Claim(src, folder, stem, dest) as claim:
+        with safety.Claim(src, folder, stem, dest, self.cache.made) as claim:
             tmp = claim.temp()
             level = s.clip_webp_quality if self.ext == "webp" else s.avif_crf
             if not self._encode(src, tmp, level, info):

@@ -94,7 +94,7 @@ class ImageStage(BatchStage):
         real = files.real_type(src)
         orig = src.stat().st_size
 
-        with safety.Claim(src, folder, stem, dest) as claim:
+        with safety.Claim(src, folder, stem, dest, self.cache.made) as claim:
             if real in TAKE_OVER:
                 return self._take_over(src, real, folder, stem)
             if real not in ("jpg", "png"):

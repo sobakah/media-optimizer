@@ -49,7 +49,7 @@ from ..journal import journal
 from ..runlog import log
 from ..ui import StyleUI as S
 from . import clips
-from .base import Context, convert_legacy_caches, nonempty
+from .base import Context, convert_legacy_caches, nonempty, surely_from
 
 PROBE_MIN_DURATION = 60
 CACHE_NAME = cache.VIDEO_CACHE
@@ -560,7 +560,8 @@ class VideoStage:
             events.emit("job_start", stage="video", idx=job.idx, total=self.total, src=str(src),
                         encoder=job.encoder, reason=job.reason or None)
             try:
-                with safety.Claim(src, job.dest.parent, files.stem(job.dest.name), job.dest) as claim:
+                with safety.Claim(src, job.dest.parent, files.stem(job.dest.name), job.dest,
+                                  self.cache.made) as claim:
                     return self._encode_and_keep(job, claim), None
             except _GpuFailed:
                 with self.lock:
@@ -882,12 +883,13 @@ class VideoStage:
         return src
 
     def _outputs(self, src: Path) -> list[Path]:
-        """What a queued original may have become (safety.Trash)."""
+        """What a queued original has become (safety.Trash)."""
         try:
-            return files.outputs_of(src, self.ctx.target_folder(src), {"mp4", "mkv", files.extension(src)},
-                                    "" if self.ctx.output is not None else "_h265")
+            named = files.outputs_of(src, self.ctx.target_folder(src), {"mp4", "mkv", files.extension(src)},
+                                     "" if self.ctx.output is not None else "_h265")
         except ValueError:                        # not below this source
             return []
+        return [p for p in named if surely_from(self.cache, src, p, self.s)]
 
     # --- finish ----------------------------------------------------------------------
     def _resolve_trash(self) -> None:
