@@ -387,8 +387,17 @@ function FolderPicker({ start, source, onChoose, onInPlace, onCancel, busy }) {
   </div>`;
 }
 
-function SetupView({ setup, onSetup, onError }) {
+// What the form was told to leave out of a folder, over a reload in another language.
+const CHOICE = 'media-optimizer-choice';
+const keptChoice = JSON.parse(sessionStorage.getItem(CHOICE) || 'null');
+sessionStorage.removeItem(CHOICE);
+
+// *choice*: the folders and files chosen, kept outside the form. Another target
+// or new defaults make a new form, and with everything chosen again a run
+// converted files nobody had picked.
+function SetupView({ setup, choice, onSetup, onError }) {
   const folder = setup.folder;
+  const [kept] = useState(() => (choice.current && choice.current.source === folder.source ? choice.current : null));
   const fields = {};
   for (const g of setup.schema.groups) for (const f of g.fields) fields[f.name] = f;
   const [values, setValues] = useState(() => ({
@@ -397,10 +406,12 @@ function SetupView({ setup, onSetup, onError }) {
   const [target, setTarget] = useState(folder.target);
   const [picking, setPicking] = useState(folder.source ? '' : 'source');
   const [excluded, setExcluded] = useState(() => {
+    if (kept) return new Set(kept.excluded);
     if (values.subfolders === 'exclude') return new Set(folder.tree.map((e) => e.rel).concat(values.exclude_folders));
     return new Set(values.exclude_folders);
   });
-  const [picked, setPicked] = useState(folder.picked || {});      // folders with only some of their files
+  const [picked, setPicked] = useState(kept ? kept.picked : folder.picked || {});      // folders with only some of their files
+  useEffect(() => { choice.current = { source: folder.source, excluded: [...excluded], picked }; }, [folder.source, excluded, picked]);
   const [mode, setMode] = useState(folder.resume ? (folder.reset ? 'reset' : '') : 'new');
   const [dryRun, setDryRun] = useState(folder.dryRun);
   const [errors, setErrors] = useState({});
@@ -423,7 +434,7 @@ function SetupView({ setup, onSetup, onError }) {
   const setValue = (name, value) => setValues((v) => ({ ...v, [name]: value }));
   const hasTarget = !!folder.target;
   // Another folder is a new form; what was changed on this one comes along,
-  // except the choice of subfolders, which belonged to the old folder.
+  // except the choice of subfolders and files (*choice* has it for the same folder).
   const useFolder = async (newSource = source, newTarget = target) => {
     setBusy(true);
     const edits = Object.fromEntries(Object.entries(values).filter(([name, value]) =>
@@ -517,7 +528,7 @@ function SetupView({ setup, onSetup, onError }) {
 // What every run starts from: the config file, not this start's options, as
 // the form shows them. Saved values reach the form; a run's own changes never
 // reach the file.
-function DefaultsView({ onSaved, onClose, onError }) {
+function DefaultsView({ onSaved, onLanguage, onClose, onError }) {
   const [data, setData] = useState(null);
   const [values, setValues] = useState({});
   const [errors, setErrors] = useState({});
@@ -539,7 +550,7 @@ function DefaultsView({ onSaved, onClose, onError }) {
     try {
       const done = await api('/defaults', { settings: Object.fromEntries(list.filter((f) => !FOLDER_FIELDS.includes(f.name)).map((f) => [f.name, values[f.name]])) });
       // The page's own texts come with it: loaded again in the new language.
-      if (done.changed.includes('language')) { location.reload(); return; }
+      if (done.changed.includes('language')) { onLanguage(); return; }
       load(await api('/defaults'));
       setSaved(trn('Saved {n} setting.', 'Saved {n} settings.', done.changed.length));
       onSaved();
@@ -907,6 +918,7 @@ function App() {
   const [editing, setEditing] = useState(false);     // the defaults, over the form
   const [trashing, setTrashing] = useState(false);   // the trash (server mode), over the form or the end
   const [formRun, setFormRun] = useState(0);
+  const choice = useRef(keptChoice);                 // the form's folders and files (SetupView)
   const logRef = useRef(log);
   const stick = useRef(true);
   const lastHeight = useRef(0);
@@ -968,6 +980,7 @@ function App() {
   useEffect(() => {
     if (phase === 'setup') loadSetup();
     else { setSetup(null); setEditing(false); }   // or the old form comes back: it reads its values once
+    if (phase && phase !== 'setup') choice.current = null;     // after a run the server says what was chosen
   }, [phase]);
 
   // While a run goes on, the browser asks before the tab closes (closing it
@@ -1066,9 +1079,10 @@ function App() {
       ${trashing && !running && html`<${TrashView} onClose=${() => setTrashing(false)} onError=${setError} busyRun=${running} />`}
       <div hidden=${trashing && !running}>
       ${phase === 'setup' && editing && html`<${DefaultsView} onClose=${() => setEditing(false)} onError=${setError}
-        onSaved=${() => loadSetup().then(() => setFormRun((n) => n + 1))} />`}
+        onSaved=${() => loadSetup().then(() => setFormRun((n) => n + 1))}
+        onLanguage=${() => { sessionStorage.setItem(CHOICE, JSON.stringify(choice.current)); location.reload(); }} />`}
       ${phase === 'setup' && (setup ? html`<div class="form" hidden=${editing}><${SetupView} key=${setup.folder.source + '|' + setup.folder.target + '|' + formRun}
-        setup=${setup} onSetup=${setSetup} onError=${setError} /></div>` : html`<p class="muted" hidden=${editing}>${tr('Looking at the folder…')}</p>`)}
+        setup=${setup} choice=${choice} onSetup=${setSetup} onError=${setError} /></div>` : html`<p class="muted" hidden=${editing}>${tr('Looking at the folder…')}</p>`)}
       ${phase !== 'setup' && state.progress && html`<${RunView} state=${state} log=${log} tab=${tab} />`}
       ${phase === 'finished' && html`<${Finished} state=${state} onAgain=${again} onClose=${canClose ? close : null} onReal=${real} onBack=${back} />`}
       </div>

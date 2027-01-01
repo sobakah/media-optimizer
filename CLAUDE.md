@@ -168,7 +168,7 @@ docs/            CONVERTING, CONFIGURATION, INTERFACES, SERVER (for users), DOCU
 pipx install .                                   # or: python3 -m pip install --user send2trash Pillow
 ./run.py DIR                                     # the page on DIR, from the checkout
 ./run.py -y -n SRC DST                           # a dry run without the page
-python3 -m pytest                                # all, about 630 tests, several minutes
+python3 -m pytest                                # all, about 640 tests, several minutes
 python3 -m pytest -m "not slow"                  # without the encodes and signal tests
 python3 -m pytest tests/test_video.py -k cache
 python3 -m pyflakes media_optimizer tests run.py tools   # the linter (dev extra)
@@ -409,7 +409,8 @@ Breaking any of these has caused data loss or silent corruption before.
   `run_for_real` and `back_to_form` take them from there.
 - **Single files on the page**: the form sends `files` beside the settings, per folder with only some
   of its files `{"only": names}` or `{"without": names}`; `Session._start` makes the list from it
-  (`folders.chosen_paths`), in a file, as an environment variable holds 128 KB at most.
+  (`folders.chosen_paths`), in a file, as an environment variable holds 128 KB at most. The form is made
+  anew for another target or new defaults: `choice` in `app.js` keeps the folders and files chosen.
 - **The folder picker** is keepbest's: the server lists folders (`web.list_folders`,
   `/api/folders`), names only; a symlink keeps the path it was reached by. Choosing another folder
   makes a new form, so `useFolder` carries the form's changes over (`edits`).

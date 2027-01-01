@@ -108,6 +108,50 @@ def test_choosing_single_files(folder, tmp_path, page):
     assert {f.relative_to(o).as_posix() for f in o.rglob("*.jxl")} == {"a/2.jxl"}
 
 
+def _button(page: Browser, *texts: str) -> None:
+    found = f"[...document.querySelectorAll('button')].find(b => b.offsetParent && {list(texts)}.includes(b.textContent.trim()))"
+    page.wait(f"!!{found} && !{found}.disabled")
+    page.js(f"{found}.click()")
+
+
+@pytest.mark.parametrize("change", ["target", "defaults", "language"])
+def test_the_choice_stays_when_the_form_is_made_anew(folder, tmp_path, page, change):
+    """All was chosen again, and Start converted files nobody had picked."""
+    d = folder("b6", "a/1.jpg=photo.jpg", "a/2.jpg=photo.jpg", "3.jpg=photo.jpg", "b/4.jpg=photo.jpg")
+    p = page(d, "--no-log", "--no-journal")
+    first = ".tree > li:nth-child(2) .tree-files li:nth-child(1) input"
+    p.click(".tree > li:nth-child(1) > label input")
+    p.click(".tree > li:nth-child(3) > label input")
+    p.click(".tree > li:nth-child(2) > button[aria-expanded]")
+    p.wait(f"!!document.querySelector({first!r})")
+    p.click(first)
+    boxes = "JSON.stringify([...document.querySelectorAll('.tree > li > label input')].map(b => [b.checked, b.indeterminate]))"
+    chosen = "[[false,false],[true,true],[false,false]]"
+    p.wait(f"{boxes} === '{chosen}'")
+    p.js("window.old = document.querySelector('.tree')")
+    if change == "target":
+        _type(p, "#target", str(tmp_path / "b6out"))
+        p.click(".field + .row .btn")
+    else:
+        _button(p, "Defaults")
+        value = {"defaults": ("#d-jxl_effort", "3"), "language": ("#d-language", "de")}[change]
+        p.wait(f"!!document.querySelector({value[0]!r})")
+        p.js(f"(() => {{ const f = document.querySelector({value[0]!r}); f.value = {value[1]!r};"
+             " f.dispatchEvent(new Event('change', { bubbles: true })); })()")
+        _button(p, "Save as defaults")
+    p.wait("!!document.querySelector('.tree') && document.querySelector('.tree') !== window.old", 20)
+    time.sleep(0.3)
+    assert p.js(boxes) == chosen
+    if change == "language":
+        p.wait("document.documentElement.lang === 'de'")
+    else:
+        if change == "defaults":
+            _button(p, "Back")
+        p.click(START)
+        p.wait("document.body.innerText.includes('The run has finished')", 60)
+        assert {f.name for f in tmp_path.rglob("*.jxl")} == {"2.jxl"}
+
+
 def test_a_preset_fills_in_the_form(folder, tmp_path, page):
     """A field changed afterwards makes the values one's own, and they come back; asm stays throughout."""
     config = tmp_path / "c.json"

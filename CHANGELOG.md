@@ -40,6 +40,8 @@ All notable changes to media-optimizer are documented here. The format follows
   and removed, it counted as done.
 - `verify --fix` goes by the same entries, so it no longer deletes a result because another video has its
   name and time.
+- **Subfolders left out on the page stay left out** when you then choose another target folder or save
+  defaults. Before, all were ticked again, so a run converted them too.
 - A video's progress no longer starts with a negative percentage when the computer is busy.
 
 ## [1.2.1] — 2026-12-27
