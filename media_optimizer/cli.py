@@ -354,6 +354,9 @@ def _check_options(parser: argparse.ArgumentParser, args) -> None:
                             ("--listen", args.listen)):
             if given:
                 parser.error(f"{flag} and -y exclude each other: the page asks for the settings")
+        if args.files_from and not (args.input or args.source):
+            # Without a folder a stopped run goes on, with files of its own.
+            parser.error("--files-from needs the folder the files are in")
         return
     if not args.listen:
         for flag, given in (("--root", args.root), ("--allow-host", args.allow_host),
