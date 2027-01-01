@@ -34,7 +34,7 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from . import files, ui
+from . import files, trashview, ui
 from .journal import journal
 from .ui import StyleUI as S
 
@@ -328,6 +328,10 @@ def commit(src: Path, tmp: Path, dest: Path) -> None:
 
 
 # --- trash ---------------------------------------------------------------------
+# Set for its runs by a server with --recycle-bin (web.Session._start).
+RECYCLE_ENV = "MO_RECYCLE_BIN"
+
+
 def _send2trash(path: Path) -> bool:
     try:
         from send2trash import send2trash
@@ -361,6 +365,16 @@ def trash_available() -> bool:
     return shutil.which("gio") is not None or shutil.which("trash-put") is not None
 
 
+def _recycle(path: Path) -> bool:
+    """Into the NAS's own recycle bin. False: none above the file, or it
+    didn't work and the file is where it was; the usual trash is next."""
+    try:
+        # As the Trash view has the root: a source behind a symlink wouldn't be listed.
+        return trashview.into_recycle_bin(Path(os.path.realpath(path.parent)) / path.name)
+    except OSError:
+        return False
+
+
 class Trash:
     """Moves originals to the trash. A file that cannot go there is not
     deleted but queued in ``pending`` (a text file in the working directory)
@@ -372,7 +386,10 @@ class Trash:
         self.outputs = outputs
         self.force = force
         self.backend = os.environ.get("MO_TRASH", "auto")   # tests: "none" = always fail
+        self.recycle_bin = bool(os.environ.get(RECYCLE_ENV))
         self._lock = threading.Lock()                       # video jobs run in parallel
+        # One at a time into the recycle bin: its free names are looked up, then taken.
+        self._recycling = threading.Lock()
         # For the journal: the output that replaced a queued original. Only
         # known for originals queued in this run; the list file keeps the
         # Bash format (one path per line).
@@ -384,7 +401,10 @@ class Trash:
             return True
         before = journal.snapshot(path)
         ok = False
-        if self.backend != "none":
+        if self.recycle_bin:
+            with self._recycling:
+                ok = _recycle(path)
+        if not ok and self.backend != "none":
             ok = _send2trash(path) or _trash_command(path)
         if ok:
             journal.removed(path, before, how="trash", reason="converted", kept=kept)

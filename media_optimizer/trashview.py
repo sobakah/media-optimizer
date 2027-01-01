@@ -12,21 +12,26 @@ page is the only way to get a file back.
 The view lists what lies in those trash folders and came from inside the
 root (the program's own and the other photo program's), restores a file to
 where it was, unless something is there again, and deletes files from the
-trash for good (the page asks first). Nothing here moves a file into the
-trash: the programs do that as before.
+trash for good (the page asks first). The programs move files there as
+before, unless a server was told to use the NAS's own recycle bin
+(use_recycle_bin): then into_recycle_bin puts them into #recycle as the NAS
+does, and the view lists those too.
 
-Nothing else empties that trash, so a server started with --trash-days
+Nothing else empties the programs' trash, so a server started with --trash-days
 deletes what has been in it for longer (AutoEmpty). Both programs may do so
-in the same trash, each in its own container: a lock lets one at a time.
+in the same trash, each in its own container: a lock lets one at a time. The
+recycle bin is left to the NAS, which empties it as set there.
 """
 
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import os
 import shutil
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -38,7 +43,14 @@ except ImportError:          # Windows
     fcntl = None
 
 INFO_SUFFIX = ".trashinfo"
+RECYCLE = "#recycle"         # the recycle bin of UGREEN's and Synology's NAS, at the top of a share
+# What UGREEN's NAS notes on a file in there: when it was deleted, in nanoseconds since 1970.
+RECYCLED_AT = "user.enter_recycle_timestamp"
+# What these programs note: the file's path in the share. Only files with it are theirs to list.
+RECYCLED_FROM = "user.trashview.path"
 CLEAN_EVERY = 24 * 3600.0    # seconds between two automatic clean-ups
+
+use_recycle_bin = False      # a server's --recycle-bin
 
 
 @dataclass
@@ -49,7 +61,7 @@ class Entry:
     size: int               # bytes (a folder: 0)
     folder: bool
     files_path: Path        # the trashed file or folder
-    info_path: Path
+    info_path: Path | None  # None: in the NAS's recycle bin
 
 
 def mount_point(path: Path) -> Path:
@@ -148,10 +160,143 @@ def _entries_in(trash: Path, base: Path | None, root: Path) -> list[Entry]:
     return found
 
 
+# --- the NAS's recycle bin (--recycle-bin) -------------------------------------------
+def recycle_bin(path: Path) -> tuple[Path, Path] | None:
+    """(the recycle bin for *path*, the top of its share), or None where no folder above it
+    has one that can be written to. In a container with single folders of a share, the bin
+    has to be mounted beside them, as it lies in the share."""
+    for share in path.parents:
+        found = share / RECYCLE
+        try:
+            if found.is_dir() and not found.is_symlink():
+                # on another device it belongs to something else, and every file would be copied there
+                same = found.stat().st_dev == path.parent.stat().st_dev
+                return (found, share) if same and os.access(found, os.W_OK | os.X_OK) else None
+        except OSError:
+            return None
+    return None
+
+
+def recycle_bins(root: Path) -> list[tuple[Path, Path]]:
+    """The recycle bins of the shares *root* is in or holds."""
+    root = root.resolve()
+    folders = [root, *mounts_below(root)]
+    with contextlib.suppress(OSError):
+        folders += sorted(d for d in root.iterdir() if (d / RECYCLE).is_dir())
+    return list(dict.fromkeys(found for d in folders if (found := recycle_bin(d / "file")) is not None))
+
+
+def _copy(source: Path, target: Path) -> None:
+    """A copy with dates and attributes that is safely on the disk. Within one file system
+    it shares the data with the original where that is possible (Btrfs, XFS)."""
+    with open(source, "rb") as src, open(target, "xb") as dst:
+        left = os.fstat(src.fileno()).st_size
+        try:
+            while left > 0 and (done := os.copy_file_range(src.fileno(), dst.fileno(), left)):
+                left -= done
+            if left > 0:
+                raise OSError(errno.EIO, "ended early")
+        except (AttributeError, OSError):      # not here: from the start, by hand
+            os.lseek(src.fileno(), 0, os.SEEK_SET)
+            os.lseek(dst.fileno(), 0, os.SEEK_SET)
+            dst.truncate(0)
+            shutil.copyfileobj(src, dst, 1 << 20)
+        dst.flush()
+        os.fsync(dst.fileno())
+        if os.fstat(dst.fileno()).st_size != os.fstat(src.fileno()).st_size:
+            raise OSError(errno.EIO, "the copy isn't complete")
+    shutil.copystat(source, target)
+
+
+def _move(source: Path, target: Path) -> None:
+    """Move a file, also between two mounts of a container, where renaming isn't possible."""
+    try:
+        os.rename(source, target)
+        return
+    except OSError as exc:
+        if exc.errno != errno.EXDEV or source.is_dir():
+            raise
+    part = target.with_name(f".{os.getpid()}-{threading.get_ident()}.part")
+    try:
+        _copy(source, part)
+        os.rename(part, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            part.unlink()
+        raise
+    try:
+        source.unlink()
+    except OSError:                            # it stays where it was, and only there
+        target.unlink()
+        raise
+
+
+def _free_name(path: Path) -> Path:
+    """*path*, or with a number when something has that name already."""
+    free, number = path, 0
+    while free.exists() or free.is_symlink():
+        number += 1
+        free = path.with_name(f"{path.stem} ({number}){path.suffix}")
+    return free
+
+
+def into_recycle_bin(path: Path) -> bool:
+    """Move a file into the recycle bin of its share as the NAS does: under its path in the
+    share, with the time. False, and nothing done, where there is none or it can't be noted
+    where the file came from."""
+    found = recycle_bin(path)
+    if found is None or path.stat().st_nlink > 1:   # what is noted on a hard link shows on its other names
+        return False
+    folder, share = found
+    inside = path.relative_to(share)
+    try:
+        os.setxattr(path, RECYCLED_FROM, os.fsencode(str(inside)))
+        os.setxattr(path, RECYCLED_AT, str(time.time_ns()).encode())
+    except (AttributeError, OSError):          # a file system without attributes, or not our file
+        _forget(path)
+        return False
+    target = folder / inside
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _move(path, _free_name(target))
+    except BaseException:
+        _forget(path)
+        raise
+    return True
+
+
+def _forget(path: Path) -> None:
+    for name in (RECYCLED_FROM, RECYCLED_AT):
+        with contextlib.suppress(AttributeError, OSError):
+            os.removexattr(path, name)
+
+
+def _recycled(folder: Path, share: Path, root: Path) -> list[Entry]:
+    """What these programs moved to a recycle bin from inside *root*."""
+    found = []
+    for place, _, names in os.walk(folder):
+        for name in names:
+            path = Path(place, name)
+            try:
+                original = share / os.fsdecode(os.getxattr(path, RECYCLED_FROM))
+                when = int(os.getxattr(path, RECYCLED_AT)) / 1e9
+                size = path.lstat().st_size
+                deleted = datetime.fromtimestamp(when).isoformat(timespec="seconds")
+            except (AttributeError, OSError, ValueError, OverflowError):
+                continue                       # the NAS's own, or not readable
+            original = Path(os.path.normpath(original))
+            if _inside(original, root):
+                found.append(Entry(hashlib.sha1(os.fsencode(str(path))).hexdigest()[:16], original, deleted,
+                                   size, False, path, None))
+    return found
+
+
 def entries(root: Path) -> list[Entry]:
     """What lies in the trash and came from inside *root*, newest first."""
     root = root.resolve()
     found = [e for trash, base in trash_folders(root) for e in _entries_in(trash, base, root)]
+    if use_recycle_bin:
+        found += [e for folder, share in recycle_bins(root) for e in _recycled(folder, share, root)]
     found.sort(key=lambda e: (e.deleted, str(e.original)), reverse=True)
     return found
 
@@ -174,9 +319,13 @@ def restore(root: Path, ids: list[str]) -> tuple[list[Path], list[str]]:
             entry.original.parent.mkdir(parents=True, exist_ok=True)
             # link-then-unlink is no option for folders; a rename within the
             # mount is atomic, and the check above leaves only a race.
-            os.rename(entry.files_path, entry.original)
+            _move(entry.files_path, entry.original)
         except OSError as exc:
             problems.append(f"{entry.original.name}: {exc.strerror or exc}")
+            continue
+        if entry.info_path is None:
+            _forget(entry.original)
+            restored.append(entry.original)
             continue
         try:
             entry.info_path.unlink()
@@ -199,7 +348,8 @@ def _delete(chosen: list[Entry]) -> tuple[int, list[str]]:
                 shutil.rmtree(entry.files_path)
             else:
                 entry.files_path.unlink()
-            entry.info_path.unlink()
+            if entry.info_path is not None:
+                entry.info_path.unlink()
         except OSError as exc:
             problems.append(f"{entry.original.name}: {exc.strerror or exc}")
             continue

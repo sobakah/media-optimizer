@@ -23,7 +23,7 @@ import signal
 import sys
 from pathlib import Path
 
-from . import files, folders, gpu, proc, safety, ui
+from . import files, folders, gpu, proc, safety, trashview, ui
 from .config import (FOLDER_CHOICE, NAME, RC_BAD_SETTING, RC_CANNOT_START, RC_INTERRUPTED, RULES, Settings,
                      SettingsError, __version__, load_settings, parse_value, user_path)
 from .events import events
@@ -154,6 +154,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--trash-days", type=_trash_days, metavar="DAYS",
                    help="with --listen, delete files for good once they have been in the trash of --root for "
                         "this many days (without it: never)")
+    g.add_argument("--recycle-bin", action="store_true",
+                   help="with --listen, move originals to the NAS's own recycle bin (#recycle at the top of "
+                        "their share, as on a UGREEN NAS) where there is one, instead of a trash folder")
 
     # --- images ---
     p = sub.add_parser("images", help="JPEG/PNG -> JPEG XL or WebP")
@@ -307,9 +310,8 @@ def _settings(args, *, folder_choice: bool = True, origins: dict[str, str] | Non
 
 
 def _trash_days(value: str) -> int:
-    from .trashview import parse_days
     try:
-        return parse_days(value)
+        return trashview.parse_days(value)
     except ValueError:
         raise argparse.ArgumentTypeError("a whole number of days, 1 or more") from None
 
@@ -333,7 +335,7 @@ def _check_options(parser: argparse.ArgumentParser, args) -> None:
     if not args.listen:
         for flag, given in (("--root", args.root), ("--allow-host", args.allow_host),
                             ("--behind-https", args.behind_https), ("--allow-return", args.allow_return),
-                            ("--trash-days", args.trash_days)):
+                            ("--trash-days", args.trash_days), ("--recycle-bin", args.recycle_bin)):
             if given:
                 parser.error(f"{flag} only applies together with --listen")
     if args.trash_days and args.dry_run:
@@ -464,6 +466,7 @@ def _run_web(args) -> int:
                           dry_run=args.dry_run, reset=args.reset, results=args.results,
                           elsewhere=(other, other_origins), config=args.config)
     if mode is not None:
+        trashview.use_recycle_bin = args.recycle_bin
         try:
             return web.serve_network(session, mode, trash_days=args.trash_days)
         except OSError as exc:

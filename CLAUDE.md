@@ -146,7 +146,7 @@ static/          the page: app.js, style.css, base.css and icons.js (lyrembed's)
 desktop.py       the app-menu entry (--install-desktop-entry), as in keepbest and lyrembed
 container.py     toolbox and distrobox (lyrembed's, unchanged; see the family block)
 servermode.py    server mode (--listen): lyrembed's, unchanged (login, Host/Origin, the root)
-trashview.py     the Trash view of server mode; the same file as keepbest's, unchanged
+trashview.py     server mode's Trash view and the NAS's recycle bin; the same file as keepbest's, unchanged
 notify.py        a desktop notification (notify-send with an "Open" button, else gdbus)
 selfupdate.py    a newer release: git ls-remote tags, at every start in a thread (known: the last
                  answer), pipx commands, restart (exec)
@@ -339,6 +339,9 @@ Breaking any of these has caused data loss or silent corruption before.
   It runs during a run too, which only adds files that aren't due. Both programs' servers can share one
   trash: a clean-up lists and deletes under a lock. An option, not a setting: the page must not be able
   to start it.
+- `--recycle-bin`: the run is a child, so the server hands it on as `MO_RECYCLE_BIN` (`safety.RECYCLE_ENV`).
+  `Trash` lets one worker at a time into `#recycle`, as `trashview` looks up a free name and then takes it.
+  Where it fails, the usual trash is next. Whether UGOS lists and restores these files is unchecked.
 
 ## Conventions
 

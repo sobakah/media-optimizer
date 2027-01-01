@@ -26,6 +26,7 @@ media-optimizer starts only with exactly one of these two:
 | `--behind-https` | With the password: a proxy in front speaks HTTPS |
 | `--allow-return URL` | A page outside this computer that `--return-url` may lead to, such as keepbest's on the same NAS |
 | `--trash-days DAYS` | Cleans up the trash: what has been in it for more than this many days is deleted for good. Without it, media-optimizer never empties the trash |
+| `--recycle-bin` | Moves originals to the NAS's own recycle bin instead of a trash folder ([how](#the-nass-recycle-bin)) |
 
 Without `--listen`, none of this changes anything.
 
@@ -39,7 +40,7 @@ keepbest in server mode starts media-optimizer in server mode too, on a port of 
 - A run goes on when the page is closed, whoever closes it. There is no **Close**, except **Back to …** on a page keepbest opened.
 - There is no update check and no desktop notification.
 
-**Trash**: a NAS's own recycle bin doesn't show what a container moved to the trash. **Trash** on the page lists what media-optimizer and keepbest moved there from inside `--root`.
+**Trash**: without `--recycle-bin`, a NAS's own recycle bin doesn't show what a container moved to the trash. **Trash** on the page lists what media-optimizer and keepbest moved there from inside `--root`.
 
 - **Restore** puts a file back where it was, but never over a file that is there again.
 - **Delete for good** can't be undone.
@@ -50,6 +51,21 @@ keepbest in server mode starts media-optimizer in server mode too, on a port of 
 - It runs when media-optimizer starts and then once a day, also during a run.
 - It deletes what **Trash** lists, whichever of the two programs moved it there. A file without a readable date stays.
 - If keepbest's server uses the same folders, give both the same number of days: the smaller one counts.
+
+## The NAS's recycle bin
+
+A UGREEN NAS has a folder `#recycle` at the top of a share. With `--recycle-bin`, media-optimizer moves originals there as the NAS does: under their path in the share, with the time of the deletion.
+
+- media-optimizer looks for `#recycle` in the folders above each file. If a container has only single folders of a share, mount `#recycle` beside them, as it lies in the share:
+
+  ```yaml
+  - /volume1/share/Photos:/share/Photos
+  - /volume1/share/#recycle:/share/#recycle
+  ```
+
+- media-optimizer says at its start which recycle bins it found. Files without one above them go to the trash folder as usual.
+- **Trash** lists the originals media-optimizer and keepbest moved there, and **Restore** works for them too. It doesn't list what was deleted in other ways.
+- The NAS empties its recycle bin itself. `--trash-days` doesn't touch it.
 
 ## In a container
 

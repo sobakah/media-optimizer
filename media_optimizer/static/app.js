@@ -723,10 +723,12 @@ function TrashView({ onClose, onError, busyRun }) {
     <div class="row"><button class="btn" onClick=${onClose}><${Icon} name="left" /> Back</button></div>
     <h1>Trash</h1>
     <p class="muted">Files media-optimizer and keepbest moved to the trash from ${data ? data.root : 'this folder'}.
-      The NAS's own recycle bin doesn't hold them: restore them here, or delete them for good.</p>
+      ${data && data.recycleBin ? 'Those in the NAS\'s recycle bin are listed too.'
+        : 'The NAS\'s own recycle bin doesn\'t hold them: restore them here, or delete them for good.'}</p>
     ${data && (data.days
       ? html`<p class="note note-info"><strong>Automatic clean-up is on:</strong> media-optimizer deletes files for good after ${data.days === 1 ? 'a day' : `${data.days} days`} in the trash.</p>`
       : html`<p class="note note-gray"><strong>Automatic clean-up is off:</strong> media-optimizer deletes nothing here by itself. The option <code>--trash-days</code> switches it on.</p>`)}
+    ${data && data.recycleBin && html`<p class="note note-gray">The NAS empties its recycle bin itself, as set there.</p>`}
     ${busyRun && html`<p class="note note-warn">A run is going on: change the trash when it has finished.</p>`}
     ${note && html`<p class="note note-info">${note}</p>`}
     ${!data ? html`<p class="muted">Looking in the trash…</p>` : entries.length === 0 ? html`<p class="muted">The trash is empty.</p>` : html`

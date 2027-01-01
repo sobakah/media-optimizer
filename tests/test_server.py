@@ -9,6 +9,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -17,7 +18,7 @@ from urllib.parse import quote
 
 import pytest
 
-from media_optimizer import servermode, trashview, web
+from media_optimizer import safety, servermode, trashview, web
 from media_optimizer.config import Settings
 
 NAS = "nas.example:8445"
@@ -288,6 +289,107 @@ def test_server_mode_says_whether_it_cleans_up(share, monkeypatch, capsys, days,
     assert f"Automatic clean-up of the trash {said}" in capsys.readouterr().out
 
 
+# --- the NAS's recycle bin (--recycle-bin) -----------------------------------------
+@pytest.fixture
+def recycle(share, monkeypatch):
+    """A share with the NAS's recycle bin, and a server's --recycle-bin."""
+    (share.parent / "#recycle").mkdir()
+    try:
+        os.setxattr(share, "user.probe", b"1")
+    except (AttributeError, OSError):
+        pytest.skip("no extended attributes here")
+    monkeypatch.setattr(trashview, "use_recycle_bin", True)
+    return share.parent / "#recycle"
+
+
+def _notes(path: Path) -> list[str]:
+    return [name for name in os.listxattr(path) if name.startswith("user.")]
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_a_run_moves_originals_to_the_recycle_bin(share, recycle, media, tmp_path, linked):
+    """Through the page: the run is a process of its own and has to be told."""
+    shutil.copy2(media / "photo.jpg", share / "2024" / "photo.jpg")
+    photo = share / "2024" / "photo.jpg"
+    before = (photo.read_bytes(), photo.stat().st_mtime_ns)
+    if linked:
+        (share / "link").symlink_to(share / "2024")
+    srv = _start(share)
+    try:
+        session = srv.session
+        session.set_folder(str(share / ("link" if linked else "2024")), "")
+        session.start({"settings": {"journal_file": str(share / "j.jsonl"), "log": False}, "mode": "new"})
+        deadline = time.monotonic() + 60
+        while session.phase != "finished" and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert (share / "2024" / "photo.jxl").exists(), session.log.since(0)
+        moved = recycle / "Photos" / "2024" / "photo.jpg"
+        assert not photo.exists() and (moved.read_bytes(), moved.stat().st_mtime_ns) == before
+        assert not list(share.parent.glob(".Trash*"))
+        removed = [e for e in map(json.loads, (share / "j.jsonl").read_text().splitlines()) if e["event"] == "removed"]
+        assert [(e["path"], e["how"]) for e in removed] == [(str(photo), "trash")]
+        (recycle / "Photos" / "by the NAS.jpg").write_bytes(b"jpg")        # not ours to list
+        listed = json.loads(_net(srv, "GET", "/api/trash")[1])
+        assert listed["recycleBin"] and [e["path"] for e in listed["entries"]] == ["2024/photo.jpg"]
+        response, data = _net(srv, "POST", "/api/trash/restore", {"ids": [listed["entries"][0]["id"]]})
+        assert json.loads(data)["count"] == 1 and (photo.read_bytes(), photo.stat().st_mtime_ns) == before
+        assert _notes(photo) == []
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_parallel_workers_take_turns_at_the_recycle_bin(share, recycle, monkeypatch):
+    """"x.jpg", there already, is to be called "x (1).jpg": the name another worker was about to
+    give to a file called so. Both looked, both found it free, and one replaced the other."""
+    (recycle / "Photos").mkdir()
+    (recycle / "Photos" / "x.jpg").write_bytes(b"older")
+    (share / "x.jpg").write_bytes(b"one")
+    (share / "x (1).jpg").write_bytes(b"two")
+    real = trashview._free_name
+
+    def slowly(path):
+        found = real(path)
+        time.sleep(0.2)
+        return found
+    monkeypatch.setattr(trashview, "_free_name", slowly)
+    monkeypatch.setenv(safety.RECYCLE_ENV, "1")
+    trash = safety.Trash(None, force=False, outputs=lambda path: [])
+    threads = [threading.Thread(target=trash.remove, args=(share / name, share / "x.jxl"))
+               for name in ("x.jpg", "x (1).jpg")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert sorted(p.read_bytes() for p in (recycle / "Photos").iterdir()) == [b"older", b"one", b"two"]
+
+
+def test_an_original_the_recycle_bin_refuses_is_kept(share, recycle, monkeypatch, tmp_path):
+    (share / "x.jpg").write_bytes(b"jpg")
+    monkeypatch.setenv(safety.RECYCLE_ENV, "1")
+    monkeypatch.setattr(trashview, "_move", lambda *a: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    trash = safety.Trash(tmp_path / "pending", force=False, outputs=lambda path: [])   # and MO_TRASH=none
+    assert not trash.remove(share / "x.jpg", share / "x.jxl")
+    assert (share / "x.jpg").read_bytes() == b"jpg" and _notes(share / "x.jpg") == []
+    assert str(share / "x.jpg") in (tmp_path / "pending").read_text()
+
+
+@pytest.mark.parametrize("there", [True, False])
+def test_server_mode_names_the_recycle_bins(share, recycle, capsys, monkeypatch, there):
+    if not there:
+        recycle.rmdir()
+    made = []
+    real = web._Server
+    monkeypatch.setattr(web, "_Server", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    session = web.Session(Settings(), {}, None, None)
+    thread = threading.Thread(target=web.serve_network, args=(session, _mode(share)), daemon=True)
+    thread.start()
+    _wait(lambda: made)
+    made[0].stop.set()
+    thread.join(5)
+    assert (str(recycle) if there else "no #recycle folder here") in capsys.readouterr().out
+
+
 # --- the page in server mode ------------------------------------------------------
 def test_server_mode_refuses_everything_without_the_proxy_key(proxied):
     for path in ("/", "/static/app.js", "/api/state", "/api/trash"):
@@ -381,7 +483,8 @@ def test_server_mode_trash_api(proxied, share):
     _trash(share.parent, "c.png", "Photos/c.png")
     entry = json.loads(_net(proxied, "GET", "/api/trash")[1])["entries"][0]["id"]
     response, data = _net(proxied, "POST", "/api/trash/delete", {"ids": [entry]})
-    assert json.loads(data) == {"count": 1, "problems": [], "root": str(share.resolve()), "days": None, "entries": []}
+    assert json.loads(data) == {"count": 1, "problems": [], "root": str(share.resolve()), "days": None, "recycleBin": False,
+                                "entries": []}
 
 
 def test_the_local_page_has_no_trash(tmp_path):
@@ -446,6 +549,7 @@ def test_a_run_goes_on_when_the_page_is_gone(share, monkeypatch):
 @pytest.mark.parametrize("args, message", [
     (["run", "--web", "--root", "/x"], "--root only applies together with --listen"),
     (["run", "-y", "--listen", "0.0.0.0:8081", "/x"], "exclude each other"),
+    (["run", "--web", "--recycle-bin"], "--recycle-bin only applies together with --listen"),
     (["run", "--web", "--trash-days", "30"], "--trash-days only applies together with --listen"),
     (["run", "--web", "--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "0"], "a whole number of days, 1 or more"),
     (["run", "--web", "--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "30", "-n"], "doesn't go with a dry run"),

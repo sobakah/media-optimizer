@@ -50,7 +50,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import container, files, folders, proc, questions, selfupdate, servermode, trashview
+from . import container, files, folders, proc, questions, safety, selfupdate, servermode, trashview
 from .results import Tally
 from .config import (FOLDER_CHOICE, NAME, PROJECT_URL, RC_OK, RULES, Settings, SettingsError, __version__,
                      check_value, config_file, load_settings, save_config, state_dir, to_env, user_path)
@@ -442,6 +442,7 @@ class Session:
     def trash(self) -> dict:
         assert self.mode is not None
         return {"root": str(self.mode.root), "days": self.trash_days,
+                "recycleBin": trashview.use_recycle_bin and bool(trashview.recycle_bins(self.mode.root)),
                 "entries": [trashview.as_json(e, self.mode.root) for e in trashview.entries(self.mode.root)]}
 
     def trash_change(self, action: str, ids) -> dict:
@@ -572,6 +573,9 @@ class Session:
             s.delete_original = delete
         cmd = self.command(mode, bool(body.get("dry_run")), events_file, target)
         env = {**os.environ, **to_env(s), "COLUMNS": str(LOG_COLUMNS)}
+        env.pop(safety.RECYCLE_ENV, None)
+        if trashview.use_recycle_bin:
+            env[safety.RECYCLE_ENV] = "1"
         master, slave = os.openpty()
         try:
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, LOG_COLUMNS, 0, 0))
@@ -1259,6 +1263,12 @@ def serve_network(session: Session, mode: servermode.ServerMode, trash_days: int
         cleaner.start()
     else:
         _say("Automatic clean-up of the trash is off (--trash-days DAYS switches it on).")
+    if trashview.use_recycle_bin:
+        bins = [str(folder) for folder, _ in trashview.recycle_bins(mode.root)]
+        _say(f"Originals are moved to the NAS's recycle bin: {', '.join(bins)}. Without one above it, "
+             "a file goes to the trash as usual." if bins else
+             f"--recycle-bin: no {trashview.RECYCLE} folder here that can be written to. "
+             "Originals go to the trash as usual.")
     try:
         while not server.stop.wait(1.0):
             pass

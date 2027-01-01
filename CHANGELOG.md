@@ -13,6 +13,9 @@ All notable changes to media-optimizer are documented here. The format follows
 - **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the
   trash for more than 30 days are deleted for good. Without the option nothing is, as before. The Trash
   view says whether it is on.
+- **Server mode can use the NAS's own recycle bin:** with `--recycle-bin`, originals go to the folder
+  `#recycle` of their share on a UGREEN NAS instead of a trash folder the NAS doesn't know. See
+  `docs/SERVER.md`.
 
 ### Fixed
 
