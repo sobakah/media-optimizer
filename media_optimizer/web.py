@@ -264,6 +264,7 @@ class Session:
         self.background = False           # the run goes on when the page is gone
         self.run_number = 0               # the page's log belongs to one run
         self._last: dict | None = None    # the last run: what the form sent, and where a real one goes
+        self._picked: dict[str, dict] = {}    # back on the form: the last run's single files
         self._starting = False            # a start between its check and its child
         self.boot = secrets.token_urlsafe(6)  # a new one after an update: the page loads itself again
         self.update: dict | None = None       # a newer media-optimizer (offer_update)
@@ -362,15 +363,18 @@ class Session:
         info: dict = {"source": str(self.source) if self.source else "",
                       "target": str(self.target) if self.target else "", "error": error, "resume": None,
                       "busy": busy, "tree": [], "rootCounts": [0, 0], "notes": [], "dryRun": self.dry_run,
-                      "reset": self.reset}
+                      "reset": self.reset, "picked": {}}
         if error:
             return info
         if state is not None:
             info["resume"] = {"output": state.output, "done": state.done,
+                              "files": None if state.files is None else len(state.files),
                               "changed": {k: v for k, v in state.settings.items()
                                           if k in RULES and getattr(Settings(), k) != v}}
+        info["picked"] = self._picked
         found: list = []
         counts = folders.media_counts(self.source, self.settings, found)
+        self._found = found
         info["rootCounts"] = list(counts.get(folders.ROOT, (0, 0)))
         info["tree"] = [{"rel": rel, "images": counts.get(rel, (0, 0))[0], "videos": counts.get(rel, (0, 0))[1]}
                         for rel in folders.subfolder_entries(counts)]
@@ -410,10 +414,33 @@ class Session:
 
     def cached_for(self, values: dict) -> dict:
         """cached() with the form's values; invalid ones keep their setting."""
+        return self.cached(self._valid(values))
+
+    def _valid(self, values: dict) -> Settings:
         s, errors = _settings_from(self.settings, values)
         if errors:
             s, _ = _settings_from(self.settings, {k: v for k, v in values.items() if k not in errors})
-        return self.cached(s)
+        return s
+
+    def folder_files(self, rel: str, values: dict) -> dict:
+        """The files directly in a folder of the tree, and why a run with the
+        form's values would leave one alone: known from an earlier run, or too small."""
+        s = self._valid(values)
+        view = getattr(self, "_cache_view", None)
+        known = view.known(s) if view is not None and s.use_cache else lambda path, is_video: False
+        out = []
+        for path, is_video in folders.folder_files(getattr(self, "_found", []), rel):
+            try:
+                size = path.stat().st_size
+            except OSError:
+                continue                  # gone since the folder was read
+            why = ""
+            if known(path, is_video):
+                why = "cached"
+            elif is_video and not s.clip_stage and size < s.min_size_mb * 1024 * 1024:
+                why = "small"
+            out.append({"name": path.name, "video": is_video, "size": size, "why": why})
+        return {"files": out}
 
     def setup(self) -> dict:
         return {"folder": self.folder_info(), "schema": questions.schema(self.settings, self.origins)}
@@ -425,6 +452,7 @@ class Session:
         self.source = self._inside(source) if source.strip() else None
         self.target = self._inside(target) if target.strip() else None
         self._folder_choice()
+        self._picked = {}
         self.bump()
         return self.setup()
 
@@ -562,6 +590,12 @@ class Session:
         s, errors = self._checked(self.settings, body.get("settings") or {})
         if errors:
             raise ApiError(400, "Some settings are not valid.", {"fields": errors})
+        picked = _picked(body.get("files"))
+        chosen = None
+        if picked and not (mode == "resume" and state is not None):       # a resumed run has its own
+            chosen = folders.chosen_paths(self.source, s, picked)
+            if not chosen:
+                raise ApiError(400, "No files are chosen.")
         self._tmp = tempfile.TemporaryDirectory(prefix="mo_web_")
         events_file = Path(self._tmp.name) / "events.jsonl"
         events_file.touch()
@@ -572,6 +606,10 @@ class Session:
             target, delete = state.output or "", state.settings.get("delete_original")
             s.delete_original = delete
         cmd = self.command(mode, bool(body.get("dry_run")), events_file, target)
+        if chosen is not None:
+            list_file = Path(self._tmp.name) / "files.txt"
+            list_file.write_bytes(b"".join(os.fsencode(p) + b"\0" for p in chosen))
+            cmd += ["--files-from", str(list_file)]
         env = {**os.environ, **to_env(s), "COLUMNS": str(LOG_COLUMNS)}
         env.pop(safety.RECYCLE_ENV, None)
         if trashview.use_recycle_bin:
@@ -593,7 +631,7 @@ class Session:
             self.child, self.phase, self.code, self.stopping, self.background = child, "running", None, False, False
             self.log, self.progress = Log(), Progress()
             self.run_number += 1
-            self._last = {"settings": body.get("settings") or {}, "mode": mode, "dry_run": bool(body.get("dry_run")),
+            self._last = {"settings": body.get("settings") or {}, "files": picked, "mode": mode, "dry_run": bool(body.get("dry_run")),
                           "real": {"target": target, "deletes": not target if delete is None else delete}}
         self.bump()
         reader = threading.Thread(target=self._read_output, args=(master,), name="mo-web-output", daemon=True)
@@ -629,7 +667,7 @@ class Session:
             if self._real_run() is None:
                 raise ApiError(409, "There is no finished preview to run for real.")
             last = self._last
-        self.start({"settings": last["settings"], "mode": last["mode"], "dry_run": False})
+        self.start({"settings": last["settings"], "files": last.get("files"), "mode": last["mode"], "dry_run": False})
 
     def back_to_form(self) -> None:
         """Back to the form with the values the last run had."""
@@ -642,6 +680,7 @@ class Session:
                 if getattr(settings, name, None) != getattr(self.settings, name, None):
                     self.origins.pop(name, None)      # chosen on the form now
             self.settings, self.dry_run, self.reset = settings, last["dry_run"], last["mode"] == "reset"
+            self._picked = last.get("files") or {}
             self.phase = "setup"
         self.bump()
 
@@ -767,6 +806,7 @@ class Session:
             if self.phase != "finished":
                 raise ApiError(409, "The run has not finished.")
             self.phase = "setup"
+            self._picked = {}
         self.bump()
 
     def quit(self) -> None:
@@ -846,6 +886,19 @@ def _settings_from(base: Settings, values: dict) -> tuple[Settings, dict[str, st
             continue
         setattr(s, name, value)
     return s, errors
+
+
+def _picked(value) -> dict[str, dict]:
+    """The page's folders with single files chosen: {folder: {"only": [names]} or {"without": [names]}}."""
+    if not value:
+        return {}
+    ok = isinstance(value, dict) and all(
+        isinstance(part, dict) and len(part) == 1 and next(iter(part)) in ("only", "without")
+        and isinstance(names := next(iter(part.values())), list) and all(isinstance(n, str) for n in names)
+        for part in value.values())
+    if not ok:
+        raise ApiError(400, "The choice of files is not valid.")
+    return {rel: {kind: sorted(set(names)) for kind, names in part.items()} for rel, part in value.items()}
 
 
 # --- HTTP ------------------------------------------------------------------------
@@ -1138,6 +1191,9 @@ class _Handler(BaseHTTPRequestHandler):
         if method == "POST" and path == "/api/cached":
             values = body.get("settings")
             return session.cached_for(values if isinstance(values, dict) else {})
+        if method == "POST" and path == "/api/folder/files":
+            values = body.get("settings")
+            return session.folder_files(str(body.get("rel") or "."), values if isinstance(values, dict) else {})
         if method == "GET" and path == "/api/files":
             return session.files((query.get("stage") or [""])[0], (query.get("which") or [""])[0])
         if method == "GET" and path == "/api/defaults":

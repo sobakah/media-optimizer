@@ -87,3 +87,22 @@ def test_start_is_possible_after_the_same_folders_were_applied(folder, page):
     p.click(".field + .row .btn")
     p.wait(CAN_START)
     assert p.js("document.querySelector('#target').value") == ""
+
+
+def test_choosing_single_files(folder, tmp_path, page):
+    d, o = folder("b4", "a/1.jpg=photo.jpg", "a/2.jpg=photo.jpg", "3.jpg=photo.jpg"), tmp_path / "b4out"
+    p = page(d, o, "--no-log", "--no-journal")
+    folder_box = "document.querySelector('.tree > li:nth-child(2) > label input')"
+    row = ".tree > li:nth-child(2) .tree-files li:nth-child({}) input"
+    p.click(".tree > li:nth-child(1) > label input")
+    p.click(".tree > li:nth-child(2) > button[aria-expanded]")
+    p.wait(f"!!document.querySelector({row.format(2)!r})")
+    p.click(row.format(1))
+    p.wait(f"{folder_box}.indeterminate && document.body.innerText.includes('1 of 2 chosen')")
+    p.click(row.format(2))                                    # none left: the folder's box is off
+    p.wait(f"!{folder_box}.indeterminate && !{folder_box}.checked")
+    p.click(row.format(2))
+    p.wait(f"{folder_box}.indeterminate")
+    p.click(START)
+    p.wait("document.body.innerText.includes('The run has finished')", 60)
+    assert {f.relative_to(o).as_posix() for f in o.rglob("*.jxl")} == {"a/2.jxl"}

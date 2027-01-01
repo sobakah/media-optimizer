@@ -13,7 +13,8 @@ use, so they always see the same files:
 - An unreadable folder is reported and skipped; it never fails the batch.
 
 ``source_files`` adds the folder choice of the settings (``subfolders``,
-``exclude_folders``); every scan of the source goes through it.
+``exclude_folders``), or the single files chosen instead (``Chosen``); every
+scan of the source goes through it.
 
 The real type comes from the first bytes of the file, never from the
 extension: cjxl and cwebp detect the format by content, so a PNG named .jpg
@@ -27,6 +28,7 @@ import os
 import re
 import struct
 import sys
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
@@ -136,11 +138,79 @@ def source_files(root: Path, match: Callable[[str], bool], settings, *,
     """find_files with the folder choice of the settings: subfolders
     "exclude" scans only root, exclude_folders leaves those folders' own
     files out. "ask" that was not answered (no terminal, a resumed run of an
-    older version) counts as include."""
+    older version) counts as include. Files chosen one by one
+    (settings.chosen_files) replace the folder choice."""
+    chosen = settings.chosen_files
+    if chosen is not None:
+        return (path for path in find_files(root, match, include_hidden=settings.include_hidden, report=report)
+                if path in chosen)
     maxdepth = 1 if settings.subfolders == "exclude" else None
     skip = frozenset(normalize_folder(f) for f in settings.exclude_folders)
     return find_files(root, match, include_hidden=settings.include_hidden, maxdepth=maxdepth,
                       report=report, skip_folders=skip)
+
+
+class Chosen:
+    """The single files a run covers (--files-from; the page's choice), by
+    their path in the source folder. A file the run renames keeps its place:
+    a later stage would not find it otherwise."""
+
+    def __init__(self, source: Path, paths: Iterable[str]) -> None:
+        self.source = source
+        self._paths = {os.path.normpath(p) for p in paths}
+        self._lock = threading.Lock()
+
+    def __contains__(self, path: Path) -> bool:
+        return os.path.relpath(path, self.source) in self._paths
+
+    def __len__(self) -> int:
+        return len(self._paths)
+
+    def paths(self) -> list[str]:
+        with self._lock:
+            return sorted(self._paths)
+
+    def renamed(self, old: Path, new: Path) -> None:
+        with self._lock:
+            if old in self:
+                self._paths.add(os.path.relpath(new, self.source))
+
+
+def read_paths(list_file: Path) -> list[str]:
+    """The paths in a list: one per line, lines with # left out, or all
+    separated by NUL characters (find -print0), for names with a line break."""
+    text = os.fsdecode(list_file.read_bytes())
+    if "\0" in text:
+        return [p for p in text.split("\0") if p]
+    lines = (line.removesuffix("\r") for line in text.split("\n"))
+    return [line for line in lines if line.strip() and not line.startswith("#")]
+
+
+def choose(source: Path, paths: Iterable[str], settings) -> tuple[Chosen, list[tuple[str, str]]]:
+    """The listed files as a Chosen, and the lines no stage will take with the
+    reason. Paths are absolute or relative to *source*; an absolute one may
+    reach the folder another way (a symlink)."""
+    wanted = extension_matcher(["jpg", "jpeg", "png", "gif", *settings.video_extensions], exclude_parts=True)
+    real_source = os.path.realpath(source)
+    good, problems = [], []
+    for line in paths:
+        path = source / line
+        rel = os.path.normpath(os.path.join(os.path.relpath(os.path.realpath(path.parent), real_source), path.name))
+        parts = Path(rel).parts
+        if rel.startswith(".." + os.sep):
+            problem = "not inside the source folder"
+        elif path.is_symlink() or not path.is_file():
+            problem = "no such file"
+        elif any(_skip_dir(part, settings.include_hidden) for part in parts[:-1]) or parts[-1].startswith("._") or (
+                parts[-1].startswith(".") and not settings.include_hidden):
+            problem = "hidden, or in a folder that is always skipped"
+        elif not wanted(parts[-1]):
+            problem = "not a picture, GIF or video this converts"
+        else:
+            good.append(rel)
+            continue
+        problems.append((line, problem))
+    return Chosen(source, good), problems
 
 
 def count(root: Path, match, settings) -> int:

@@ -217,8 +217,11 @@ Breaking any of these has caused data loss or silent corruption before.
 13. **Scans of the source only through `files.source_files`** (same skip rules and folder choice
     for stages, counts and preflight). The folder choice (`subfolders`, `exclude_folders`) is
     settled by `folders.resolve` before the run state is saved; an excluded folder loses only its
-    own files. It belongs to the folder it was given with: another folder starts from the config
-    file alone (`config.FOLDER_CHOICE`; the page: `Session._folder_choice`).
+    own files. Single files (`--files-from`, `files.Chosen` in `Settings.chosen_files`, no setting)
+    replace it; they are saved in the state (`RunState.files`), and a file the run renames has to be
+    told to them (`Chosen.renamed`). The choice belongs to the folder it was given with: another
+    folder starts from the config file alone (`config.FOLDER_CHOICE`; the page:
+    `Session._folder_choice`).
 14. **Every change to a media file goes into the journal** (`journal.py`): `converted`, `renamed`,
     `copied`, `removed`, after the action succeeded, never for skips, discards, failures or in a
     dry run, and none when size and time can't be read (picktag matches by them). A new place that
@@ -394,6 +397,9 @@ Breaking any of these has caused data loss or silent corruption before.
   (`Progress.groups`) and only sent when their list is opened (`/api/files`). A new reason needs its
   text in `WHY` in `app.js`. The form's values exist only in the run they started (`Session._last`):
   `run_for_real` and `back_to_form` take them from there.
+- **Single files on the page**: the form sends `files` beside the settings, per folder with only some
+  of its files `{"only": names}` or `{"without": names}`; `Session._start` makes the list from it
+  (`folders.chosen_paths`), in a file, as an environment variable holds 128 KB at most.
 - **The folder picker** is keepbest's: the server lists folders (`web.list_folders`,
   `/api/folders`), names only; a symlink keeps the path it was reached by. Choosing another folder
   makes a new form, so `useFolder` carries the form's changes over (`edits`).

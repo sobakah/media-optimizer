@@ -109,6 +109,10 @@ details.folded[open] summary { margin-bottom: 8px; }
 .tree label { display: inline-flex; gap: 8px; align-items: baseline; cursor: pointer; }
 .tree .cached { color: var(--warn); font-size: 13px; }
 .tree li.done-before .mono { opacity: .6; }
+.tree .chosen { color: var(--accent-ink); font-size: 13px; }
+.tree .tree-files { flex: 1 0 100%; list-style: none; margin: 0 0 4px; padding: 0 0 0 22px; max-height: 380px; overflow: auto; }
+.tree-files .mono { overflow-wrap: anywhere; }
+.tree-files > li + li { border-top: 0; }
 
 /* the run */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 4px 0; }

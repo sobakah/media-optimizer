@@ -8,6 +8,8 @@ All notable changes to media-optimizer are documented here. The format follows
 
 ### Added
 
+- **Convert single files:** *Choose files* beside a folder on the page lists its files with a checkbox
+  each, and says which ones would be skipped and why. Without the page, `--files-from FILE` takes a list.
 - **A `Dockerfile` for server mode**: build media-optimizer's container image yourself, with ffmpeg 9 and
   the driver for AMD graphics. See *In a container* in `docs/SERVER.md`.
 - **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the
@@ -28,9 +30,9 @@ All notable changes to media-optimizer are documented here. The format follows
   entry, the two have to show the same picture.
 - The second of two such pictures is converted in a later run too. Once the first one had been converted
   and removed, it counted as done.
-- A video's progress no longer starts with a negative percentage when the computer is busy.
 - `verify --fix` goes by the same entries, so it no longer deletes a result because another video has its
   name and time.
+- A video's progress no longer starts with a negative percentage when the computer is busy.
 
 ## [1.2.1] — 2026-12-27
 

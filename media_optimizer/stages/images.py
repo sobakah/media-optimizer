@@ -125,7 +125,13 @@ class ImageStage(BatchStage):
                 ui.say("CORRECTED", S.MAGENTA, f"'{src.name}' ({real}) -> '{target.name}'")
                 log.file(self.tag, "CORRECTED", src, target.name)
                 journal.renamed(src, target, "extension")
+                self._still_chosen(src, target)
         return result
+
+    def _still_chosen(self, src: Path, target: Path) -> None:
+        """A GIF named .png is the GIF stage's under its new name."""
+        if self.s.chosen_files is not None:
+            self.s.chosen_files.renamed(src, target)
 
     def _take_over(self, src: Path, real: str, folder: Path, stem: str) -> FileResult:
         """Already WebP, JXL or GIF under a wrong extension: nothing to
@@ -155,6 +161,7 @@ class ImageStage(BatchStage):
             except OSError as exc:
                 raise safety.Failed(f"could not rename to '{target.name}' ({exc.strerror})") from None
             journal.renamed(src, target, "take_over")
+            self._still_chosen(src, target)
             ui.say("CORRECTED", S.MAGENTA, f"'{src.name}' is {real} -> '{target.name}'")
         log.file(self.tag, "CORRECTED", src, target.name)
         return FileResult(Kind.SKIP, cache="taken-over" if self.ctx.output is not None else None)

@@ -156,21 +156,79 @@ function Question({ q, field, values, setValue, hasTarget, error, prefix, reset 
     onChange=${(v) => setValue(field.name, v)} error=${error} />`;
 }
 
-// The subfolder choice: a folder's checkbox covers
+// The files directly in a folder, listed when it is opened, each with its own
+// checkbox. picked: {only: names} or {without: names}, or nothing for a folder
+// that counts as a whole. A file the run would leave alone says why.
+const SKIPPED_FILE = { cached: 'done before: skipped', small: 'smaller than the minimum size: skipped' };
+
+function FolderFiles({ rel, values, isOn, toggle }) {
+  const [files, setFiles] = useState(null);
+  const [limit, setLimit] = useState(GROUP_STEP);
+  const [failed, setFailed] = useState('');
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(() => api('/folder/files', { rel, settings: values })
+      .then((data) => { if (alive) { setFiles(data.files); setFailed(''); } })
+      .catch((err) => { if (alive) setFailed(err.message); }), files ? 300 : 0);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [rel, values]);
+  if (failed) return html`<p class="error">${failed}</p>`;
+  if (!files) return html`<p class="small muted">Loading the list…</p>`;
+  return html`<ul class="tree-files">${files.slice(0, limit).map((f) => html`<li key=${f.name}>
+      <label><input type="checkbox" checked=${isOn(f.name)} onChange=${() => toggle(f.name)} />
+        <span class="mono">${f.name}</span></label>
+      <span class="muted small">${formatBytes(f.size)}</span>
+      ${f.why && html`<span class="cached">${SKIPPED_FILE[f.why]}</span>`}</li>`)}</ul>
+    ${files.length > limit && html`<button class="btn-link small" onClick=${() => setLimit(limit + GROUP_STEP)}>Show ${Math.min(GROUP_STEP, files.length - limit)} more of the ${files.length - limit} left</button>`}`;
+}
+
+// The folders and files a run covers: a folder's checkbox covers
 // its own files; switching one switches the folders below along, unless
 // "only this folder" is used. While the caches are used, the files an earlier
 // run handled (cached: per folder, for the form's settings) are marked as
 // skipped, and a folder with nothing else says so.
-function FolderTree({ folder, excluded, setExcluded, cached, useCache }) {
+function FolderTree({ folder, excluded, setExcluded, picked, setPicked, values, cached, useCache }) {
   const entries = folder.tree;
-  if (!entries.length) return null;
+  const [opened, setOpened] = useState(() => new Set());
+  const [ri, rv] = folder.rootCounts;
+  if (!entries.length && !(ri + rv)) return null;
   const below = (rel) => entries.filter((e) => e.rel.startsWith(rel + '/')).map((e) => e.rel);
   const toggle = (rel, along) => {
     const next = new Set(excluded);
-    const on = next.has(rel);
-    for (const r of [rel, ...(along ? below(rel) : [])]) on ? next.delete(r) : next.add(r);
+    const left = { ...picked };
+    const on = next.has(rel) || !!left[rel];
+    for (const r of [rel, ...(along ? below(rel) : [])]) { on ? next.delete(r) : next.add(r); delete left[r]; }
     setExcluded(next);
+    setPicked(left);
   };
+  const isOn = (rel) => (name) => {
+    const part = picked[rel];
+    if (!part) return !excluded.has(rel);
+    return part.only ? part.only.includes(name) : !part.without.includes(name);
+  };
+  // All of a folder's files again, or none, is the folder's own checkbox again.
+  const toggleFile = (rel, total) => (name) => {
+    const part = picked[rel] || (excluded.has(rel) ? { only: [] } : { without: [] });
+    const kind = part.only ? 'only' : 'without';
+    const names = part[kind].includes(name) ? part[kind].filter((n) => n !== name) : [...part[kind], name];
+    const next = new Set(excluded);
+    const left = { ...picked };
+    delete left[rel];
+    next.delete(rel);
+    if (names.length === (kind === 'only' ? 0 : total)) next.add(rel);
+    else if (names.length !== (kind === 'only' ? total : 0)) left[rel] = { [kind]: names };
+    setExcluded(next);
+    setPicked(left);
+  };
+  const box = (rel, along) => html`<input type="checkbox" checked=${!excluded.has(rel)} indeterminate=${!!picked[rel]}
+    onChange=${() => toggle(rel, along)} />`;
+  const filesButton = (rel, total) => total > 0 && html`<button class="btn-link" aria-expanded=${opened.has(rel)}
+    onClick=${() => setOpened((o) => { const n = new Set(o); n.has(rel) ? n.delete(rel) : n.add(rel); return n; })}>${
+    opened.has(rel) ? 'hide files' : 'choose files'}</button>`;
+  const some = (rel, total) => picked[rel] && html`<span class="chosen">${
+    picked[rel].only ? picked[rel].only.length : total - picked[rel].without.length} of ${total} chosen</span>`;
+  const list = (rel, total) => opened.has(rel) && total > 0 && html`<${FolderFiles} key=${`files:${rel}`} rel=${rel} values=${values}
+    isOn=${isOn(rel)} toggle=${toggleFile(rel, total)} />`;
   const counts = (i, v) => [i && `${i} image${i === 1 ? '' : 's'}`, v && `${v} video${v === 1 ? '' : 's'}`]
     .filter(Boolean).join(' · ');
   const skippedOf = (rel) => (useCache ? (rel === '.' ? cached.root : cached.tree[rel]) || [0, 0] : [0, 0]);
@@ -184,25 +242,27 @@ function FolderTree({ folder, excluded, setExcluded, cached, useCache }) {
   };
   const allDone = (rel, i, v) => { const [si, sv] = skippedOf(rel); return i + v > 0 && si + sv === i + v; };
   const total = [cached.root, ...Object.values(cached.tree)].reduce((n, [i, v]) => n + i + v, 0);
-  const [ri, rv] = folder.rootCounts;
   return html`<section class="section">
-    <h2>Folders</h2>
-    <p class="muted small">A folder's checkbox covers its own files. Switching a folder switches the folders below it too.</p>
+    <h2>Folders and files</h2>
+    <p class="muted small">A folder's checkbox covers its own files. Switching a folder switches the folders below it too.${' '}
+      <i>Choose files</i> lists a folder's files, to convert only some of them.</p>
     ${total > 0 && (useCache
       ? html`<p class="note note-info">${total} file${total === 1 ? ' was' : 's were'} handled by earlier runs and ${total === 1 ? 'is' : 'are'} skipped
           (marked below): the caches keep their result while a file and the settings that decided it stay the same.
           To check them again, choose <i>Scan all files again</i> below.</p>`
       : html`<p class="note note-info">The caches are ignored for this run: the ${total} file${total === 1 ? '' : 's'} earlier runs handled ${total === 1 ? 'is' : 'are'} checked again.</p>`)}
     <ul class="tree">
-      <li class=${allDone('.', ri, rv) ? 'done-before' : ''}><label><input type="checkbox" checked=${!excluded.has('.')} onChange=${() => toggle('.', false)} />
-        <span class="mono">${baseName(folder.source)}</span> <span class="muted">(directly in it${ri || rv ? ': ' : ''}</span>${ri || rv ? amount('.', ri, rv) : ''}<span class="muted">)</span></label></li>
+      <li class=${allDone('.', ri, rv) ? 'done-before' : ''}><label>${box('.', false)}
+        <span class="mono">${baseName(folder.source)}</span> <span class="muted">(directly in it${ri || rv ? ': ' : ''}</span>${ri || rv ? amount('.', ri, rv) : ''}<span class="muted">)</span></label>
+        ${some('.', ri + rv)} ${filesButton('.', ri + rv)}${list('.', ri + rv)}</li>
       ${entries.map((e) => {
         const depth = e.rel.split('/').length;
         const kids = below(e.rel).length;
         return html`<li class=${allDone(e.rel, e.images, e.videos) ? 'done-before' : ''} style=${`padding-left:${depth * 20}px`}>
-          <label><input type="checkbox" checked=${!excluded.has(e.rel)} onChange=${() => toggle(e.rel, true)} />
+          <label>${box(e.rel, true)}
             <span class="mono">${e.rel.split('/').pop()}</span> ${amount(e.rel, e.images, e.videos)}</label>
           ${kids > 0 && html` <button class="btn-link" onClick=${() => toggle(e.rel, false)}>only this folder</button>`}
+          ${some(e.rel, e.images + e.videos)} ${filesButton(e.rel, e.images + e.videos)}${list(e.rel, e.images + e.videos)}
         </li>`;
       })}
     </ul>
@@ -303,6 +363,7 @@ function SetupView({ setup, onSetup, onError }) {
     if (values.subfolders === 'exclude') return new Set(folder.tree.map((e) => e.rel).concat(values.exclude_folders));
     return new Set(values.exclude_folders);
   });
+  const [picked, setPicked] = useState(folder.picked || {});      // folders with only some of their files
   const [mode, setMode] = useState(folder.resume ? (folder.reset ? 'reset' : '') : 'new');
   const [dryRun, setDryRun] = useState(folder.dryRun);
   const [errors, setErrors] = useState({});
@@ -346,7 +407,7 @@ function SetupView({ setup, onSetup, onError }) {
     setErrors({});
     const settings = { ...values, subfolders: 'include', exclude_folders: [...excluded].sort() };
     try {
-      await api('/start', { settings, mode, dry_run: dryRun });
+      await api('/start', { settings, files: picked, mode, dry_run: dryRun });
       onError('');
     } catch (err) {
       if (err.fields) setErrors(err.fields);
@@ -392,14 +453,15 @@ function SetupView({ setup, onSetup, onError }) {
       <p class="muted">Finished stages: ${Object.entries(folder.resume.done).filter(([, d]) => d).map(([s]) => s).join(', ') || 'none yet'}.
         ${Object.keys(folder.resume.changed).length
           ? ` Its settings differ from the defaults in: ${Object.entries(folder.resume.changed).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join(', ')}.`
-          : ' It used the default settings.'}</p>
+          : ' It used the default settings.'}
+        ${folder.resume.files !== null && ` It covers only the ${plural(folder.resume.files, 'file')} chosen for it.`}</p>
       <div class="row">
         <label class="choice"><input type="radio" name="mode" checked=${mode === 'resume'} onChange=${() => setMode('resume')} /> Resume with its saved settings</label>
         <label class="choice"><input type="radio" name="mode" checked=${mode === 'reset'} onChange=${() => setMode('reset')} /> Start over with the settings below</label>
       </div>
     </section>`}
     ${!folder.error && !resumeLocked && html`<${FolderTree} folder=${folder} excluded=${excluded} setExcluded=${setExcluded}
-      cached=${cached} useCache=${values.use_cache} />`}
+      picked=${picked} setPicked=${setPicked} values=${values} cached=${cached} useCache=${values.use_cache} />`}
     <fieldset class="plain" disabled=${resumeLocked}>
       <${SettingsForm} schema=${setup.schema} fields=${fields} values=${values} setValue=${setValue} hasTarget=${hasTarget} errors=${errors} />
     </fieldset>

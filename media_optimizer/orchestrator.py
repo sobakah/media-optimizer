@@ -84,11 +84,14 @@ class RunState:
     # Stage -> candidates when the run started: a resumed run still numbers
     # and lists a stage it finished, although its files are gone by now.
     planned: dict = field(default_factory=dict)
+    files: list | None = None          # single files chosen for the run, relative to source
     loaded_from: Path | None = field(default=None, repr=False, compare=False)
 
-    def save(self, dry_run: bool) -> None:
+    def save(self, dry_run: bool, chosen: files.Chosen | None = None) -> None:
         if dry_run or not self.source:
             return
+        if chosen is not None:
+            self.files = chosen.paths()
         path = state_file(self.source)
         path.parent.mkdir(parents=True, exist_ok=True)
         self.pid = os.getpid()
@@ -180,6 +183,11 @@ def _another_run(req: Request, state: RunState) -> str | None:
                 f"  Asked for now:   {output or 'in place'}")
     if req.settings.delete_original is False and state.settings.get("delete_original"):
         return f"The interrupted run of '{state.source}' removes the originals; this one is to keep them."
+    chosen = req.settings.chosen_files
+    if chosen is not None:
+        source = Path(state.source)
+        if state.files is None or any(source / p not in chosen and (source / p).exists() for p in state.files):
+            return f"The interrupted run of '{state.source}' covers files that are not in the list given now."
     return None
 
 
@@ -192,6 +200,21 @@ class Request:
     dry_run: bool = False
     reset: bool = False
     call: str = ""
+    files_from: Path | None = None     # a list of the only files to convert
+
+
+def chosen_from(list_file: Path, source: Path, settings: Settings) -> bool:
+    """Take the files of --files-from into the settings; False when the list can't be read."""
+    try:
+        paths = files.read_paths(list_file)
+    except OSError as exc:
+        ui.out(f"{S.RED}Cannot read the list '{list_file}': {exc.strerror}{S.RESET}", err=True)
+        return False
+    settings.chosen_files, problems = files.choose(source, paths, settings)
+    for line, problem in problems:
+        ui.say("LIST", S.YELLOW, f"skipped, {problem}: {line}", err=True)
+    ui.say("LIST", S.CYAN, f"only the {len(settings.chosen_files)} file(s) from {list_file}")
+    return True
 
 
 def _preflight(source: Path, output: Path | None, s: Settings, dry_run: bool) -> None:
@@ -217,6 +240,8 @@ def _preflight(source: Path, output: Path | None, s: Settings, dry_run: bool) ->
                 ui.say("ERROR", S.RED, f"could not rename '{path.name}': {exc.strerror}", err=True)
             else:
                 journal.renamed(path, target, "extension")
+                if s.chosen_files is not None:
+                    s.chosen_files.renamed(path, target)
 
 
 def _collision_warning(source: Path, s: Settings) -> None:
@@ -262,6 +287,10 @@ def run(req: Request) -> int:
     if busy:
         ui.out(f"{S.RED}{busy}{S.RESET}", err=True)
         return RC_CANNOT_START
+    if req.files_from is not None and req.source:
+        given = user_path(req.source).absolute()
+        if given.is_dir() and not chosen_from(req.files_from, given, s):
+            return RC_CANNOT_START
     if req.reset and req.dry_run:
         state = None                    # kept for later, but the preview starts over
     if state is not None and (why := _another_run(req, state)):
@@ -281,6 +310,9 @@ def run(req: Request) -> int:
         for name in ("log", "log_file", "log_max_kb", "journal_file"):
             setattr(saved, name, getattr(s, name))
         s = saved
+        if state.files is not None:
+            s.chosen_files = files.Chosen(Path(state.source), state.files)
+            ui.say("LIST", S.CYAN, f"only the {len(s.chosen_files)} file(s) chosen for that run")
         errors = s.errors()
         if errors:
             for line in errors:
@@ -326,6 +358,8 @@ def run(req: Request) -> int:
     log.open(enabled=s.log, log_file=s.log_file, max_kb=s.log_max_kb, dry_run=req.dry_run,
              call=req.call, source=source, target=output, tag="run")
     log.settings(s.to_dict())
+    if s.chosen_files is not None:
+        log.line("files", f"{len(s.chosen_files)} chosen")
 
     missing = proc.missing("cjxl", "cwebp", "gif2webp", "ffmpeg", "ffprobe")
     if missing:
@@ -364,7 +398,7 @@ def run(req: Request) -> int:
             state.done[name] = True
     _plan(wanted, counts, state)
     state.status = "RUNNING"
-    state.save(req.dry_run)
+    state.save(req.dry_run, s.chosen_files)
     if count_vid:
         resolve_legacy_caches(ctx)        # said now, converted by the video stage
 
@@ -418,7 +452,7 @@ def run(req: Request) -> int:
                     total += 1
                     titles["gifs"] = ("GIFs", f"Starting GIF conversion ({count_gif} files)...", GifStage)
                     _plan(wanted, counts, state)
-            state.save(req.dry_run)
+            state.save(req.dry_run, s.chosen_files)
     except KeyboardInterrupt:
         with proc.shielded():
             proc.stop_all()
@@ -428,7 +462,7 @@ def run(req: Request) -> int:
             journal.end(RC_INTERRUPTED)
             events.run_end(RC_INTERRUPTED)
             state.status = "INTERRUPTED"
-            state.save(req.dry_run)
+            state.save(req.dry_run, s.chosen_files)
             ui.out(f"{S.CYAN}Progress and settings have been saved.{S.RESET}\n"
                    f"{S.CYAN}The next start will resume where this stopped.{S.RESET}")
         return RC_INTERRUPTED

@@ -80,6 +80,9 @@ def _common(p: argparse.ArgumentParser, *, dirs: str = "optional", workers: bool
                        default=argparse.SUPPRESS,
                        help='leave out the files of this folder (relative to the source, "." = the source '
                             "itself); repeatable")
+        g.add_argument("--files-from", type=Path, metavar="FILE",
+                       help="convert only the files listed there, one path per line (or separated by NUL), "
+                            "relative to the source; replaces the choice of folders")
     g.add_argument("-c", "--config", type=Path, metavar="FILE", help="use this config file")
     g.add_argument("-y", "--yes", action="store_true",
                    help="full run: no page, the settings as given (the other commands never ask)")
@@ -323,6 +326,8 @@ def _check_options(parser: argparse.ArgumentParser, args) -> None:
     if getattr(args, "input", None) and args.source and (args.target or args.output):
         # "-i A B C": C was ignored without a word.
         parser.error("-i with two folders, or with -o: which one is the target?")
+    if getattr(args, "files_from", None) and getattr(args, "from_list", None):
+        parser.error("--files-from and --from-list exclude each other")
     if args.command != "run":
         return
     if args.yes:
@@ -340,6 +345,8 @@ def _check_options(parser: argparse.ArgumentParser, args) -> None:
                 parser.error(f"{flag} only applies together with --listen")
     if args.trash_days and args.dry_run:
         parser.error("--trash-days deletes files, so it doesn't go with a dry run")
+    if args.files_from:
+        parser.error("--files-from only applies together with -y: on the page, open a folder in the tree")
     if args.events:
         parser.error("--events only applies together with -y: the page keeps its own")
     if args.return_name and not args.return_url:
@@ -388,6 +395,10 @@ def _run_stage(args, s: Settings) -> int:
         out = None
     if args.command != "verify":
         folders.resolve(s)
+        if args.files_from is not None:
+            from .orchestrator import chosen_from
+            if not chosen_from(args.files_from, src, s):
+                return RC_CANNOT_START
     if out is not None and (problem := safety.make_target(out, args.dry_run)):
         ui.out(problem, err=True)
         return RC_CANNOT_START
@@ -489,7 +500,8 @@ def _run_full(args) -> int:
     s = _settings(args)
     s.validate()
     return orchestrator.run(orchestrator.Request(settings=s, source=source, output=output, dry_run=args.dry_run,
-                                                 reset=args.reset, call=f"{NAME} {shlex.join(sys.argv[1:])}"))
+                                                 reset=args.reset, files_from=args.files_from,
+                                                 call=f"{NAME} {shlex.join(sys.argv[1:])}"))
 
 
 # The options of _common that take a value, to find a command after them.

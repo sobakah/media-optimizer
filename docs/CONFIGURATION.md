@@ -26,9 +26,16 @@ Where a value comes from, the first one found wins:
 
 `delete_original` and `rename_inplace` are `null` unless you set them. With a target folder they are off, in place they are on. Any value you give, anywhere, counts instead.
 
-## Subfolders
+## Folders and files
 
 Subfolders are included. On the page you can leave some out in the folder tree, and with `-y` or a single stage, `--subfolders exclude` leaves out all of them. `--exclude-folder DIR` (or `exclude_folders`) leaves out one folder's own files, relative to the source; `.` is the source itself. A folder left out keeps its subfolders.
+
+To convert only some files, choose them on the page under **Choose files**, or give `-y` or a single stage a list with `--files-from FILE`:
+
+- One path per line, absolute or relative to the source. Lines starting with `#` are left out. A list separated by NUL characters works too, as `find -print0` writes it.
+- The list replaces the choice of folders. Listed files that can't be converted are named and skipped.
+- Everything else counts as usual: the minimum size for videos, and what earlier runs remember.
+- A stopped run keeps its files when it goes on. With a list, media-optimizer doesn't resume a run that covers other files, and says so.
 
 These are always skipped: the trash (`.Trash-*`, `$RECYCLE.BIN`, `#recycle`), NAS system folders (`@eaDir`, `#snapshot`), `System Volume Information` and `lost+found`. Hidden files and folders are skipped too, unless `include_hidden` is on.
 

@@ -9,12 +9,15 @@ can preset it:
                      source in "/" form, "." for the files directly in it
 
 Excluding a folder covers only its own files, so a folder can be left out
-while its subfolders are still processed.
+while its subfolders are still processed. Single files chosen in the tree
+replace both (``chosen_paths``, files.Chosen).
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path, PurePosixPath
+from typing import Callable
 
 from . import files, ui
 
@@ -79,19 +82,52 @@ class CacheView:
             name = VIDEO_CACHE
         return next(stage for stage in self._stages if stage[0] == name)
 
-    def counts(self, settings) -> dict[str, tuple[int, int]]:
-        """(images, videos) per folder that the stages would skip with *settings*."""
+    def known(self, settings) -> Callable[[Path, bool], bool]:
+        """Tells of (path, is_video) whether the stages would skip it with *settings*."""
         from . import cache
 
         prints = {name: cache.fingerprints(settings, keys, optional) for name, keys, optional, _ in self._stages}
+
+        def skipped(path: Path, is_video: bool) -> bool:
+            name, _, _, stage = self._stage_for(path, is_video)
+            return stage.lookup(path, prints[name]) is not None
+        return skipped
+
+    def counts(self, settings) -> dict[str, tuple[int, int]]:
+        """(images, videos) per folder that the stages would skip with *settings*."""
+        known = self.known(settings)
         skipped: dict[str, tuple[int, int]] = {}
         for rel, path, is_video in self.found:
-            name, _, _, stage = self._stage_for(path, is_video)
-            if stage.lookup(path, prints[name]) is None:
+            if not known(path, is_video):
                 continue
             i, v = skipped.get(rel, (0, 0))
             skipped[rel] = (i, v + 1) if is_video else (i + 1, v)
         return skipped
+
+
+def folder_files(found: list, rel: str) -> list[tuple[Path, bool]]:
+    """(path, is_video) of the files directly in a folder, by name."""
+    return sorted(((path, is_video) for r, path, is_video in found if r == rel), key=lambda f: f[0].name.lower())
+
+
+def chosen_paths(source: Path, settings, picked: dict[str, dict]) -> list[str]:
+    """The files the page's tree selects, relative to source. picked: the
+    folders with only some of their files, {"only": names} or {"without":
+    names}; exclude_folders are the ones without any, the rest counts whole."""
+    found: list = []
+    media_counts(source, settings, found)
+    parts = {rel: (kind == "only", set(names)) for rel, part in picked.items() for kind, names in part.items()}
+    excluded = {files.normalize_folder(f) for f in settings.exclude_folders}
+    out = []
+    for rel, path, _ in found:
+        if rel in parts:
+            only, names = parts[rel]
+            wanted = (path.name in names) == only
+        else:
+            wanted = rel not in excluded and (settings.subfolders != "exclude" or rel == ROOT)
+        if wanted:
+            out.append(os.path.relpath(path, source))
+    return out
 
 
 def subfolder_entries(counts: dict[str, tuple[int, int]]) -> list[str]:

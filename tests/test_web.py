@@ -1027,3 +1027,7 @@ def test_the_folder_picker_needs_the_token(server, tmp_path):
     assert _http(server, "GET", path, cookie=False)[0] == 403
     status, _, raw = _http(server, "GET", path)
     assert status == 200 and json.loads(raw)["path"] == str(tmp_path)
+
+
+def test_the_list_of_a_folders_files_needs_the_token(server):
+    assert _http(server, "POST", "/api/folder/files", {"rel": "."}, cookie=False)[0] == 403

@@ -320,6 +320,10 @@ class Settings:
         "After a full run with a target directory, check every video output again.")
     check_visual: bool = _setting(True, ("bool",), "The final check also compares pictures.")
 
+    # The single files the run covers (files.Chosen), None for the folder choice. No annotation, so it is
+    # not a setting: it belongs to one run and is too long for a config file or the environment.
+    chosen_files = None
+
     # --- helpers ---------------------------------------------------------------
     def set_text(self, name: str, text: str) -> None:
         """Set a value given as text (environment). Raises ValueError."""

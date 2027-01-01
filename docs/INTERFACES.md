@@ -18,6 +18,7 @@ media-optimizer run FOLDER --no-browser --return-url URL --return-name NAME
 - media-optimizer prints the line `media-optimizer is running at URL`. Open that address in the browser. It holds a secret that opens everything the page can do, so don't store it or pass it on.
 - `--return-url` (a page on this computer) and `--return-name` turn the page's last button into **Back to NAME**.
 - Settings go in as environment variables, `MO_` and the setting's name in capitals. A list is JSON: `MO_EXCLUDE_FOLDERS='["Raw", "."]'`.
+- `--files-from FILE` (with `-y`) converts only the files listed there ([format](CONFIGURATION.md#folders-and-files)).
 - `MO_CALLER=NAME` says which program started media-optimizer. The page then doesn't look for updates.
 - `-y` runs without the page and never asks. So do the single stages and `verify`. Without `-y` or `--web`, a full run with neither a display nor a terminal stops with exit code 1.
 - The process ends with the run's exit code. After a run in the background it waits up to 15 minutes for the page to be opened again.
