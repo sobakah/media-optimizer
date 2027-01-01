@@ -277,6 +277,12 @@ class Settings:
     gpu_qp: int = _setting(26, ("int", 0, 255), "GPU quality, lower is better.")
     cpu_crf: float = _setting(22, ("num", 0, 51), "libx265 CRF, lower is better.")
     cpu_preset: str = _setting("medium", ("choice", *CPU_PRESETS), "libx265 preset.")
+    cpu_tune: str = _setting("none", ("choice", "none", "grain", "animation"),
+        "What x265 takes care of. grain keeps film grain and noise (larger files), animation suits cartoons "
+        "and anime.")
+    cpu_10bit: bool = _setting(False, ("bool",),
+        "Encode 8-bit videos in 10 bit on the CPU: fewer bands in skies and dark scenes. Some older "
+        "players and TVs can't play it. 10-bit sources stay 10 bit anyway.")
     cpu_x265_params: str = _setting("aq-mode=3:no-sao=1", ("text",), "Extra x265 parameters.")
     vaapi_device: str = _setting("auto", ("text",), "VAAPI render node, or auto to try them all.")
     gpu_codec: str = _setting("hevc_vaapi", ("choice", "hevc_vaapi", "av1_vaapi", "hevc_vulkan"),
@@ -370,6 +376,73 @@ DOCS: dict[str, str] = {f.name: f.metadata["doc"] for f in fields(Settings)}
 GROUP_STARTS = {"max_workers": "General", "log": "Log and journal", "img_target": "Images",
                 "gif_target": "GIFs", "discard_if_larger": "GIFs, clips and video", "clip_stage": "Short clips",
                 "video_extensions": "Video", "verify_visual": "Picture check"}
+
+
+# --- presets ---------------------------------------------------------------------
+@dataclass(frozen=True)
+class Preset:
+    """Values for a use, which the page's form or an option fills in. Not a
+    setting: the file, a run and its saved state hold the values themselves."""
+    name: str
+    label: str
+    hint: str
+    values: dict[str, Any]
+
+
+def _defaults(*names: str) -> dict[str, Any]:
+    return {n: getattr(Settings(), n) for n in names}
+
+
+# tune grain switches aq-mode and SAO off; aq-mode=3 on top takes a third more space for nothing seen.
+PRESETS: dict[str, tuple[Preset, ...]] = {
+    "image": (
+        Preset("standard", "Standard", "JPEG XL without any loss: a JPEG can be restored to the byte.",
+               _defaults("img_target", "png_mode")),
+        Preset("share", "For sharing", "WebP, which every browser and most apps show. JPEGs lose a little quality.",
+               {"img_target": "webp", "png_mode": "lossless", **_defaults("img_webp_quality")}),
+        Preset("small", "Small", "JPEG XL. PNGs get much smaller and lose a little quality, JPEGs stay without loss.",
+               {"img_target": "jxl", "png_mode": "lossy", **_defaults("png_quality")}),
+    ),
+    "video": (
+        Preset("standard", "Standard", "Good quality at a good speed, on the graphics card where that pays off.",
+               _defaults("encoder_mode", "gpu_qp", "cpu_crf", "cpu_preset", "cpu_tune", "cpu_10bit",
+                         "cpu_x265_params")),
+        Preset("film", "Film", "Keeps film grain and fine texture, in 10 bit. Larger files, and very slow: only "
+               "the CPU encodes.",
+               {"encoder_mode": "cpu", "cpu_crf": 22, "cpu_preset": "slow", "cpu_tune": "grain", "cpu_10bit": True,
+                "cpu_x265_params": ""}),
+        Preset("animation", "Animation", "For cartoons and anime: clean lines, and 10 bit against bands in even "
+               "areas. Slow: only the CPU encodes.",
+               {"encoder_mode": "cpu", "cpu_crf": 20, "cpu_preset": "slow", "cpu_tune": "animation",
+                "cpu_10bit": True, "cpu_x265_params": "aq-mode=3"}),
+        Preset("quality", "High quality", "Hardly to be told from the original. Larger files, and slow: only the "
+               "CPU encodes.",
+               {"encoder_mode": "cpu", "cpu_crf": 18, "cpu_preset": "slow", "cpu_tune": "none", "cpu_10bit": False,
+                "cpu_x265_params": "aq-mode=3:no-sao=1"}),
+        Preset("small", "Small", "Much smaller files with a visible loss, for videos you only want to keep. Slow: "
+               "only the CPU encodes.",
+               {"encoder_mode": "cpu", "cpu_crf": 27, "cpu_preset": "medium", "cpu_tune": "none",
+                "cpu_10bit": False, "cpu_x265_params": "aq-mode=3:no-sao=1"}),
+    ),
+}
+# x265 parameters about the computer, not the picture: a preset leaves them (app.js does the same).
+MACHINE_PARAMS = ("asm", "no-asm", "pools", "no-pools")
+
+
+def with_machine_params(params: str, current: str) -> str:
+    """A preset's x265 parameters with those of *current* about the computer."""
+    kept = [p for p in current.split(":") if p.partition("=")[0].strip() in MACHINE_PARAMS]
+    return ":".join(kept + [p for p in params.split(":") if p])
+
+
+def apply_preset(settings: "Settings", kind: str, name: str) -> list[str]:
+    """Fill a preset's values in; the names of the settings it has."""
+    values = next(p.values for p in PRESETS[kind] if p.name == name)
+    for key, value in values.items():
+        if key == "cpu_x265_params":
+            value = with_machine_params(value, settings.cpu_x265_params)
+        setattr(settings, key, value)
+    return list(values)
 
 
 def groups() -> list[tuple[str, list[str]]]:

@@ -60,7 +60,10 @@ CACHE_SETTINGS = ("source_codecs", "min_size_mb", "encoder_mode", "bitrate_thres
                   "enable_probe", "probe_margin_pct", "probe_duration", "probe_slices", "discard_if_larger",
                   "keep_salvaged_corrupt", "video_container")
 # Added later: they count only when changed, so existing caches stay valid.
-CACHE_SETTINGS_OPTIONAL = ("gpu_bitrate", "gpu_bf", "gpu_low_power", "gpu_allow_10bit")
+CACHE_SETTINGS_OPTIONAL = ("gpu_bitrate", "gpu_bf", "gpu_low_power", "gpu_allow_10bit", "cpu_tune", "cpu_10bit")
+# 8-bit formats and the same with 10 bits; anything else is encoded as it is.
+TEN_BIT = {"yuv420p": "yuv420p10le", "yuvj420p": "yuv420p10le", "yuv422p": "yuv422p10le", "yuvj422p": "yuv422p10le",
+           "yuv444p": "yuv444p10le", "yuvj444p": "yuv444p10le"}
 BROKEN_LIST = ".broken_videos.txt"
 
 _CONTAINER_ERRORS = re.compile(r"not currently supported in container|could not write header|"
@@ -553,7 +556,7 @@ class VideoStage:
         s, src = self.s, job.src
         try:
             if s.enable_probe and job.info.duration and job.info.duration >= PROBE_MIN_DURATION:
-                if self._probe_says_skip(src, job.info.duration, job.encoder, job.args):
+                if self._probe_says_skip(src, job.info.duration, job.encoder, job.args, job.info.pix_fmt):
                     return "skipped", "probe"
             ui.out(f"\n{S.BOLD}>>> [{job.idx}/{self.total}] Processing:{S.RESET} {src} "
                    f"({job.encoder.upper()}{', ' + job.reason if job.reason else ''})")
@@ -592,7 +595,7 @@ class VideoStage:
         return "failed", None
 
     # --- probe ---------------------------------------------------------------------
-    def _probe_says_skip(self, src: Path, duration: float, encoder: str, args) -> bool:
+    def _probe_says_skip(self, src: Path, duration: float, encoder: str, args, pix_fmt: str) -> bool:
         """Several short slices spread over the runtime instead of one long one
         from the middle: a single slice can land on a title card or an action
         peak. Measured: one slice predicted "74 % larger" for a file that
@@ -612,7 +615,7 @@ class VideoStage:
                 if args:
                     cmd += args.hw
                 cmd += ["-reinit_filter", "0", "-ss", str(start), "-t", str(slice_len), "-i", str(src)]
-                cmd += list(args.enc) if args else self._x265_args()
+                cmd += list(args.enc) if args else self._x265_args(pix_fmt)
                 cmd += ["-an", "-map", "0:v:0", str(out)]
                 if not proc.run(cmd).ok:
                     return False
@@ -640,9 +643,13 @@ class VideoStage:
         return True
 
     # --- encode ----------------------------------------------------------------------
-    def _x265_args(self) -> list[str]:
+    def _x265_args(self, pix_fmt: str) -> list[str]:
         s = self.s
         cmd = ["-c:v", "libx265", "-crf", f"{s.cpu_crf:g}", "-preset", s.cpu_preset]
+        if s.cpu_tune != "none":
+            cmd += ["-tune", s.cpu_tune]
+        if s.cpu_10bit and pix_fmt in TEN_BIT:
+            cmd += ["-pix_fmt", TEN_BIT[pix_fmt]]
         if s.cpu_x265_params:
             cmd += ["-x265-params", s.cpu_x265_params]
         return cmd
@@ -658,7 +665,7 @@ class VideoStage:
         if encoder == "gpu":
             cmd += [*args.enc, *args.tag]
         else:
-            cmd += self._x265_args()
+            cmd += self._x265_args(job.info.pix_fmt)
             if s.hevc_tag:
                 cmd += ["-tag:v", s.hevc_tag]
         if fallback_streams:

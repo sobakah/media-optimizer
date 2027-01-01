@@ -106,3 +106,22 @@ def test_choosing_single_files(folder, tmp_path, page):
     p.click(START)
     p.wait("document.body.innerText.includes('The run has finished')", 60)
     assert {f.relative_to(o).as_posix() for f in o.rglob("*.jxl")} == {"a/2.jxl"}
+
+
+def test_a_preset_fills_in_the_form(folder, tmp_path, page):
+    """A field changed afterwards makes the values one's own, and they come back; asm stays throughout."""
+    config = tmp_path / "c.json"
+    config.write_text('{"cpu_x265_params": "asm=avx2:aq-mode=3:no-sao=1", "cpu_crf": 21}')
+    p = page(folder("b5", "photo.jpg"), "--config", config)
+    value = "document.querySelector('#f-{}').value"
+    pick = ("(() => {{ const s = document.querySelector('#f-preset-video'); s.value = {!r};"
+            " s.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()")
+    shown, crf, params = (value.format(n) for n in ("preset-video", "cpu_crf", "cpu_x265_params"))
+    assert p.js(shown) == "" and p.js(value.format("preset-image")) == "standard"
+    p.js(pick.format("film"))
+    p.wait(f"{shown} === 'film' && {crf} === '22'")
+    assert p.js(params) == "asm=avx2" and p.js(value.format("cpu_tune")) == "grain"
+    p.js(pick.format(""))
+    p.wait(f"{shown} === '' && {crf} === '21' && {params} === 'asm=avx2:aq-mode=3:no-sao=1'")
+    p.js(pick.format("standard"))
+    p.wait(f"{shown} === 'standard' && {params} === 'asm=avx2:aq-mode=3:no-sao=1'")

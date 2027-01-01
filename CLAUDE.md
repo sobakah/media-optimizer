@@ -356,6 +356,11 @@ Breaking any of these has caused data loss or silent corruption before.
   `_value`/`_flag` in `cli.py`, so the same rule validates them. A renamed setting goes into
   `config.RENAMED`. A setting that changes a stage's result goes into its `cache_settings`
   (`video.CACHE_SETTINGS`).
+- **Presets** (`config.PRESETS`) only fill values in: no setting names one, and the page shows the one
+  the values fit (`PresetPicker`). Each video preset but the standard sets the same settings, so none of
+  another's stays behind. x265 parameters about the computer are kept (`MACHINE_PARAMS`, also in
+  `app.js`). *Film* has no `aq-mode`: on top of tune `grain` it took a third more space (measured 61 %
+  of the source against 45 %) with no more detail.
 - **The page's *Defaults* edit the config file** (`config.save_config`, `Session.save_defaults`):
   what the file says, read without this start's environment and options
   (`load_settings(ignore_env=...)`). Comments and unknown keys are kept, a value back at its default

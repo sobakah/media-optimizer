@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import DOCS, RULES, Settings, groups
+from .config import DOCS, PRESETS, RULES, Settings, groups
 
 DELETE_TEXT = "Move originals to the trash after a successful conversion?"
 RESCAN_TEXT = "Scan all files again, ignoring the caches of earlier runs (slower)?"
@@ -61,8 +61,11 @@ FULL_RUN = (
         Question("encoder_mode", "Video encoder (auto, gpu or cpu)"),
         Question("bitrate_threshold_kbps", "Bitrate above which the GPU is used (kb/s)", ("encoder_mode", "auto")),
         Question("gpu_qp", "GPU quality, lower is better (24-28)", ("encoder_mode", "auto", "gpu")),
-        Question("cpu_crf", "CPU quality, lower is better (20-24)", ("encoder_mode", "auto", "cpu")),
+        Question("cpu_crf", "CPU quality, lower is better (18-28)", ("encoder_mode", "auto", "cpu")),
         Question("cpu_preset", "CPU preset (medium or slow)", ("encoder_mode", "auto", "cpu")),
+        Question("cpu_tune", "What the CPU takes care of (none, film grain or animation)", ("encoder_mode", "auto", "cpu")),
+        Question("cpu_10bit", "Encode 8-bit videos in 10 bit on the CPU, against bands in even areas?",
+                 ("encoder_mode", "auto", "cpu")),
         Question("enable_probe", "Encode a few short test slices first to predict the saving?"),
         Question("discard_if_larger", "Discard a video if the result is larger than the original?"),
         Question("keep_salvaged_corrupt", "Keep videos salvaged from damaged sources even if they grew?"),
@@ -104,6 +107,8 @@ def schema(s: Settings, origins: dict[str, str] | None = None, sections=FULL_RUN
     cli). JSON-serialisable."""
     origins = origins or {}
     return {
+        "presets": [{"kind": kind, "items": [{"name": p.name, "label": p.label, "hint": p.hint, "values": p.values}
+                                             for p in presets]} for kind, presets in PRESETS.items()],
         "questionnaire": [{"title": sec.label, "hint": sec.hint,
                            "questions": [{"setting": q.setting, "text": q.text, "when": list(q.when),
                                           "special": q.special or None} for q in sec.questions]}

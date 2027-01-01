@@ -11,6 +11,28 @@ Every stage works the same way on each file:
 
 A file that fails a check keeps its original. A result is always written under the name that fits its content, whatever the original's extension said.
 
+## Presets
+
+A preset fills in the settings for a use. On the page you can change each of them afterwards; on the command line, the other options count on top of `--image-preset` and `--video-preset`.
+
+| Pictures | |
+|---|---|
+| `standard` | JPEG XL without loss |
+| `share` | WebP, which every browser shows. JPEGs lose a little quality |
+| `small` | JPEG XL. PNGs lose a little quality, JPEGs stay without loss |
+
+| Videos | | Encoder |
+|---|---|---|
+| `standard` | Good quality at a good speed | graphics card or CPU, CRF 22 |
+| `film` | Keeps film grain and fine texture, in 10 bit. Larger files | CPU, CRF 22, `slow`, tune `grain` |
+| `animation` | Cartoons and anime: clean lines, and 10 bit against bands in even areas | CPU, CRF 20, `slow`, tune `animation` |
+| `quality` | Hardly to be told from the original. Larger files | CPU, CRF 18, `slow` |
+| `small` | Much smaller, with a visible loss | CPU, CRF 27, `medium` |
+
+- The presets with `slow` take many hours for a film.
+- Some older players and TVs can't play HEVC in 10 bit. Switch `cpu_10bit` off for them.
+- `cpu_x265_params` belongs to the video presets. What you set there about the computer (`asm`, `pools`) stays.
+
 ## Pictures
 
 - **JPEG** becomes JPEG XL without loss: `djxl` turns the result back into the original file, byte for byte.

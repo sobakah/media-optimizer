@@ -10,6 +10,11 @@ All notable changes to media-optimizer are documented here. The format follows
 
 - **Convert single files:** *Choose files* beside a folder on the page lists its files with a checkbox
   each, and says which ones would be skipped and why. Without the page, `--files-from FILE` takes a list.
+- **Presets for pictures and videos**, at the top of the form and as `--image-preset` and `--video-preset`:
+  *Film* keeps film grain, *Animation* suits cartoons, *High quality* and *Small* say it themselves, and
+  *For sharing* turns pictures into WebP. Every setting can still be changed afterwards.
+- Two settings for videos encoded on the CPU: `cpu_tune` (`--tune`) for film grain or animation, and
+  `cpu_10bit` (`--cpu-10bit`) against bands in skies and dark scenes.
 - **A `Dockerfile` for server mode**: build media-optimizer's container image yourself, with ffmpeg 9 and
   the driver for AMD graphics. See *In a container* in `docs/SERVER.md`.
 - **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the

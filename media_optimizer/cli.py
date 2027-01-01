@@ -24,8 +24,8 @@ import sys
 from pathlib import Path
 
 from . import files, folders, gpu, proc, safety, trashview, ui
-from .config import (FOLDER_CHOICE, NAME, RC_BAD_SETTING, RC_CANNOT_START, RC_INTERRUPTED, RULES, Settings,
-                     SettingsError, __version__, load_settings, parse_value, user_path)
+from .config import (FOLDER_CHOICE, NAME, PRESETS, RC_BAD_SETTING, RC_CANNOT_START, RC_INTERRUPTED, RULES, Settings,
+                     SettingsError, __version__, apply_preset, load_settings, parse_value, user_path)
 from .events import events
 from .journal import journal
 from .results import results
@@ -50,6 +50,12 @@ def _typed(name: str):
 def _value(group, *flags: str, setting: str, metavar: str, help: str) -> None:
     group.add_argument(*flags, dest=_SET + setting, type=_typed(setting), metavar=metavar,
                        default=argparse.SUPPRESS, help=help)
+
+
+def _preset(group, kind: str, what: str) -> None:
+    names = [p.name for p in PRESETS[kind]]
+    group.add_argument(f"--{kind}-preset", choices=names, metavar="NAME",
+                       help=f"settings for a use, for {what}: {' | '.join(names)}; other options count on top")
 
 
 def _flag(group, *flags: str, setting: str, value, help: str) -> None:
@@ -115,6 +121,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("run", help="full run: images, GIFs, clips (optional), video")
     _common(p)
     g = p.add_argument_group("full run")
+    _preset(g, "image", "pictures")
+    _preset(g, "video", "videos")
     _flag(g, "--verify-deep", setting="verify_deep", value=True, help="fully decode image outputs (slower)")
     _flag(g, "--preflight", setting="preflight", value=True, help="fix file extensions by content beforehand")
     _flag(g, "--verify-visual", setting="verify_visual", value=True,
@@ -165,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("images", help="JPEG/PNG -> JPEG XL or WebP")
     _common(p)
     g = p.add_argument_group("images")
+    _preset(g, "image", "pictures")
     _value(g, "--target", setting="img_target", metavar="F", help="jxl | webp (default: jxl)")
     _value(g, "--webp-quality", setting="img_webp_quality", metavar="Q", help="quality for lossy WebP (default: 85)")
     _flag(g, "--discard-larger", setting="img_discard_if_larger", value=True,
@@ -221,6 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("video", help="video -> HEVC on the GPU or CPU")
     _common(p, workers=False)
     g = p.add_argument_group("video")
+    _preset(g, "video", "videos")
     _value(g, "--extensions", setting="video_extensions", metavar="LIST", help="source extensions, space separated")
     _value(g, "--container", setting="video_container", metavar="C", help="auto | mp4 | mkv | keep")
     _value(g, "--source-codecs", setting="source_codecs", metavar="LIST", help="source codecs to re-encode")
@@ -232,6 +242,8 @@ def build_parser() -> argparse.ArgumentParser:
     _value(g, "--gpu-workers", setting="gpu_workers", metavar="N", help="GPU encodes at the same time (default: 2)")
     _value(g, "--crf", setting="cpu_crf", metavar="N", help="libx265 CRF (default: 22)")
     _value(g, "--preset", setting="cpu_preset", metavar="P", help="libx265 preset (default: medium)")
+    _value(g, "--tune", setting="cpu_tune", metavar="T", help="none | grain | animation: what x265 takes care of")
+    _flag(g, "--cpu-10bit", setting="cpu_10bit", value=True, help="encode 8-bit sources in 10 bit on the CPU")
     _value(g, "--x265-params", setting="cpu_x265_params", metavar="S", help="x265 parameters")
     _value(g, "--min-size", setting="min_size_mb", metavar="MB", help="skip smaller files (default: 5)")
     _flag(g, "--no-probe", setting="enable_probe", value=False, help="no test slices beforehand")
@@ -304,6 +316,11 @@ def _settings(args, *, folder_choice: bool = True, origins: dict[str, str] | Non
     settings, source, warnings = load_settings(args.config, ignore_env=ignore, origins=origins)
     for message in warnings:
         ui.say("WARNING", S.YELLOW, message, err=True)
+    for kind in PRESETS:                        # above the config file, below the other options
+        if name := getattr(args, f"{kind}_preset", None):
+            for key in apply_preset(settings, kind, name):
+                if origins is not None:
+                    origins[key] = "cli"
     for key, value in vars(args).items():
         if key.startswith(_SET) and key[len(_SET):] not in ignore:
             setattr(settings, key[len(_SET):], value)

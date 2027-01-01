@@ -285,12 +285,44 @@ function FoldedSection({ sec, failed, children }) {
 // needs a target folder is shown, and each setting can go back to the built-in value.
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// A preset only fills in the form: which one is shown follows from the values,
+// so a field changed afterwards makes them "your own". Parameters about the
+// computer (config.MACHINE_PARAMS) stay and don't count.
+const machineParam = (p) => /^(no-)?(asm|pools)\s*(=|$)/.test(p.trim());
+const params = (text, machine) => String(text || '').split(':').filter((p) => p && machineParam(p) === machine);
+
+function PresetPicker({ kind, label, items, values, setValue, prefix }) {
+  const fits = (item) => Object.entries(item.values).every(([name, value]) => (name === 'cpu_x265_params'
+    ? same(params(values[name], false), params(value, false)) : same(values[name], value)));
+  const names = [...new Set(items.flatMap((item) => Object.keys(item.values)))];
+  const current = items.find(fits);
+  const own = useRef(null);            // the last values no preset has, to go back to
+  if (!current) own.current = Object.fromEntries(names.map((name) => [name, values[name]]));
+  const choose = (name) => {
+    const item = items.find((i) => i.name === name);
+    for (const [key, value] of Object.entries(item ? item.values : own.current)) {
+      setValue(key, item && key === 'cpu_x265_params' ? [...params(values[key], true), ...params(value, false)].join(':') : value);
+    }
+  };
+  const id = `${prefix}preset-${kind}`;
+  return html`<div class="field"><label for=${id}>${label}</label>
+    <select id=${id} value=${current ? current.name : ''} onChange=${(e) => choose(e.target.value)}>
+      ${own.current && html`<option value="">Your own settings</option>`}
+      ${items.map((item) => html`<option value=${item.name}>${item.label}</option>`)}</select>
+    <p class="doc">${current ? current.hint : 'None of the presets: the settings below differ from them.'}</p></div>`;
+}
+const PRESET_LABELS = { image: 'Pictures', video: 'Videos' };
+
 function SettingsForm({ schema, fields, values, setValue, hasTarget, errors, prefix = 'f-', defaults = false }) {
   // A switch not chosen yet follows the mode, as the question about it shows.
   const byMode = (f) => (f.kind === 'bool' && values[f.name] === null ? !hasTarget : values[f.name]);
   const reset = (f) => defaults && !same(values[f.name], f.default)
     && html`<button class="btn-link small" onClick=${() => setValue(f.name, f.default)}>Back to the built-in default</button>`;
-  return html`${schema.questionnaire.map((sec) => {
+  return html`<section class="section"><h2>Presets</h2>
+      <p class="muted small">A preset fills in the settings below. You can change each of them afterwards.</p>
+      ${schema.presets.map((p) => html`<${PresetPicker} key=${p.kind} kind=${p.kind} label=${PRESET_LABELS[p.kind]} items=${p.items}
+        values=${values} setValue=${setValue} prefix=${prefix} />`)}</section>
+    ${schema.questionnaire.map((sec) => {
       const questions = sec.questions.filter((q) => shown(q.when, values, defaults || hasTarget)).map((q) => html`<${Question} key=${q.setting}
         q=${q} field=${fields[q.setting]} values=${values} setValue=${setValue} hasTarget=${hasTarget}
         error=${errors[q.setting]} prefix=${prefix} reset=${reset(fields[q.setting])} />`);

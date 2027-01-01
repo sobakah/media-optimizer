@@ -84,7 +84,7 @@ media-optimizer ~/Pictures
 
 1. Check the folders. **Write the results to** stays empty for *in place*: the results go next to the originals, which then go to the trash.
 2. Untick the subfolders you want to leave out. The tree shows how many pictures and videos each one has, and how many earlier runs already handled. **Choose files** lists a folder's files, to convert only some of them.
-3. Check the settings. For a first look, tick **Preview only (dry run)**.
+3. Choose a preset for pictures and one for videos, such as **Film** or **Small**, and check the settings. For a first look, tick **Preview only (dry run)**.
 4. Press **Start**. Each stage shows its progress, its newest files, and why files were left alone.
 5. After a preview, **Run it for real** does the same with the same settings.
 
@@ -102,6 +102,7 @@ media-optimizer -y -n ~/Pictures                    # dry run
 media-optimizer -y ~/Pictures                       # in place
 media-optimizer -y ~/Pictures /mnt/archive --delete # into a target folder, originals to the trash
 media-optimizer images ~/Pictures --target webp     # only the pictures
+media-optimizer video ~/Films --video-preset film   # keep the film grain
 media-optimizer -y ~/Pictures --files-from list.txt # only the files in a list
 ```
 
