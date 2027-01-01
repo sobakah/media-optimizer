@@ -192,6 +192,9 @@ def _another_run(req: Request, state: RunState) -> str | None:
         if state.files is None or any(source / p not in chosen and (source / p).exists() for p in state.files):
             return tr("The interrupted run of '{source}' covers files that are not in the list given now.",
                       source=state.source)
+        if set(chosen.paths()) - set(files.Chosen(source, state.files).paths()):
+            return tr("The interrupted run of '{source}' doesn't cover all files in the list given now.",
+                      source=state.source)
     return None
 
 

@@ -120,6 +120,18 @@ def test_a_list_does_not_resume_a_run_of_more_files(folder, tmp_path, run_cli):
     assert run_cli(*QUIET, d, "--files-from", todo).rc == 0 and _names(d, "*.webp") == {"photo.webp"}
 
 
+def test_a_longer_list_does_not_resume_a_run_of_fewer_files(folder, tmp_path, run_cli):
+    """The others were left out without a word, with exit code 0."""
+    d = folder("c9", "photo.jpg", "other.jpg=photo.jpg")
+    before = snapshot(d)
+    _interrupted_state(tmp_path, d, None, files=["photo.jpg"])
+    todo = _list(tmp_path, "photo.jpg", "other.jpg")
+    r = run_cli(*QUIET, d, "--files-from", todo)
+    assert r.rc == 1 and "doesn't cover all files in the list" in r and snapshot(d) == before
+    assert run_cli(*QUIET, d, "--files-from", todo, "--reset").rc == 0
+    assert _names(d) == {"photo.jxl", "other.jxl"}
+
+
 def test_a_list_needs_its_folder(folder, tmp_path, run_cli):
     """Without one, the stopped run went on with all of its files instead."""
     d = folder("c10", "photo.jpg", "other.jpg=photo.jpg")

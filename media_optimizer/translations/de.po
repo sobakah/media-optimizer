@@ -1176,6 +1176,10 @@ msgid "The interrupted run of '{source}' covers files that are not in the list g
 msgstr "Der unterbrochene Lauf von „{source}“ umfasst Dateien, die in der jetzigen Liste fehlen."
 
 #: orchestrator.py
+msgid "The interrupted run of '{source}' doesn't cover all files in the list given now."
+msgstr "Der unterbrochene Lauf von „{source}“ umfasst nicht alle Dateien der jetzt angegebenen Liste."
+
+#: orchestrator.py
 msgid "Cannot read the list '{list_file}': {error}"
 msgstr "Die Liste „{list_file}“ ist nicht lesbar: {error}"
 
@@ -1618,7 +1622,7 @@ msgstr "Gesamtdauer:"
 msgid "Converted:"
 msgstr "Umgewandelt:"
 
-#: stages/base.py stages/clips.py stages/gifs.py stages/verify.py stages/video.py
+#: stages/base.py stages/verify.py stages/video.py
 msgid "{n} file(s)"
 msgstr "{n} Datei(en)"
 
@@ -1630,7 +1634,7 @@ msgstr "Cache (dieser Lauf):"
 msgid "Skipped:"
 msgstr "Übersprungen:"
 
-#: stages/base.py stages/clips.py stages/gifs.py stages/video.py
+#: stages/base.py stages/video.py
 msgid "Discarded (larger):"
 msgstr "Verworfen (größer):"
 
