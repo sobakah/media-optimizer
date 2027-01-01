@@ -71,7 +71,7 @@ def test_a_queued_original_whose_result_is_gone_is_kept(export, run_cli, recorde
     """The trash refused both. foo.png's own result went, and --force-delete took foo.jpg's for it: the
     only copy was deleted. Without a record (an older version's list), the pictures are compared."""
     d = export
-    out = run_cli("images", d, "--delete")
+    out = run_cli("images", d, "--delete", "-j", "1")     # one at a time, so foo.jpg gets foo.jxl
     assert names(d) == ["foo.jpg", "foo.jxl", "foo.png", "foo_1.jxl"], out
     (d / "foo_1.jxl").unlink()
     (d / "foo.jpg").unlink()
