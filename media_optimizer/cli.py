@@ -504,7 +504,7 @@ def _run_web(args) -> int:
         except OSError as exc:
             ui.out(tr("Cannot listen at {address}: {error}", address=args.listen, error=exc.strerror or exc), err=True)
             return RC_CANNOT_START
-    return web.serve(session, open_browser=not args.no_browser and graphical_session(),
+    return web.serve(session, open_browser=not args.no_browser and graphical_session(), port=web.PORT,
                      check_updates=_checks_for_updates(args, s))
 
 

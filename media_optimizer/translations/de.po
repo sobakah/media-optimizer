@@ -2704,6 +2704,36 @@ msgid "media-optimizer is not responding. Is it still running?"
 msgstr "media-optimizer antwortet nicht. Läuft es noch?"
 
 #: static/app.js
+msgid "Your browser allows this only over HTTPS."
+msgstr "Dein Browser erlaubt das nur über HTTPS."
+
+#: static/app.js
+msgid ""
+"Your browser blocks notifications from this page. Its settings for this address can allow them."
+msgstr ""
+"Dein Browser blockiert Benachrichtigungen dieser Seite. Du kannst sie in seinen Einstellungen "
+"für diese Adresse erlauben."
+
+#: static/app.js
+msgid "This is how media-optimizer tells you that it is done."
+msgstr "So meldet sich media-optimizer, wenn es fertig ist."
+
+#: static/app.js
+msgid "This browser can't show notifications from media-optimizer."
+msgstr "Dieser Browser kann keine Benachrichtigungen von media-optimizer anzeigen."
+
+#: static/app.js
+msgid "Notification"
+msgstr "Benachrichtigung"
+
+#: static/app.js
+msgid ""
+"When a run or a preview has finished while you do something else. This browser remembers it."
+msgstr ""
+"Wenn eine Umwandlung oder ein Probelauf fertig ist, während du etwas anderes machst. Dieser "
+"Browser merkt sich die Wahl."
+
+#: static/app.js
 msgid "from the config file"
 msgstr "aus der Konfigurationsdatei"
 
@@ -3359,20 +3389,24 @@ msgid "The run stopped: an encoder vanished."
 msgstr "Die Umwandlung wurde abgebrochen: Ein Encoder ist nicht mehr verfügbar."
 
 #: static/app.js
-msgid "Back to {name}"
-msgstr "Zurück zu {name}"
-
-#: static/app.js
-msgid "Close"
-msgstr "Schließen"
-
-#: static/app.js
 msgid "The preview has finished."
 msgstr "Der Probelauf ist fertig."
 
 #: static/app.js
 msgid "The run ended with code {code}."
 msgstr "Die Umwandlung endete mit Exit-Code {code}."
+
+#: static/app.js
+msgid "The preview has finished. You can run it for real now."
+msgstr "Der Probelauf ist fertig. Du kannst jetzt umwandeln."
+
+#: static/app.js
+msgid "Back to {name}"
+msgstr "Zurück zu {name}"
+
+#: static/app.js
+msgid "Close"
+msgstr "Schließen"
 
 #: static/app.js
 msgid ""

@@ -21,7 +21,7 @@ from urllib.parse import quote
 import pytest
 
 from conftest import PYDIR, _env, running, wait_running
-from media_optimizer import web
+from media_optimizer import cli, web
 from media_optimizer.config import Settings
 
 TOKEN = "test-token"
@@ -604,6 +604,24 @@ def test_progress_keeps_the_newest_files_of_each_stage(monkeypatch):
     assert [f["src"] for f in gifs["files"]] == ["/a.gif"] and gifs["listed"] == 1
     assert p.snapshot()["totals"] == {"converted": 0, "failed": 0, "before": 95, "after": 41}
     json.dumps(p.snapshot())
+
+
+def test_the_page_keeps_its_port(monkeypatch, tmp_path):
+    asked = {}
+    monkeypatch.setattr(web, "serve", lambda session, **options: asked.update(options) or 0)
+    assert cli.main(["--no-browser", str(tmp_path)]) == 0
+    assert asked["port"] == web.PORT
+    session = web.Session(Settings(), {}, tmp_path, None)
+    with socket.socket() as other:                            # another media-optimizer has it
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        taken = other.getsockname()[1]
+        server, restarted = web._server(session, taken)
+        server.server_close()
+        assert server.port != taken and not restarted
+    server, _ = web._server(session, taken)
+    server.server_close()
+    assert server.port == taken
 
 
 # --- closing the tab, the background, the notification ----------------------------------

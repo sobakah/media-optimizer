@@ -407,6 +407,11 @@ Breaking any of these has caused data loss or silent corruption before.
   (`Progress.groups`) and only sent when their list is opened (`/api/files`). A new reason needs its
   text in `WHY` in `app.js`. The form's values exist only in the run they started (`Session._last`):
   `run_for_real` and `back_to_form` take them from there.
+- **The browser's notification** (`NotifySwitch` in `app.js`) is keepbest's: chosen in the browser, no setting.
+  It says that a run has ended, not for one the reader stopped, and not for a background run, which the
+  desktop's notification tells (`web.Watch`). **The page keeps its port** (`web.PORT`), because browsers
+  store the permission and the switch by address. Where it is taken, the system picks one. A closed page
+  stops asking, or it would load the next media-optimizer.
 - **Single files on the page**: the form sends `files` beside the settings, per folder with only some
   of its files `{"only": names}` or `{"without": names}`; `Session._start` makes the list from it
   (`folders.chosen_paths`), in a file, as an environment variable holds 128 KB at most. The form is made

@@ -27,6 +27,49 @@ async function api(path, body) {
   return data;
 }
 
+// A notification when a run ends while nobody looks at the page, as keepbest's. Chosen in this
+// browser, where the permission is too: both belong to the page's address (web.PORT).
+const NOTIFY = 'media-optimizer-notify';
+const notifies = () => {
+  try { return 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem(NOTIFY) === '1'; }
+  catch (err) { return false; }
+};
+let notification = null;
+function notify(text) {
+  notification = new Notification('media-optimizer', { body: text, icon: '/static/icon.svg', tag: 'media-optimizer' });
+  notification.onclick = () => { window.focus(); notification.close(); };
+}
+const looking = () => document.visibilityState === 'visible' && document.hasFocus();
+addEventListener('focus', () => { if (notification) notification.close(); });
+
+function NotifySwitch() {
+  const [on, setOn] = useState(notifies);
+  const [problem, setProblem] = useState(window.isSecureContext ? '' : tr('Your browser allows this only over HTTPS.'));
+  const choose = async (wanted) => {
+    setProblem('');
+    setOn(wanted);
+    try {
+      if (wanted && await Notification.requestPermission() !== 'granted') {
+        setOn(false);
+        setProblem(tr('Your browser blocks notifications from this page. Its settings for this address can allow them.'));
+        return;
+      }
+      localStorage.setItem(NOTIFY, wanted ? '1' : '0');
+      if (wanted) notify(tr('This is how media-optimizer tells you that it is done.'));
+    } catch (err) {   // phones: no Notification, or one that a page can't make
+      try { localStorage.removeItem(NOTIFY); } catch (e) { /* nothing was kept */ }
+      setOn(false);
+      setProblem(tr("This browser can't show notifications from media-optimizer."));
+    }
+  };
+  return html`<div class="field check notify">
+    <label><span>${tr('Notification')}</span>
+      <input class="switch" type="checkbox" checked=${on} disabled=${!window.isSecureContext} onChange=${(e) => choose(e.target.checked)} /></label>
+    <p class="doc">${tr('When a run or a preview has finished while you do something else. This browser remembers it.')}</p>
+    ${problem && html`<p class="error">${problem}</p>`}
+  </div>`;
+}
+
 // An icon of the shared set, or the film strip, which only the two media programs need.
 function StepIcon({ name, size = 14 }) {
   if (name !== 'film') return html`<${Icon} name=${name} size=${size} />`;
@@ -518,6 +561,7 @@ function SetupView({ setup, choice, onSetup, onError }) {
     <section class="section start">
       <label class="check"><span>${tr('Preview only (dry run): show what would happen, change nothing')}</span>
         <input class="switch" type="checkbox" checked=${dryRun} onChange=${(e) => setDryRun(e.target.checked)} /></label>
+      <${NotifySwitch} />
       ${folder.resume && mode === '' && html`<p class="note note-warn">${tr('Choose above whether to resume or start over.')}</p>`}
       ${typed && html`<p class="note note-warn">${tr('The folders above were changed: choose “Use these folders” first.')}</p>`}
       <div class="row"><button class="btn btn-primary" disabled=${busy || !ready} onClick=${start}>
@@ -787,6 +831,11 @@ const ENDINGS = { 0: tr('The run has finished.'), 1: tr('The run could not start
                   130: tr('The run was stopped. Its progress is saved: the next start offers to resume it.'),
                   255: tr('The run stopped: an encoder vanished.') };
 
+const endingText = ({ realRun, code }) => (realRun ? tr('The preview has finished.')
+  : ENDINGS[code] || tr('The run ended with code {code}.', { code }));
+// The notification: a preview waits for a decision, which its heading needn't say beside the buttons.
+const waitingText = (state) => (state.realRun ? tr('The preview has finished. You can run it for real now.') : endingText(state));
+
 // After a preview the next step is usually the same run for real, with what
 // the preview ran with; the form holds those values too, to change them first.
 function Finished({ state, onAgain, onClose, onReal, onBack }) {
@@ -794,7 +843,7 @@ function Finished({ state, onAgain, onClose, onReal, onBack }) {
   const leave = state.returnUrl ? tr('Back to {name}', { name: state.returnName }) : tr('Close');
   return html`<section class="section finished status">
     <img class="status-icon" src="/static/icon.svg" alt="" />
-    <h1>${real ? tr('The preview has finished.') : ENDINGS[state.code] || tr('The run ended with code {code}.', { code: state.code })}</h1>
+    <h1>${endingText(state)}</h1>
     ${real && html`<p class="muted">${real.target
       ? tr('Nothing was changed. A real run uses the same settings and folders: the results go to {folder}.', { folder: real.target })
       : tr('Nothing was changed. A real run uses the same settings and folders.')} ${real.deletes
@@ -926,9 +975,11 @@ function App() {
   const phaseRef = useRef(null);
 
   useEffect(() => {
-    let alive = true;
+    let alive = !closed;   // a closed page stays closed when the next media-optimizer answers on its address
+    if (!alive) return undefined;
     (async () => {
       let rev = 0;
+      let going = false;              // a run was going on when the page last asked
       let boot = null;
       let restarting = false;
       let lost = false;               // the message shown is this loop's own
@@ -951,6 +1002,10 @@ function App() {
             setLog(fresh);
           }
           setState(next);
+          // Not for a run the reader stopped, nor in the background, where the program tells it (web.Watch).
+          const ended = going && next.phase === 'finished' && next.code !== 130 && !next.background;
+          going = next.phase === 'running';
+          if (ended && !looking() && notifies()) notify(waitingText(next));
           if (lost) { lost = false; setError(''); }
           if (restarting) await sleep(300);
           else if (next.phase === 'finished') await sleep(2000);
@@ -966,7 +1021,7 @@ function App() {
     const closing = () => navigator.sendBeacon('/api/closing', '');
     addEventListener('pagehide', closing);
     return () => { alive = false; clearInterval(ping); removeEventListener('pagehide', closing); };
-  }, []);
+  }, [closed]);
 
   // The form, fresh whenever the page is back at the start.
   const phase = state && state.phase;

@@ -90,6 +90,7 @@ media-optimizer ~/Pictures
 
 - **Defaults** in the header bar changes the settings for every later run. The form's own changes count for one run.
 - **Stopping**: closing the tab stops the run like Ctrl+C. To let it go on, choose **Keep running in the background** first: a desktop notification says when it's done.
+- **Notification**, above the start button: your browser tells you when a run or a preview has finished while you do something else.
 - **Going on later**: open the same folder again and choose **Resume with its saved settings**, or **Start over with the settings below**.
 - Without a display, media-optimizer prints the page's address instead of opening it.
 

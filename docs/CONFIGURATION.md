@@ -14,6 +14,8 @@ media-optimizer reads `~/.config/media-optimizer/config.json`. It holds only the
 - Every setting can also be an environment variable: `MO_` and its name in capitals, as in `MO_MIN_SIZE_MB=0`.
 - A wrong value stops the program with exit code 2 and a `[SETTING]` line, wherever the value came from.
 
+**Notification** on the page isn't in the file: your browser remembers it, together with its permission. If several media-optimizers run at once, only the first has the address the browser knows, and the others ask anew.
+
 Where a value comes from, the first one found wins:
 
 1. the page's form, for this run

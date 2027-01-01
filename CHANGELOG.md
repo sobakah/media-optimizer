@@ -4,6 +4,14 @@ All notable changes to media-optimizer are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **A notification when a run or a preview has finished:** switch on **Notification** above the start button, and
+  your browser tells you while you do something else. For that, media-optimizer's page now keeps the same address
+  from one start to the next.
+
 ## [1.3.1] — 2027-01-01
 
 ### Changed

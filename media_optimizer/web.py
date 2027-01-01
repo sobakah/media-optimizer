@@ -4,7 +4,7 @@ program. The page asks for the settings, starts the real program as a child
 
 Copied from cdport and lyrembed, including every rule that was found by a
 failure there:
-  - 127.0.0.1 only, a port the system picks, no framework, no build step.
+  - 127.0.0.1 only, no framework, no build step.
   - The printed address carries a token; the first visit turns it into an
     HttpOnly, SameSite=Strict cookie whose name includes the port (two pages
     on 127.0.0.1 overwrote each other's token under one name).
@@ -84,6 +84,9 @@ DISCARD_SECONDS = 2.0
 # keepbest and cdport find a page's address in its output with
 # r"is running at (http://(?:127\.0\.0\.1|localhost):\d+/\?token=[A-Za-z0-9_-]+)": keep the wording.
 ADDRESS_LINE = "media-optimizer is running at {url}"
+# The page's usual port: a browser keeps the permission for notifications by address. Below the
+# ports systems hand out themselves, and beside keepbest's; where it is taken, it is one of those.
+PORT = 27414
 # After an update: the address the new program takes over ("port token"), so the tab stays.
 RESTART_ENV = "MO_RESTART_PAGE"
 # How long the page gets to see that the program starts again.
@@ -1327,7 +1330,7 @@ def _check_for_update(session: Session) -> None:
 
 def _server(session: Session, port: int) -> tuple[_Server, bool]:
     """The page's server; after an update on the address the old program had
-    (True), so its tab carries on. Taken meanwhile: a new address."""
+    (True), so its tab carries on. Where *port* is taken, the system picks one."""
     restarted = os.environ.pop(RESTART_ENV, "")
     old_port, _, old_token = restarted.partition(" ")
     if old_port.isdigit() and old_token:
@@ -1335,7 +1338,11 @@ def _server(session: Session, port: int) -> tuple[_Server, bool]:
             return _Server(session, old_token, int(old_port)), True
         except OSError:
             pass
-    return _Server(session, secrets.token_urlsafe(24), port), False
+    token = secrets.token_urlsafe(24)
+    try:
+        return _Server(session, token, port), False
+    except OSError:
+        return _Server(session, token), False
 
 
 def serve_network(session: Session, mode: servermode.ServerMode, trash_days: int | None = None) -> int:

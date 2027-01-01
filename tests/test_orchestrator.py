@@ -286,7 +286,7 @@ def test_without_a_display_it_prints_the_address(folder, tmp_path, monkeypatch):
     from media_optimizer import cli, web
 
     opened = []
-    monkeypatch.setattr(web, "serve", lambda session, open_browser, check_updates: opened.append(open_browser) or 0)
+    monkeypatch.setattr(web, "serve", lambda session, open_browser, port, check_updates: opened.append(open_browser) or 0)
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True, raising=False)

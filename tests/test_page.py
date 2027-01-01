@@ -169,3 +169,85 @@ def test_a_preset_fills_in_the_form(folder, tmp_path, page):
     p.wait(f"{shown} === '' && {crf} === '21' && {params} === 'asm=avx2:aq-mode=3:no-sao=1'")
     p.js(pick.format("standard"))
     p.wait(f"{shown} === 'standard' && {params} === 'asm=avx2:aq-mode=3:no-sao=1'")
+
+
+# --- the notification when a run has ended -----------------------------------------
+# In place of the browser's own: nothing shows on a desktop. *looking*: the page is in front.
+STAND_IN = """(() => { window.sent = []; window.looking = false; document.hasFocus = () => window.looking;
+    window.Notification = class { constructor(title, options) { sent.push(options.body); } close() {} };
+    Notification.requestPermission = async () => (Notification.permission = window.allowed); })()"""
+SWITCH = ".notify input"
+IS_ON = f"document.querySelector({SWITCH!r}).checked"
+DONE = "The run has finished."
+PREVIEW = "The preview has finished. You can run it for real now."
+
+
+def switch_on(p, allowed="granted"):
+    p.js(STAND_IN)
+    p.js(f"window.allowed = {allowed!r}")
+    p.click(SWITCH)
+
+
+def finished(p, heading):
+    p.wait(f"document.querySelector('.finished h1')?.innerText === {heading!r}", 60)
+    p.js("new Promise((done) => setTimeout(done, 200))")
+
+
+@pytest.mark.parametrize("looking, on, expected", [(False, True, [PREVIEW, DONE]), (True, True, []), (False, False, [])],
+                         ids=["elsewhere", "looking", "off"])
+def test_a_finished_run_is_told_to_who_looks_elsewhere(folder, page, looking, on, expected):
+    p = page(folder("n1", "photo.jpg"), "-n", "--no-log", "--no-journal")
+    p.js(STAND_IN)
+    if on:
+        switch_on(p)
+        p.wait(f"{IS_ON} && sent.length === 1")               # how it looks, at once
+    p.js(f"window.sent = []; window.looking = {str(looking).lower()}")
+    p.click(START)
+    finished(p, "The preview has finished.")
+    assert p.js("sent") == expected[:1]
+    time.sleep(2.5)                                           # the page asks again: told once
+    assert p.js("sent") == expected[:1]
+    p.click(".finished .btn-primary")
+    finished(p, DONE)
+    assert p.js("sent") == expected
+
+
+@pytest.mark.parametrize("how", ["stopped", "background"])
+def test_a_run_the_reader_knows_about_is_not_told(folder, page, stub, how):
+    """Stopped by the reader, or in the background, where the desktop's notification tells it."""
+    stub("notify-send", "exit 0\n")
+    stub("cjxl", 'sleep 3\nPATH="${PATH#*:}" exec cjxl "$@"\n')
+    p = page(folder("n2", "photo.jpg"), "--no-log", "--no-journal")
+    switch_on(p)
+    p.wait("sent.length === 1")
+    p.js("window.sent = []; window.confirm = () => true")
+    p.click(START)
+    p.wait("!!document.querySelector('.stage.running')", 20)    # from here on the run handles Ctrl+C itself
+    if how == "stopped":
+        p.click(".topbar .btn-danger")
+        finished(p, "The run was stopped. Its progress is saved: the next start offers to resume it.")
+    else:
+        p.click(".topbar .btn:not(.btn-danger)")
+        p.wait("document.body.innerText.includes('Keeps running when you close this tab')")
+        finished(p, DONE)
+    assert p.js("sent") == []
+
+
+def test_a_browser_that_refuses_notifications_says_so(folder, page):
+    p = page(folder("n3", "photo.jpg"))
+    switch_on(p, "denied")
+    for _ in range(2):                                        # the switch goes back each time
+        p.wait(f"document.querySelector('.notify').innerText.includes('blocks notifications') && !{IS_ON}")
+        p.click(SWITCH)
+    assert p.js("sent") == []
+
+
+def test_a_closed_page_leaves_the_next_media_optimizer_alone(folder, page):
+    """It would load itself again there, now that both have the same address."""
+    p = page(folder("n4", "photo.jpg"))
+    p.js("""(() => { window.asked = 0; const real = fetch; window.fetch = (...a) => { asked++; return real(...a); };
+             [...document.querySelectorAll('.topbar .btn')].find((b) => b.textContent.trim() === 'Close').click(); })()""")
+    p.wait("document.body.innerText.includes('You can close this tab')")
+    p.js("new Promise((done) => setTimeout(done, 300)).then(() => { window.asked = 0; })")
+    time.sleep(2.5)                                           # it asked again every two seconds
+    assert p.js("asked") == 0
