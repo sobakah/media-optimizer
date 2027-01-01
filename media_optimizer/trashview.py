@@ -114,7 +114,8 @@ def trash_folders(root: Path) -> list[tuple[Path, Path | None]]:
         found += [(top / ".Trash" / str(uid), top), (top / f".Trash-{uid}", top)]
     seen, result = set(), []
     for trash, base in found:
-        if trash in seen or not (trash / "info").is_dir() or not (trash / "files").is_dir():
+        # os.path.isdir: before Python 3.14, Path.is_dir raises for what may not be looked into.
+        if trash in seen or not os.path.isdir(trash / "info") or not os.path.isdir(trash / "files"):
             continue
         seen.add(trash)
         result.append((trash, base))
@@ -190,7 +191,7 @@ def recycle_bins(root: Path) -> list[tuple[Path, Path]]:
     root = root.resolve()
     folders = [root, *mounts_below(root)]
     with contextlib.suppress(OSError):
-        folders += sorted(d for d in root.iterdir() if (d / RECYCLE).is_dir())
+        folders += sorted(d for d in root.iterdir() if os.path.isdir(d / RECYCLE))
     return list(dict.fromkeys(found for d in folders if (found := recycle_bin(d / "file")) is not None))
 
 
@@ -216,10 +217,33 @@ def _copy(source: Path, target: Path) -> None:
     shutil.copystat(source, target)
 
 
-def _move(source: Path, target: Path) -> None:
-    """Move a file, also between two mounts of a container, where renaming isn't possible."""
+# What a file system without hard links answers (FAT, some network and FUSE mounts).
+_NO_LINKS = (errno.EPERM, errno.EOPNOTSUPP, errno.ENOTSUP, errno.EMLINK, errno.ENOSYS)
+
+
+def _rename(source: Path, target: Path) -> None:
+    """Rename, but never over a file: FileExistsError then. A link refuses a name that was
+    taken a moment ago, where looking first and renaming replaces the file."""
+    if source.is_dir() and not source.is_symlink():
+        os.rename(source, target)              # replaces nothing but an empty folder
+        return
     try:
+        os.link(source, target, follow_symlinks=False)
+    except (NotImplementedError, OSError) as exc:
+        if isinstance(exc, OSError) and exc.errno not in _NO_LINKS:
+            raise
+        if os.path.lexists(target):
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(target)) from None
         os.rename(source, target)
+        return
+    _remove_moved(source, target)
+
+
+def _move(source: Path, target: Path) -> None:
+    """Move a file, also between two mounts of a container, where renaming isn't possible.
+    Never over another file: FileExistsError then."""
+    try:
+        _rename(source, target)
         return
     except OSError as exc:
         if exc.errno != errno.EXDEV or source.is_dir():
@@ -227,16 +251,23 @@ def _move(source: Path, target: Path) -> None:
     part = target.with_name(f".{os.getpid()}-{threading.get_ident()}.part")
     try:
         _copy(source, part)
-        os.rename(part, target)
+        _rename(part, target)
     except BaseException:
         with contextlib.suppress(OSError):
             part.unlink()
         raise
+    _remove_moved(source, target)
+
+
+def _remove_moved(source: Path, target: Path) -> None:
+    """Remove *source*, which *target* now has too. When that fails it stays where it was, and
+    only there; gone already (the NAS emptied its bin meanwhile), *target* is the only one left."""
     try:
         source.unlink()
-    except OSError:                            # it stays where it was, and only there
-        target.unlink()
-        raise
+    except OSError:
+        if os.path.lexists(source):
+            target.unlink()
+            raise
 
 
 def _free_name(path: Path) -> Path:
@@ -266,7 +297,14 @@ def into_recycle_bin(path: Path) -> bool:
     target = folder / inside
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        _move(path, _free_name(target))
+        while True:
+            free = _free_name(target)
+            try:
+                _move(path, free)
+                break
+            except FileExistsError:            # the other program's server took the name
+                if not os.path.lexists(free):
+                    raise
     except BaseException:
         _forget(path)
         raise
@@ -320,17 +358,20 @@ def restore(root: Path, ids: list[str]) -> tuple[list[Path], list[str]]:
     made again."""
     restored, problems = [], []
     for entry in _chosen(root, ids):
-        if entry.original.exists() or entry.original.is_symlink():
+        try:
+            taken = os.path.lexists(entry.original)
+            if not taken:
+                entry.original.parent.mkdir(parents=True, exist_ok=True)
+                _move(entry.files_path, entry.original)
+        except OSError as exc:
+            # Something may have come there during a long copy.
+            taken = isinstance(exc, FileExistsError) and os.path.lexists(entry.original)
+            if not taken:
+                problems.append(f"{entry.original.name}: {exc.strerror or exc}")
+                continue
+        if taken:
             problems.append(tr("{name}: something is at {path} again; left in the trash.",
                                name=entry.original.name, path=entry.original))
-            continue
-        try:
-            entry.original.parent.mkdir(parents=True, exist_ok=True)
-            # link-then-unlink is no option for folders; a rename within the
-            # mount is atomic, and the check above leaves only a race.
-            _move(entry.files_path, entry.original)
-        except OSError as exc:
-            problems.append(f"{entry.original.name}: {exc.strerror or exc}")
             continue
         if entry.info_path is None:
             _forget(entry.original)

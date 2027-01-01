@@ -42,6 +42,7 @@ All notable changes to media-optimizer are documented here. The format follows
   name and time.
 - **Subfolders left out on the page stay left out** when you then choose another target folder or save
   defaults. Before, all were ticked again, so a run converted them too.
+- **Server mode:** *Restore* never replaces a file that appears under the old name at the same moment.
 - A video's progress no longer starts with a negative percentage when the computer is busy.
 
 ## [1.2.1] — 2026-12-27
