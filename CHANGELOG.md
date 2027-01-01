@@ -6,6 +6,8 @@ All notable changes to media-optimizer are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] — 2027-01-01
+
 ### Added
 
 - **media-optimizer speaks German**: the page, the login page of server mode, the messages in the terminal
@@ -187,7 +189,8 @@ the run there; `-y`, the single stages and `verify` run in the terminal for scri
 - **Install** with `pipx install git+https://github.com/sobakah/media-optimizer.git`; needs Python
   3.10 or newer, ffmpeg, cjxl, cwebp and gif2webp (exiftool optional).
 
-[Unreleased]: https://github.com/sobakah/media-optimizer/compare/1.2.1...HEAD
+[Unreleased]: https://github.com/sobakah/media-optimizer/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/sobakah/media-optimizer/compare/1.2.1...1.3.0
 [1.2.1]: https://github.com/sobakah/media-optimizer/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/sobakah/media-optimizer/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/sobakah/media-optimizer/compare/1.0.1...1.1.0
