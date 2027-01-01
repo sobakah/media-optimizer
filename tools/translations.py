@@ -8,6 +8,10 @@ translations.py --new CODE NAME  starts a language: --new fr Français
 translations.py --check          fails if a text isn't in a catalogue or not
                                  translated, lost a {placeholder}, or stands in
                                  the page's code outside tr()
+translations.py --compare        fails if a text that keepbest, media-optimizer
+                                 or lyrembed has too is translated differently
+                                 there; reads the checkouts beside this one. A
+                                 note "# Differs: why" in the entry allows it
 
 Needs nothing but Python, so the test suite runs the check everywhere. The
 texts are those in tr(), trn() and mark() in the Python files, the settings'
@@ -49,6 +53,9 @@ PLURALS = {
     "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);": "pl",
     "nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;": "cs sk",
 }
+
+
+FAMILY = ("keepbest", "media-optimizer", "lyrembed")   # the programs with the same words
 
 
 class Problem(Exception):
@@ -367,6 +374,39 @@ def update() -> None:
             print(f"  {wrong(entry)}: {entry.id[:90]}")
 
 
+def common(text: str, tokens: dict[str, str], name: str) -> str:
+    """*text* without what differs between the programs: their own name and the
+    names of placeholders, numbered as they come (*tokens*, filled from the original)."""
+    return re.sub(r"\{\w+\}|" + re.escape(name), lambda m: tokens.setdefault(m.group(), f"<{len(tokens) + 1}>"), text)
+
+
+def differences() -> list[str]:
+    """Texts translated differently in another program of the family, except those
+    whose entry has a note "# Differs: why"."""
+    found, own = [], PACKAGE.name.replace("_", "-")
+    for path in sorted(i18n.FOLDER.glob("*.po")):
+        known: dict[tuple[str, str], tuple[str, list[list[str]]]] = {}   # by text: the first program with it
+        for name in sorted(FAMILY, key=lambda n: n != own):
+            # This checkout's folder can have another name (a worktree).
+            other = path if name == own else ROOT.parent / name / name.replace("-", "_") / path.relative_to(PACKAGE)
+            if not other.exists():
+                print(f"{name}: no {path.name} beside this checkout")
+                continue
+            for entry in parse_po(other.read_text(encoding="utf-8"))[1:]:
+                if any(note.startswith("Differs:") for note in entry.notes):
+                    continue
+                tokens: dict[str, str] = {}
+                key = (common(entry.id, tokens, name), common(entry.plural, tokens, name))
+                strings = [common(text, tokens, name) for text in entry.strings]
+                first, translations = known.setdefault(key, (name, []))
+                if first == name:
+                    translations.append(strings)
+                elif strings not in translations:
+                    found.append(f"{path.name}: “{entry.id}”\n  {first}: {' | '.join(translations[0])}\n"
+                                 f"  {name}: {' | '.join(strings)}")
+    return found
+
+
 def start(code: str, name: str) -> None:
     path = i18n.FOLDER / f"{code}.po"
     if code == i18n.SOURCE or path.exists():
@@ -383,6 +423,7 @@ def start(code: str, name: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="only say what is missing or wrong")
+    parser.add_argument("--compare", action="store_true", help="only say what the other programs translate differently")
     parser.add_argument("--new", nargs=2, metavar=("CODE", "NAME"), help="start a language: --new fr Français")
     args = parser.parse_args()
     try:
@@ -390,6 +431,10 @@ def main() -> int:
             found = problems()
             print("\n".join([*found, "Run tools/translations.py, then translate what is missing."])
                   if found else "Every text is translated.")
+            return 1 if found else 0
+        if args.compare:
+            found = differences()
+            print("\n".join(found) or "The programs translate the same texts alike.")
             return 1 if found else 0
         if args.new:
             start(*args.new)

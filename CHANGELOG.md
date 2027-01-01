@@ -6,6 +6,11 @@ All notable changes to media-optimizer are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The German is easier to read:** plainer sentences instead of word-for-word translations, the same words as in
+  keepbest and lyrembed, and „du“ instead of „Sie“.
+
 ## [1.3.0] — 2027-01-01
 
 ### Added

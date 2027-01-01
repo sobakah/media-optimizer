@@ -433,8 +433,11 @@ Breaking any of these has caused data loss or silent corruption before.
 - The process has one language (`config.choose_language`); the server answers each request in its own
   (`i18n.use`), and a run gets its page's as `MO_LANGUAGE`. A thread that says something starts through
   `i18n.bound`.
-- German uses "Sie"; the head of `de.po` lists the words used. German is longer: box labels have 21 columns,
-  the self-test's descriptions 34, and a changed layout is looked at in German too.
+- **German says "du"**, in short sentences that aren't translated word for word. keepbest and lyrembed use the
+  same words, listed at the head of `de.po`. After a change, `tools/translations.py --compare` names texts another
+  of the three translates differently; correct it there too, if the owner agrees.
+- German is longer: box labels have 21 columns, the self-test's descriptions 34, and a changed layout is looked at
+  in German too.
 
 ## Testing
 
