@@ -14,18 +14,31 @@ root (the program's own and the other photo program's), restores a file to
 where it was, unless something is there again, and deletes files from the
 trash for good (the page asks first). Nothing here moves a file into the
 trash: the programs do that as before.
+
+Nothing else empties that trash, so a server started with --trash-days
+deletes what has been in it for longer (AutoEmpty). Both programs may do so
+in the same trash, each in its own container: a lock lets one at a time.
 """
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
+import threading
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import unquote
 
+try:
+    import fcntl
+except ImportError:          # Windows
+    fcntl = None
+
 INFO_SUFFIX = ".trashinfo"
+CLEAN_EVERY = 24 * 3600.0    # seconds between two automatic clean-ups
 
 
 @dataclass
@@ -106,34 +119,39 @@ def _inside(path: Path, root: Path) -> bool:
     return path == root or root in path.parents
 
 
+def _entries_in(trash: Path, base: Path | None, root: Path) -> list[Entry]:
+    """One trash folder's entries from inside *root* (resolved)."""
+    found = []
+    for info in (trash / "info").iterdir():
+        if not info.name.endswith(INFO_SUFFIX):
+            continue
+        read = _read_info(info)
+        if read is None:
+            continue
+        encoded, deleted = read
+        raw = Path(unquote(encoded, errors="surrogateescape"))
+        if not raw.is_absolute():
+            if base is None:
+                continue
+            raw = base / raw
+        original = Path(os.path.normpath(raw))
+        files_path = trash / "files" / info.name[:-len(INFO_SUFFIX)]
+        if not _inside(original, root) or not files_path.is_symlink() and not files_path.exists():
+            continue
+        try:
+            stat = files_path.lstat()
+        except OSError:
+            continue
+        folder = files_path.is_dir() and not files_path.is_symlink()
+        found.append(Entry(hashlib.sha1(os.fsencode(str(info))).hexdigest()[:16], original, deleted,
+                           0 if folder else stat.st_size, folder, files_path, info))
+    return found
+
+
 def entries(root: Path) -> list[Entry]:
     """What lies in the trash and came from inside *root*, newest first."""
     root = root.resolve()
-    found = []
-    for trash, base in trash_folders(root):
-        for info in (trash / "info").iterdir():
-            if not info.name.endswith(INFO_SUFFIX):
-                continue
-            read = _read_info(info)
-            if read is None:
-                continue
-            encoded, deleted = read
-            raw = Path(unquote(encoded, errors="surrogateescape"))
-            if not raw.is_absolute():
-                if base is None:
-                    continue
-                raw = base / raw
-            original = Path(os.path.normpath(raw))
-            files_path = trash / "files" / info.name[:-len(INFO_SUFFIX)]
-            if not _inside(original, root) or not files_path.is_symlink() and not files_path.exists():
-                continue
-            try:
-                stat = files_path.lstat()
-            except OSError:
-                continue
-            folder = files_path.is_dir() and not files_path.is_symlink()
-            found.append(Entry(hashlib.sha1(os.fsencode(str(info))).hexdigest()[:16], original, deleted,
-                               0 if folder else stat.st_size, folder, files_path, info))
+    found = [e for trash, base in trash_folders(root) for e in _entries_in(trash, base, root)]
     found.sort(key=lambda e: (e.deleted, str(e.original)), reverse=True)
     return found
 
@@ -170,8 +188,12 @@ def restore(root: Path, ids: list[str]) -> tuple[list[Path], list[str]]:
 
 def delete(root: Path, ids: list[str]) -> tuple[int, list[str]]:
     """Delete the chosen entries from the trash for good: (count, problems)."""
+    return _delete(_chosen(root, ids))
+
+
+def _delete(chosen: list[Entry]) -> tuple[int, list[str]]:
     count, problems = 0, []
-    for entry in _chosen(root, ids):
+    for entry in chosen:
         try:
             if entry.folder:
                 shutil.rmtree(entry.files_path)
@@ -183,6 +205,88 @@ def delete(root: Path, ids: list[str]) -> tuple[int, list[str]]:
             continue
         count += 1
     return count, problems
+
+
+# --- the automatic clean-up (--trash-days) -----------------------------------------
+def parse_days(value: str) -> int:
+    """--trash-days: a whole number from 1; ValueError for anything else."""
+    days = int(value)
+    if not 1 <= days <= 36500:
+        raise ValueError(value)
+    return days
+
+
+def _due(entry: Entry, limit: datetime) -> bool:
+    """In the trash since before *limit*. Without a date that can be read: never."""
+    try:
+        return datetime.fromisoformat(entry.deleted).replace(tzinfo=None) < limit
+    except ValueError:
+        return False
+
+
+@contextlib.contextmanager
+def _locked(trash: Path):
+    """One clean-up at a time in this trash folder: the other program's server
+    may share it, and a second one waits. A file system without locks does without."""
+    fd = None
+    try:
+        if fcntl is not None:
+            with contextlib.suppress(OSError):
+                fd = os.open(trash / "info", os.O_RDONLY)
+                fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def delete_older(root: Path, days: int, now: datetime | None = None) -> tuple[int, list[str]]:
+    """Delete for good what came from inside *root* and has been in the trash
+    for more than *days* days: (count, problems). The dates are local time
+    without a zone, as the trash's format has them."""
+    root = root.resolve()
+    limit = (now or datetime.now()) - timedelta(days=days)
+    count, problems = 0, []
+    for trash, base in trash_folders(root):
+        try:
+            with _locked(trash):     # listed under the lock: what the other program deleted is gone
+                done, failed = _delete([e for e in _entries_in(trash, base, root) if _due(e, limit)])
+        except OSError as exc:
+            done, failed = 0, [f"{trash}: {exc.strerror or exc}"]
+        count += done
+        problems += failed
+    return count, problems
+
+
+class AutoEmpty:
+    """A server's automatic clean-up, at its start and then once a day, in a
+    thread of its own. It doesn't wait for a run to end: a run never reads the
+    trash, and only adds files to it that aren't due. *say* gets a line for the log."""
+
+    def __init__(self, root: Path, days: int, say) -> None:
+        self.root, self.days, self.say = root, days, say
+        self._stop = threading.Event()
+
+    def start(self) -> None:
+        threading.Thread(target=self._run, name="trash-clean-up", daemon=True).start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self.clean()
+            except Exception as exc:     # never the end of the later ones
+                self.say(f"The trash could not be cleaned up: {exc}")
+            self._stop.wait(CLEAN_EVERY)
+
+    def clean(self) -> None:
+        count, problems = delete_older(self.root, self.days)
+        if count:
+            self.say(f"Deleted {count} file(s) from the trash for good: there for more than {self.days} day(s).")
+        for problem in problems:
+            self.say(f"Still in the trash: {problem}")
 
 
 def as_json(entry: Entry, root: Path) -> dict:

@@ -11,6 +11,7 @@ import json
 import os
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -155,6 +156,138 @@ def test_trash_deletes_for_good_files_and_folders(share):
     assert trashview.delete(share, ["nosuchid"]) == (0, [])
 
 
+# --- the automatic clean-up (--trash-days) ----------------------------------------
+NOW = datetime(2026, 12, 31, 12, 0)
+
+
+def _names(trash: Path) -> list[str]:
+    return sorted(p.name for p in (trash / "files").iterdir())
+
+
+def test_clean_up_deletes_only_what_is_old_enough(share):
+    top = share.parent
+    trash = _trash(top, "old.png", "Photos/old.png", "2026-12-01T11:59:59")
+    _trash(top, "Album", "Photos/Album", "2026-11-01T12:00:00", folder=True)
+    _trash(top, "limit.png", "Photos/limit.png", "2026-12-01T12:00:00")
+    _trash(top, "new.png", "Photos/new.png", "2026-12-30T12:00:00")
+    _trash(top, "future.png", "Photos/future.png", "2027-06-01T12:00:00")
+    _trash(top, "nodate.png", "Photos/nodate.png", "")
+    _trash(top, "odd.png", "Photos/odd.png", "yesterday")
+    _trash(top, "secret.png", "Private/secret.png", "2026-01-01T12:00:00")      # not the root's
+    (trash / "files" / "orphan.png").write_bytes(b"x")                          # no note says what it is
+    (share / "old.png").write_bytes(b"there again")
+    assert trashview.delete_older(share, 30, now=NOW) == (2, [])
+    assert _names(trash) == ["future.png", "limit.png", "new.png", "nodate.png", "odd.png", "orphan.png", "secret.png"]
+    assert not (trash / "info" / "old.png.trashinfo").exists()
+    assert (share / "old.png").read_bytes() == b"there again"
+
+
+def test_clean_up_of_a_link_leaves_its_target(share):
+    trash = _trash(share.parent, "link.png", "Photos/link.png", "2026-01-01T12:00:00")
+    (trash / "files" / "link.png").unlink()
+    (trash / "files" / "link.png").symlink_to(share / "2024")
+    assert trashview.delete_older(share, 30, now=NOW) == (1, [])
+    assert (share / "2024" / "a.png").exists() and _names(trash) == []
+
+
+def test_clean_up_leaves_other_users_trash(share):
+    other = share.parent / f".Trash-{os.getuid() + 1}"
+    (other / "files").mkdir(parents=True)
+    (other / "info").mkdir()
+    (other / "files" / "x.png").write_bytes(b"x")
+    (other / "info" / "x.png.trashinfo").write_text("[Trash Info]\nPath=Photos/x.png\nDeletionDate=2020-01-01T00:00:00\n")
+    assert trashview.delete_older(share, 1, now=NOW) == (0, [])
+    assert (other / "files" / "x.png").exists()
+
+
+@pytest.mark.skipif(os.getuid() == 0, reason="root may delete anything")
+def test_clean_up_names_what_it_could_not_delete(share):
+    trash = _trash(share.parent, "a.png", "Photos/a.png", "2026-01-01T12:00:00")
+    (trash / "files").chmod(0o500)
+    try:
+        count, problems = trashview.delete_older(share, 30, now=NOW)
+    finally:
+        (trash / "files").chmod(0o700)
+    assert count == 0 and len(problems) == 1 and "a.png" in problems[0]
+    assert trashview.delete_older(share, 30, now=NOW) == (1, [])     # the next one gets it
+
+
+def test_two_clean_ups_of_one_trash_take_turns(share):
+    """keepbest's server and media-optimizer's start together and share the trash:
+    the second one found files the first had just deleted and reported them."""
+    for n in range(300):
+        _trash(share.parent, f"{n}.png", f"Photos/{n}.png", "2026-01-01T12:00:00")
+    results = []
+    start = threading.Barrier(4)
+
+    def clean():
+        start.wait()
+        results.append(trashview.delete_older(share, 30, now=NOW))
+    threads = [threading.Thread(target=clean) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(20)
+    assert sum(count for count, _ in results) == 300 and [p for _, p in results] == [[], [], [], []]
+
+
+def test_automatic_clean_up_runs_at_the_start_and_again(share, monkeypatch):
+    monkeypatch.setattr(trashview, "CLEAN_EVERY", 0.05)
+    trash = _trash(share.parent, "a.png", "Photos/a.png", "2026-01-01T12:00:00")
+    lines = []
+    cleaner = trashview.AutoEmpty(share, 30, lines.append)
+    real = trashview.delete_older
+    calls = []
+
+    def sometimes(*args):
+        calls.append(args)
+        if len(calls) == 2:
+            raise RuntimeError("once")
+        return real(*args)
+    monkeypatch.setattr(trashview, "delete_older", sometimes)
+    cleaner.start()
+    try:
+        _wait(lambda: _names(trash) == [])
+        _wait(lambda: len(calls) > 2)                    # an error isn't the end of it
+        _trash(share.parent, "b.png", "Photos/b.png", "2026-01-01T12:00:00")
+        _wait(lambda: _names(trash) == [])
+    finally:
+        cleaner.stop()
+    assert "1 file(s)" in lines[0] and "more than 30 day(s)" in lines[0]
+    assert any("once" in line for line in lines)
+
+
+def _wait(ready) -> None:
+    deadline = time.monotonic() + 5
+    while not ready():
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+@pytest.mark.parametrize("days, kept, said", [(30, ["new.png"], "is on: files are deleted for good after 30 day(s)"),
+                                              (None, ["new.png", "old.png"], "is off")])
+def test_server_mode_says_whether_it_cleans_up(share, monkeypatch, capsys, days, kept, said):
+    made = []
+    real = web._Server
+    monkeypatch.setattr(web, "_Server", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    trash = _trash(share.parent, "old.png", "Photos/old.png", "2026-01-01T12:00:00")
+    _trash(share.parent, "new.png", "Photos/new.png", datetime.now().isoformat(timespec="seconds"))
+    session = web.Session(Settings(), {}, None, None)
+    thread = threading.Thread(target=web.serve_network, args=(session, _mode(share), days), daemon=True)
+    thread.start()
+    try:
+        _wait(lambda: made)
+        _wait(lambda: _names(trash) == kept)
+        time.sleep(0.3)
+        assert _names(trash) == kept
+        listed = json.loads(_net(made[0], "GET", "/api/trash")[1])
+        assert listed["days"] == days and len(listed["entries"]) == len(kept)
+    finally:
+        made[0].stop.set()
+        thread.join(5)
+    assert f"Automatic clean-up of the trash {said}" in capsys.readouterr().out
+
+
 # --- the page in server mode ------------------------------------------------------
 def test_server_mode_refuses_everything_without_the_proxy_key(proxied):
     for path in ("/", "/static/app.js", "/api/state", "/api/trash"):
@@ -248,7 +381,7 @@ def test_server_mode_trash_api(proxied, share):
     _trash(share.parent, "c.png", "Photos/c.png")
     entry = json.loads(_net(proxied, "GET", "/api/trash")[1])["entries"][0]["id"]
     response, data = _net(proxied, "POST", "/api/trash/delete", {"ids": [entry]})
-    assert json.loads(data) == {"count": 1, "problems": [], "root": str(share.resolve()), "entries": []}
+    assert json.loads(data) == {"count": 1, "problems": [], "root": str(share.resolve()), "days": None, "entries": []}
 
 
 def test_the_local_page_has_no_trash(tmp_path):
@@ -313,6 +446,9 @@ def test_a_run_goes_on_when_the_page_is_gone(share, monkeypatch):
 @pytest.mark.parametrize("args, message", [
     (["run", "--web", "--root", "/x"], "--root only applies together with --listen"),
     (["run", "-y", "--listen", "0.0.0.0:8081", "/x"], "exclude each other"),
+    (["run", "--web", "--trash-days", "30"], "--trash-days only applies together with --listen"),
+    (["run", "--web", "--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "0"], "a whole number of days, 1 or more"),
+    (["run", "--web", "--listen", "0.0.0.0:8081", "--root", "/x", "--trash-days", "30", "-n"], "doesn't go with a dry run"),
 ])
 def test_server_mode_options(run_cli, args, message):
     result = run_cli(*args)

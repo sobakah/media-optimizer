@@ -272,6 +272,7 @@ class Session:
         self._tmp: tempfile.TemporaryDirectory | None = None
         # Server mode: folders only inside the root, no desktop actions.
         self.mode: servermode.ServerMode | None = None
+        self.trash_days: int | None = None   # --trash-days; None: no automatic clean-up
         self._cond = threading.Condition()
         # From 1: the page's first request (since=0) is answered at once and
         # every later one waits; starting at 0 made the page ask in a loop.
@@ -440,7 +441,7 @@ class Session:
     # the trash (server mode)
     def trash(self) -> dict:
         assert self.mode is not None
-        return {"root": str(self.mode.root),
+        return {"root": str(self.mode.root), "days": self.trash_days,
                 "entries": [trashview.as_json(e, self.mode.root) for e in trashview.entries(self.mode.root)]}
 
     def trash_change(self, action: str, ids) -> dict:
@@ -1237,11 +1238,12 @@ def _server(session: Session, port: int) -> tuple[_Server, bool]:
     return _Server(session, secrets.token_urlsafe(24), port), False
 
 
-def serve_network(session: Session, mode: servermode.ServerMode) -> int:
+def serve_network(session: Session, mode: servermode.ServerMode, trash_days: int | None = None) -> int:
     """Server mode: the page for the home network until Ctrl+C (a container's
     stop signal), or, for a page keepbest opened, until its "Back to". A run
-    goes on without the page; nothing is checked for updates."""
-    session.mode = mode
+    goes on without the page; nothing is checked for updates. With *trash_days*
+    the trash is cleaned up by itself."""
+    session.mode, session.trash_days = mode, trash_days
     server = _Server(session, "", mode=mode)
     thread = threading.Thread(target=server.serve_forever, name="media-optimizer-web", daemon=True)
     thread.start()
@@ -1251,12 +1253,20 @@ def serve_network(session: Session, mode: servermode.ServerMode) -> int:
              else "media-optimizer's own password")
     _say(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
     _say(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+    cleaner = trashview.AutoEmpty(mode.root, trash_days, _say) if trash_days else None
+    if cleaner is not None:
+        _say(f"Automatic clean-up of the trash is on: files are deleted for good after {trash_days} day(s).")
+        cleaner.start()
+    else:
+        _say("Automatic clean-up of the trash is off (--trash-days DAYS switches it on).")
     try:
         while not server.stop.wait(1.0):
             pass
     except KeyboardInterrupt:
         session.end_run()
     finally:
+        if cleaner is not None:
+            cleaner.stop()
         server.shutdown()
         server.server_close()
     return RC_OK if session.code is None else session.code

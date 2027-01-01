@@ -10,6 +10,9 @@ All notable changes to media-optimizer are documented here. The format follows
 
 - **A `Dockerfile` for server mode**: build media-optimizer's container image yourself, with ffmpeg 9 and
   the driver for AMD graphics. See *In a container* in `docs/SERVER.md`.
+- **Server mode can clean up the trash by itself:** with `--trash-days 30`, files that have been in the
+  trash for more than 30 days are deleted for good. Without the option nothing is, as before. The Trash
+  view says whether it is on.
 
 ## [1.2.1] — 2026-12-27
 

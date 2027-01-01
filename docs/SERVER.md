@@ -25,6 +25,7 @@ media-optimizer starts only with exactly one of these two:
 | `--allow-host NAME[:PORT]` | A name your browsers use for the server (the proxy's). Can be given more than once |
 | `--behind-https` | With the password: a proxy in front speaks HTTPS |
 | `--allow-return URL` | A page outside this computer that `--return-url` may lead to, such as keepbest's on the same NAS |
+| `--trash-days DAYS` | Cleans up the trash: what has been in it for more than this many days is deleted for good. Without it, media-optimizer never empties the trash |
 
 Without `--listen`, none of this changes anything.
 
@@ -43,6 +44,12 @@ keepbest in server mode starts media-optimizer in server mode too, on a port of 
 - **Restore** puts a file back where it was, but never over a file that is there again.
 - **Delete for good** can't be undone.
 - Neither works while a run goes on.
+
+**Automatic clean-up** is off unless you start media-optimizer with `--trash-days`, for example `--trash-days 30`. The Trash view and the lines media-optimizer prints at its start say whether it is on.
+
+- It runs when media-optimizer starts and then once a day, also during a run.
+- It deletes what **Trash** lists, whichever of the two programs moved it there. A file without a readable date stays.
+- If keepbest's server uses the same folders, give both the same number of days: the smaller one counts.
 
 ## In a container
 

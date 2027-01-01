@@ -335,6 +335,10 @@ Breaking any of these has caused data loss or silent corruption before.
   `/api/quit` is only for a page with `--return-url` (keepbest's child), which then ends.
 - The Trash view (`/api/trash`, `/restore`, `/delete`) only in server mode and not while a run
   goes on. Restores write no journal event: picktag's format has none yet (an open item).
+- `--trash-days` (`trashview.AutoEmpty`) is the only thing that empties the trash, and off by default.
+  It runs during a run too, which only adds files that aren't due. Both programs' servers can share one
+  trash: a clean-up lists and deletes under a lock. An option, not a setting: the page must not be able
+  to start it.
 
 ## Conventions
 

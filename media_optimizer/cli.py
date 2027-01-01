@@ -151,6 +151,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with --listen and the password, a reverse proxy in front speaks HTTPS")
     g.add_argument("--allow-return", action="append", metavar="URL",
                    help="with --listen, a page outside this computer --return-url may lead to (keepbest's)")
+    g.add_argument("--trash-days", type=_trash_days, metavar="DAYS",
+                   help="with --listen, delete files for good once they have been in the trash of --root for "
+                        "this many days (without it: never)")
 
     # --- images ---
     p = sub.add_parser("images", help="JPEG/PNG -> JPEG XL or WebP")
@@ -303,6 +306,14 @@ def _settings(args, *, folder_choice: bool = True, origins: dict[str, str] | Non
     return settings
 
 
+def _trash_days(value: str) -> int:
+    from .trashview import parse_days
+    try:
+        return parse_days(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("a whole number of days, 1 or more") from None
+
+
 def _check_options(parser: argparse.ArgumentParser, args) -> None:
     """Combinations argparse cannot see. As lyrembed's: the return URL only to a page on this computer."""
     from .web import local_page
@@ -321,9 +332,12 @@ def _check_options(parser: argparse.ArgumentParser, args) -> None:
         return
     if not args.listen:
         for flag, given in (("--root", args.root), ("--allow-host", args.allow_host),
-                            ("--behind-https", args.behind_https), ("--allow-return", args.allow_return)):
+                            ("--behind-https", args.behind_https), ("--allow-return", args.allow_return),
+                            ("--trash-days", args.trash_days)):
             if given:
                 parser.error(f"{flag} only applies together with --listen")
+    if args.trash_days and args.dry_run:
+        parser.error("--trash-days deletes files, so it doesn't go with a dry run")
     if args.events:
         parser.error("--events only applies together with -y: the page keeps its own")
     if args.return_name and not args.return_url:
@@ -451,7 +465,7 @@ def _run_web(args) -> int:
                           elsewhere=(other, other_origins), config=args.config)
     if mode is not None:
         try:
-            return web.serve_network(session, mode)
+            return web.serve_network(session, mode, trash_days=args.trash_days)
         except OSError as exc:
             ui.out(f"Cannot listen at {args.listen}: {exc.strerror or exc}", err=True)
             return RC_CANNOT_START
