@@ -76,7 +76,8 @@ class VerifyStage:
         made = {p: self.known.made_from(out, p) for p in candidates}
         if certain := [p for p in candidates if made[p]]:
             return certain[0], True
-        candidates = [p for p in candidates if made[p] is not False]
+        # One edited since is still the original to compare with, but never a reason to delete.
+        candidates = [p for p in candidates if made[p] is not False or self.known.made_from_name(out, p)]
         timed = [p for p in candidates if files.about_same_time(p, out)]
         extension = files.extension(out)
         # Without the time (a target copied without it, a damaged output), one
@@ -84,7 +85,7 @@ class VerifyStage:
         likely = timed or [p for p in candidates
                            if p.name == out.name or target_extension(p, self.s) == extension]
         likely.sort(key=lambda p: (p.name != out.name, target_extension(p, self.s) != extension, p.name))
-        return (likely[0] if likely else None), len(timed) == 1
+        return (likely[0] if likely else None), len(timed) == 1 and made[timed[0]] is not False
 
     def _check(self, out: Path) -> Check:
         s = self.s

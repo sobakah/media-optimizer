@@ -135,6 +135,23 @@ def test_verify_goes_by_what_a_result_was_made_from(tmp_path, media, run_cli):
     assert (out / "a.mp4").exists() and "No original:          1" in result, result
 
 
+@pytest.mark.parametrize("same_time", [False, True])
+def test_verify_compares_an_original_edited_since(tmp_path, media, run_cli, same_time):
+    """Its record is of the longer video: the outdated result counted as one without an original, and all as fine."""
+    src, out = tmp_path / "src", tmp_path / "out"
+    src.mkdir()
+    shutil.copy2(media / "long.mp4", src / "a.mp4")
+    os.utime(src / "a.mp4", ns=(MOMENT, MOMENT))
+    assert run_cli("video", src, out, "--encoder", "cpu", "--preset", "ultrafast", "--min-size", "0").rc == 0
+    shutil.copyfile(media / "clip.mp4", src / "a.mp4")
+    if same_time:
+        os.utime(src / "a.mp4", ns=(MOMENT, MOMENT))
+    result = run_cli("verify", src, out)
+    assert result.rc == 1 and "[DURATION]" in result, result
+    run_cli("verify", src, out, "--fix")
+    assert (out / "a.mp4").exists(), "not known to be made from the file there now"
+
+
 def test_the_record(tmp_path):
     """Names with tabs, results that changed, sources that changed, and no file to write to."""
     src, dest = tmp_path / "a\tb ü.png", tmp_path / "a\tb ü.jxl"

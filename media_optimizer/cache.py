@@ -353,6 +353,11 @@ class StageCache:
             return False
         return True if files.about_same_time(src, output) else None
 
+    def made_from_name(self, output: Path, src: Path) -> bool:
+        """Whether *output* was made from a file called as *src*, which may have changed since."""
+        found = self.origins.get(self._key(output))
+        return found is not None and found[2].partition(":")[2] == _maker(src, 0).partition(":")[2]
+
     def _compact(self) -> None:
         try:
             _write(self.path, [HEADER] + [f"{e.size}\t{e.mtime}\t{e.fingerprint}\t{e.outcome}\t{p}"
