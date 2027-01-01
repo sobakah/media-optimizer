@@ -658,3 +658,25 @@ def test_verify_stills_of_equal_names_are_kept_apart(folder, tmp_path, media, ru
 
 
 # --- interactive ---------------------------------------------------------------------------------
+
+
+def test_progress_before_the_first_frame_is_not_negative(tmp_path, monkeypatch):
+    """ffmpeg reports a time below zero until the first frame is through, which takes a busy computer longer."""
+    from media_optimizer import media as mo_media, proc
+    from media_optimizer.stages import video
+    from media_optimizer.stages.base import Context
+
+    stage = video.VideoStage(Context(Settings(), tmp_path, None))
+    stage.idx = stage.total = 1
+    seen = []
+    monkeypatch.setattr(video.events, "emit", lambda event, **fields: seen.append(fields["percent"]))
+    monkeypatch.setattr(type(video.events), "active", True)
+
+    def run(cmd, on_line):
+        for line in ("out_time_us=-9223372036854775807", "progress=continue"):
+            on_line(line)
+        return proc.Result(0, "", "")
+    monkeypatch.setattr(proc, "run", run)
+    job = video.Job(tmp_path / "a.mp4", 1, tmp_path / "b.mp4", "cpu", "", None, mo_media.MediaInfo(duration=10.0), 1)
+    stage._encode(job, tmp_path / "t.mp4", "cpu", None, False)
+    assert seen == [0.0] and "  0%" in stage.board[1]

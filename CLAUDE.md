@@ -313,8 +313,8 @@ Breaking any of these has caused data loss or silent corruption before.
 - `verify --fix` takes only videos as originals: ffprobe reports a JPEG as 0.04 s, so a live
   photo's JPEG failed as `[DURATION]` and `--fix` deleted the output.
 - `verify` recognises an original by the cache's record, else by name and modification time
-  (`safety.commit` copies it); with the name alone `--fix` deletes nothing but unreadable files. `a.webm` once counted as the original of
-  the gone `a.mov`'s `a.mp4`.
+  (`safety.commit` copies it); with the name alone `--fix` deletes nothing but unreadable files.
+  `a.webm` once counted as the original of the gone `a.mov`'s `a.mp4`.
 - The home folder, those above it, `/` and system folders are never preset as the source nor
   chosen in the page's picker (keepbest's rule): a launcher starts in the home folder.
 - Skipped files get no line in the run log, or cache hits would fill it.

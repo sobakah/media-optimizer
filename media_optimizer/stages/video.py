@@ -687,7 +687,7 @@ class VideoStage:
             if key != "progress":
                 return
             try:
-                done = int(state.get("out_time_us", "0")) / 1e6
+                done = max(0, int(state.get("out_time_us", "0"))) / 1e6      # negative before the first frame
             except ValueError:
                 done = 0.0
             speed = state.get("speed", "").strip()

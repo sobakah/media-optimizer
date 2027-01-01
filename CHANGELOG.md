@@ -28,6 +28,7 @@ All notable changes to media-optimizer are documented here. The format follows
   entry, the two have to show the same picture.
 - The second of two such pictures is converted in a later run too. Once the first one had been converted
   and removed, it counted as done.
+- A video's progress no longer starts with a negative percentage when the computer is busy.
 - `verify --fix` goes by the same entries, so it no longer deletes a result because another video has its
   name and time.
 
